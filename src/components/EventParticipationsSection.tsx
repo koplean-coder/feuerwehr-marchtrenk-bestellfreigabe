@@ -1,3 +1,4 @@
+import { withFunctionAliases } from '@/utils/functionAliases';
 import { useState, useEffect } from 'react';
 import { useEventParticipations, EventParticipation, EventParticipationInsert, PaymentMethod } from '@/hooks/useEventParticipations';
 import { usePaymentOrders } from '@/hooks/usePaymentOrders';
@@ -8,7 +9,6 @@ import { useSettings } from '@/hooks/useSettings';
 import { generateEventParticipationPdf } from '@/utils/generateEventParticipationPdf';
 import { supabase } from '@/integrations/supabase/client';
 import {
-import { withFunctionAliases } from '@/utils/functionAliases';
   FileText, Plus, Search, Filter, Download, Edit2, Trash2,
   Send, CheckCircle, Clock, X, ChevronDown, Upload, Paperclip, Image, File,
   XCircle, AlertTriangle, Calendar, MapPin, Users, Euro, Car, Moon, ArrowLeft, Banknote, CreditCard, Building2, Info,
