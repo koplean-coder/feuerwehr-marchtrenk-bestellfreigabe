@@ -48,7 +48,10 @@ const initialFormState: FormState = {
 export function FormGeneratorSection({ onBack }: FormGeneratorSectionProps) {
   const { templates, loading, createTemplate, updateTemplate, deleteTemplate, duplicateTemplate } = useEventFormTemplates();
   const { pdfBackgroundUrl } = useSettings();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
+  // Eigene Vorlagen bzw. Admin/Kommandant dürfen bearbeiten & löschen; fremde nur verwenden/kopieren
+  const canModifyTemplate = (t: EventFormTemplate) =>
+  t.created_by === user?.id || profile?.role === 'admin' || profile?.role === 'kommandant';
 
   const [formData, setFormData] = useState<FormState>(initialFormState);
   const [saveAsTemplate, setSaveAsTemplate] = useState(false);
@@ -96,8 +99,9 @@ export function FormGeneratorSection({ onBack }: FormGeneratorSectionProps) {
       participantCount: templateData.participant_count?.toString() || '30',
       showParticipantCountOnPdf: templateData.show_participant_count_on_pdf ?? false
     });
-    setTemplateName(template.name);
-    setEditingTemplate(template);
+    // Fremde Vorlagen als Kopie laden (Original bleibt unverändert)
+    setTemplateName(canModifyTemplate(template) ? template.name : `${template.name} (Kopie)`);
+    setEditingTemplate(canModifyTemplate(template) ? template : null);
     setSaveAsTemplate(false);
     setActiveTab('form');
   };
@@ -1093,7 +1097,7 @@ export function FormGeneratorSection({ onBack }: FormGeneratorSectionProps) {
                       <button data-ev-id="ev_3c7091fa07"
                 onClick={() => loadTemplate(template)}
                 className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                title="Laden & Bearbeiten">
+                title={canModifyTemplate(template) ? 'Laden & Bearbeiten' : 'Als Kopie laden'}>
 
                         <Edit2 className="w-4 h-4" />
                       </button>
@@ -1104,6 +1108,7 @@ export function FormGeneratorSection({ onBack }: FormGeneratorSectionProps) {
 
                         <Copy className="w-4 h-4" />
                       </button>
+                      {canModifyTemplate(template) &&
                       <button data-ev-id="ev_c385eb0356"
                 onClick={() => handleDeleteTemplate(template)}
                 className="p-2 hover:bg-red-100 text-red-600 rounded-lg transition-colors"
@@ -1111,6 +1116,7 @@ export function FormGeneratorSection({ onBack }: FormGeneratorSectionProps) {
 
                         <Trash2 className="w-4 h-4" />
                       </button>
+                      }
                     </div>
                   </div>
                 </div>
