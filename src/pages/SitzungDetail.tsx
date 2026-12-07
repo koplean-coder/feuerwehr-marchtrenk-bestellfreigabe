@@ -2672,6 +2672,20 @@ export default function SitzungDetail() {
                   alert('Bitte Datum für die nächste Sitzung eingeben');
                   return;
                 }
+                const meetingDay = (meeting.scheduled_date || '').slice(0, 10);
+                const todayStr = new Date().toISOString().slice(0, 10);
+                const fmt = (d: string) => d.split('-').reverse().join('.');
+                // Nächste Sitzung muss nach dieser Sitzung liegen (verhindert Doppel-Sitzungen am selben Tag)
+                if (meetingDay && date.slice(0, 10) <= meetingDay) {
+                  alert(`Das Datum der nächsten Sitzung (${fmt(date.slice(0, 10))}) muss nach dem Termin dieser Sitzung (${fmt(meetingDay)}) liegen. Bitte das Datum korrigieren.`);
+                  return;
+                }
+                // Warnung, wenn die Sitzung noch gar nicht stattgefunden hat
+                if (meetingDay && todayStr < meetingDay) {
+                  if (!confirm(`ACHTUNG: Diese Sitzung findet erst am ${fmt(meetingDay)} statt!\n\nWirklich jetzt schon abschließen? Danach ist sie nicht mehr bearbeitbar und die nächste Sitzung wird automatisch erstellt.`)) {
+                    return;
+                  }
+                }
                 if (!confirm('Sitzung wirklich abschließen? Dies erstellt automatisch die nächste Sitzung mit allen verschobenen Punkten.')) {
                   return;
                 }
