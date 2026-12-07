@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, ReactNode, useMemo } from 'react';
 import { useAuth } from './AuthContext';
 import { useProfiles } from '@/hooks/useProfiles';
+import { withFunctionAliases } from '@/utils/functionAliases';
 
 interface SimulatedProfile {
   id: string;
@@ -100,8 +101,8 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
   const effectiveIsMitglied = effectiveRole === 'mitglied';
   
   // Function checks - case-insensitive
-  const effectiveFunctionsLower = effectiveFunctions.map(f => f.toLowerCase());
-  const profileFunctionsLower = profile?.functions?.map(f => f.toLowerCase()) || [];
+  const effectiveFunctionsLower = withFunctionAliases(effectiveFunctions);
+  const profileFunctionsLower = withFunctionAliases(profile?.functions);
   
   const effectiveHasKassierFunction = isSimulationActive
     ? effectiveFunctionsLower.includes('kassier')

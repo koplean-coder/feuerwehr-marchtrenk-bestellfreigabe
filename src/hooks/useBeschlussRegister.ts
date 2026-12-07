@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
+import { withFunctionAliases } from '@/utils/functionAliases';
 
 export interface BeschlussRegister {
   id: string;
@@ -83,7 +84,7 @@ export function useBeschlussRegister() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const profileFunctionsLower = profile?.functions?.map(f => f.toLowerCase()) || [];
+  const profileFunctionsLower = withFunctionAliases(profile?.functions);
   const hasSchriftfuehrerFunction = profileFunctionsLower.includes('schriftfuehrer');
   const hasKommandomitgliedFunction = effectiveHasKommandomitgliedFunction || profileFunctionsLower.includes('kommandomitglied');
   const canManage = isAdmin || isKommandant || hasSchriftfuehrerFunction;
@@ -242,7 +243,8 @@ export function useBeschlussRegister() {
       const empfaenger = (kommandomitglieder || []).filter(p => 
         p.functions?.includes('kommandomitglied') || 
         p.functions?.includes('kommandant') ||
-        p.functions?.includes('schriftfuehrer')
+        p.functions?.includes('schriftfuehrer') ||
+        p.functions?.includes('schriftfuehrer_stv')
       );
 
       if (empfaenger.length === 0) {

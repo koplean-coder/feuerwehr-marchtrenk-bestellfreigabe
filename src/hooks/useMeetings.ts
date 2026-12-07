@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useSettings } from '@/hooks/useSettings';
 import type { Database } from '@/integrations/supabase/types';
+import { withFunctionAliases } from '@/utils/functionAliases';
 
 export type MeetingType = Database['public']['Enums']['meeting_type'];
 export type MeetingStatus = Database['public']['Enums']['meeting_status'];
@@ -180,7 +181,7 @@ export function useMeetings() {
   const [error, setError] = useState<string | null>(null);
 
   // Use effective (simulated) profile for permission checks
-  const effectiveFunctionsLower = effectiveProfile?.functions?.map(f => f.toLowerCase()) || [];
+  const effectiveFunctionsLower = withFunctionAliases(effectiveProfile?.functions);
   const effectiveRole = effectiveProfile?.role?.toLowerCase() || '';
   
   // Case-insensitive comparison for sitzungenViewRoles
@@ -437,7 +438,7 @@ export function useMeetingDetail(meetingId: string | undefined) {
 
   // Use effective (simulated) profile for permission checks
   // BUT also allow real admins to manage during simulation
-  const effectiveFunctionsLower = effectiveProfile?.functions?.map(f => f.toLowerCase()) || [];
+  const effectiveFunctionsLower = withFunctionAliases(effectiveProfile?.functions);
   
   const canManage = realIsAdmin || // Real admin can always manage (even during simulation)
                    realIsKommandant || // Real Kommandant can always manage
@@ -853,6 +854,8 @@ export function useMeetingDetail(meetingId: string | undefined) {
       functionName = 'Kassier';
     } else if (profileData?.functions?.includes('schriftfuehrer')) {
       functionName = 'Schriftführer';
+    } else if (profileData?.functions?.includes('schriftfuehrer_stv')) {
+      functionName = 'Schriftführer-Stv.';
     } else if (profileData?.functions?.includes('zeugwart')) {
       functionName = 'Zeugwart';
     } else if (profileData?.functions?.includes('zugskommandant')) {

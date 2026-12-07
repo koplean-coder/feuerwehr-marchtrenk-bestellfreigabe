@@ -8,6 +8,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { generateEventParticipationPdf } from '@/utils/generateEventParticipationPdf';
 import { supabase } from '@/integrations/supabase/client';
 import {
+import { withFunctionAliases } from '@/utils/functionAliases';
   FileText, Plus, Search, Filter, Download, Edit2, Trash2,
   Send, CheckCircle, Clock, X, ChevronDown, Upload, Paperclip, Image, File,
   XCircle, AlertTriangle, Calendar, MapPin, Users, Euro, Car, Moon, ArrowLeft, Banknote, CreditCard, Building2, Info,
@@ -84,7 +85,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const [confirmingAmount, setConfirmingAmount] = useState(false);
 
   // Check if current user is Kassier (mit Simulation)
-  const profileFunctionsLower = profile?.functions?.map(f => f.toLowerCase()) || [];
+  const profileFunctionsLower = withFunctionAliases(profile?.functions);
   const isKassier = effectiveHasKassierFunction || profileFunctionsLower.includes('kassier');
   const isSchriftfuehrer = profileFunctionsLower.includes('schriftfuehrer');
 

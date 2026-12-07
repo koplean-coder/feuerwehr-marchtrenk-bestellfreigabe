@@ -47,6 +47,7 @@ import { useProfiles } from '@/hooks/useProfiles';
 import { PushNotificationSettings } from '@/components/PushNotificationSettings';
 import { SubstituteModal } from '@/components/SubstituteModal';
 import { ProblemReportButton } from '@/components/ProblemReportButton';
+import { withFunctionAliases } from '@/utils/functionAliases';
 
 interface LayoutProps {
   children: ReactNode;
@@ -224,7 +225,7 @@ export function Layout({ children }: LayoutProps) {
     navItems.push({ path: '/lieferanten', label: 'Lieferanten', icon: Truck, category: 'verwaltung' });
 
     // Kommandobeschlüsse für Kommandomitglieder, Kommandant und Admin (use effective values)
-    const effectiveFunctionsLower = (effectiveProfile?.functions || []).map(f => f.toLowerCase());
+    const effectiveFunctionsLower = withFunctionAliases(effectiveProfile?.functions);
     const canViewKommandobeschluesse = effectiveIsAdmin || effectiveIsKommandant || effectiveFunctionsLower.includes('kommandomitglied');
     if (canViewKommandobeschluesse) {
       navItems.push({ path: '/kommandobeschluesse', label: 'Umlaufbeschlüsse', icon: Vote, category: 'verwaltung' });

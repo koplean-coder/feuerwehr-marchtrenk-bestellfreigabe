@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { User } from '@supabase/supabase-js';
+import { withFunctionAliases } from '@/utils/functionAliases';
 
 type UserRole = 'nutzer' | 'mitglied' | 'admin' | 'bereichsleiter' | 'kommandant';
 
@@ -212,7 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isKommandant = profile?.role === 'kommandant';
   
   // Case-insensitive function checks
-  const profileFunctionsLower = profile?.functions?.map(f => f.toLowerCase()) || [];
+  const profileFunctionsLower = withFunctionAliases(profile?.functions);
   
   // Lieferanten erfassen: Admin, Bereichsleiter, Kommandant ODER Benutzer mit Funktion 'lieferanten_erfassen'
   const hasLieferantenErfassenFunction = profileFunctionsLower.includes('lieferanten_erfassen');
