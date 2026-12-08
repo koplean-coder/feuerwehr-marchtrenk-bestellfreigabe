@@ -33,6 +33,8 @@ interface ExpenseReportSectionProps {
 type TabType = 'overview' | 'new';
 
 interface ItemFormData {
+  /** Fixe Belegnummer – nur bei bereits gespeicherten Positionen gesetzt */
+  position_number?: number;
   description: string;
   category_id: string;
   category_custom: string;
@@ -63,6 +65,7 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
   const [submitting, setSubmitting] = useState(false);
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   // PDF Preview state
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -122,6 +125,7 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
     setResponsiblePerson('');
     setItems([{ ...emptyItem }]);
     setEditingReport(null);
+    setFormError(null);
   };
 
   // Toggle payment order selection
@@ -149,6 +153,16 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
       setItems(items.filter((_, i) => i !== index));
     }
   };
+
+  // Belegnummern: gespeicherte Positionen behalten ihre Nummer, neue werden hinten angehängt.
+  // Bei einer neuen (noch nicht gespeicherten) Abrechnung wird einfach fortlaufend nummeriert.
+  const maxSavedNumber = editingReport ?
+  Math.max(0, ...editingReport.items.map((i) => i.position_number)) :
+  0;
+  const receiptNumbers: number[] = (() => {
+    let next = maxSavedNumber + 1;
+    return items.map((item) => item.position_number ?? next++);
+  })();
 
   // Update item
   const updateItem = (index: number, field: keyof ItemFormData, value: string) => {
@@ -189,24 +203,37 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
       items: items.length
     });
 
+    setFormError(null);
     if (selectedPaymentOrders.length === 0) {
-      console.error('[ExpenseReport] Keine Auszahlungsanweisung ausgewählt');
+      setFormError('Bitte mindestens eine Auszahlungsanweisung auswählen.');
       return;
     }
     if (!eventName.trim()) {
-      console.error('[ExpenseReport] Kein Veranstaltungsname');
+      setFormError('Bitte den Namen der Veranstaltung eingeben.');
       return;
     }
     if (!eventDateFrom) {
-      console.error('[ExpenseReport] Kein Datum');
+      setFormError('Bitte das Datum der Veranstaltung eingeben.');
       return;
     }
 
-    // Allow negative amounts (e.g., Retourgeld/Pfand)
-    const validItems = items.filter((i) => i.description.trim() && parseFloat(i.amount) !== 0 && !isNaN(parseFloat(i.amount)));
-    console.log('[ExpenseReport] Valid items:', validItems.length);
+    // Komplett leere Zeilen am Ende ignorieren (ändert keine Belegnummern davor)
+    const isEmptyRow = (i: ItemFormData) => !i.position_number && !i.description.trim() && !i.amount.trim();
+    const trimmedItems = [...items];
+    while (trimmedItems.length > 0 && isEmptyRow(trimmedItems[trimmedItems.length - 1])) trimmedItems.pop();
+
+    // Jede Position braucht Bezeichnung und Betrag (negative Beträge erlaubt, z.B. Retourgeld/Pfand)
+    const invalidNumbers = trimmedItems.
+    map((item, idx) => ({ item, nr: receiptNumbers[idx] })).
+    filter(({ item }) => !item.description.trim() || isNaN(parseFloat(item.amount)) || parseFloat(item.amount) === 0).
+    map(({ nr }) => `B${nr}`);
+    if (invalidNumbers.length > 0) {
+      setFormError(`Bitte Bezeichnung und Betrag ergänzen oder die Position löschen: ${invalidNumbers.join(', ')}`);
+      return;
+    }
+    const validItems = trimmedItems;
     if (validItems.length === 0) {
-      console.error('[ExpenseReport] Keine gültigen Positionen');
+      setFormError('Bitte mindestens eine Position mit Bezeichnung und Betrag erfassen.');
       return;
     }
 
@@ -221,6 +248,7 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
         responsible_person: effectiveResponsiblePerson,
         notes: notes.trim() || undefined,
         items: validItems.map((item) => ({
+          position_number: item.position_number,
           description: item.description.trim(),
           category_id: item.category_id && item.category_id !== '_custom' ? item.category_id : undefined,
           category_custom: item.category_custom.trim() || undefined,
@@ -246,19 +274,25 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
         success = await updateReport(editingReport.id, dataWithAmounts);
         console.log('[ExpenseReport] Update result:', success);
         if (!success) {
-          alert('Fehler beim Speichern der Änderungen. Bitte versuchen Sie es erneut.');
+          setFormError('Fehler beim Speichern der Änderungen. Bitte erneut versuchen.');
         }
       } else {
         // Create new report
         const result = await createReport(data);
         console.log('[ExpenseReport] Create result:', result);
         success = !!result;
+        if (!success) {
+          setFormError('Die Abrechnung konnte nicht gespeichert werden. Bitte erneut versuchen.');
+        }
       }
 
       if (success) {
         resetForm();
         setActiveTab('overview');
       }
+    } catch (err) {
+      console.error('[ExpenseReport] Speichern fehlgeschlagen:', err);
+      setFormError(`Speichern fehlgeschlagen: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setSubmitting(false);
     }
@@ -314,12 +348,14 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
 
     // Load items
     const loadedItems: ItemFormData[] = report.items.map((item) => ({
+      position_number: item.position_number,
       description: item.description,
       category_id: item.category_id || '',
       category_custom: item.category_custom || '',
       amount: item.amount.toString()
     }));
     setItems(loadedItems.length > 0 ? loadedItems : [{ ...emptyItem }]);
+    setFormError(null);
 
     // Load payment orders
     const linkedPOs = report.payment_orders.
@@ -401,7 +437,7 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Suchen nach Belegnummer, Veranstaltung..."
+          placeholder="Suchen nach Abrechnungsnummer, Veranstaltung..."
           className="w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800" />
 
           </div>
@@ -514,7 +550,7 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
                           <table data-ev-id="ev_900581982e" className="w-full text-sm">
                             <thead data-ev-id="ev_52561a21a4">
                               <tr data-ev-id="ev_7b4e5fa84d" className="border-b border-slate-200 dark:border-slate-700">
-                                <th data-ev-id="ev_612b19f0b1" className="px-3 py-2 text-left text-xs font-medium text-slate-500">Pos.</th>
+                                <th data-ev-id="ev_612b19f0b1" className="px-3 py-2 text-left text-xs font-medium text-slate-500">Beleg-Nr.</th>
                                 <th data-ev-id="ev_38fb94a39a" className="px-3 py-2 text-left text-xs font-medium text-slate-500">Bezeichnung</th>
                                 <th data-ev-id="ev_4618e23704" className="px-3 py-2 text-left text-xs font-medium text-slate-500">Kategorie</th>
                                 <th data-ev-id="ev_18f4f270dd" className="px-3 py-2 text-right text-xs font-medium text-slate-500">Betrag</th>
@@ -525,7 +561,7 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
                         const category = categories.find((c) => c.id === item.category_id);
                         return (
                           <tr data-ev-id="ev_019021c4b7" key={item.id} className="border-b border-slate-200 dark:border-slate-700 last:border-0">
-                                    <td data-ev-id="ev_26a48e83f8" className="px-3 py-2 text-slate-600 dark:text-slate-400">{item.position_number}</td>
+                                    <td data-ev-id="ev_26a48e83f8" className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-300">B{item.position_number}</td>
                                     <td data-ev-id="ev_a4cb7a557d" className="px-3 py-2 text-slate-800 dark:text-slate-200">{item.description}</td>
                                     <td data-ev-id="ev_3952c0073a" className="px-3 py-2 text-slate-600 dark:text-slate-400">
                                       {category?.name || item.category_custom || '-'}
@@ -590,7 +626,7 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
                   <div data-ev-id="ev_eb2b045a84">
                     <p data-ev-id="ev_c055fee1f6" className="font-medium text-amber-800 dark:text-amber-200">Abrechnung bearbeiten</p>
                     <p data-ev-id="ev_3273639cc5" className="text-sm text-amber-600 dark:text-amber-400">
-                      Beleg-Nr.: {editingReport.reference_number}
+                      Abrechnungs-Nr.: {editingReport.reference_number}
                     </p>
                   </div>
                 </div>
@@ -764,12 +800,20 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
                   3. Einzelpositionen
                 </h3>
 
+                <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
+                  Jede Position bekommt automatisch eine Belegnummer. Bezeichnung und Betrag sind Pflicht.
+                </p>
                 <div data-ev-id="ev_9dee0e45d9" className="flex flex-col gap-3">
                   {items.map((item, index) =>
               <div data-ev-id="ev_420e37ff71" key={index} className="flex gap-2 items-start p-3 bg-slate-50 dark:bg-slate-900 rounded-lg">
-                      <span data-ev-id="ev_d0e7cea3cb" className="w-8 h-8 flex items-center justify-center bg-slate-200 dark:bg-slate-700 rounded-full text-sm font-medium">
-                        {index + 1}
-                      </span>
+                      <div data-ev-id="ev_d0e7cea3cb" className="w-20 shrink-0 flex flex-col items-center text-center">
+                        <span className="w-full py-1 rounded-lg border-2 border-emerald-600 bg-white dark:bg-slate-800 text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          B{receiptNumbers[index]}
+                        </span>
+                        <span className="mt-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400 text-balance">
+                          Diese Nummer auf den Beleg schreiben.
+                        </span>
+                      </div>
                       <div data-ev-id="ev_9ca3575ad0" className="flex-1 grid grid-cols-1 md:grid-cols-4 gap-2">
                         <div data-ev-id="ev_d10f233466" className="md:col-span-2">
                           <input data-ev-id="ev_ac7a4b9951"
@@ -777,7 +821,9 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
                     value={item.description}
                     onChange={(e) => updateItem(index, 'description', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"
-                    placeholder="Bezeichnung" />
+                    required
+                    aria-label={`Bezeichnung Beleg B${receiptNumbers[index]}`}
+                    placeholder="z.B. Firma / was gekauft" />
 
                         </div>
                         <div data-ev-id="ev_310e8e0112">
@@ -921,10 +967,15 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
               </div>
 
               {/* Submit */}
+              {formError &&
+          <div role="alert" className="mb-3 p-3 rounded-lg border border-red-300 bg-red-50 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300">
+                  {formError}
+                </div>
+          }
               <div data-ev-id="ev_75acb2648d" className="flex gap-3">
                 <button data-ev-id="ev_f4e5ba33f1"
             onClick={handleSubmit}
-            disabled={selectedPaymentOrders.length === 0 || !eventName.trim() || !eventDateFrom || items.filter((i) => i.description.trim() && parseFloat(i.amount) !== 0 && !isNaN(parseFloat(i.amount))).length === 0 || submitting}
+            disabled={selectedPaymentOrders.length === 0 || !eventName.trim() || !eventDateFrom || submitting}
             className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white rounded-lg font-medium flex items-center justify-center gap-2">
 
                   {submitting ?

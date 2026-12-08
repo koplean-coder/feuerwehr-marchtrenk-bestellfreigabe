@@ -35,6 +35,8 @@ export interface CreateExpenseReportData {
   responsible_person: string;
   notes?: string;
   items: {
+    /** Fixe Belegnummer (B1, B2 …) – nur bei bereits gespeicherten Positionen gesetzt */
+    position_number?: number;
     description: string;
     category_id?: string;
     category_custom?: string;
@@ -343,11 +345,14 @@ export function useExpenseReports() {
       await supabase.from('expense_report_items').delete().eq('expense_report_id', id);
       await supabase.from('expense_report_payment_orders').delete().eq('expense_report_id', id);
 
-      // Re-create items
+      // Re-create items – gespeicherte Belegnummern bleiben fix, neue Positionen werden hinten angehängt
       if (data.items.length > 0) {
-        const itemsToInsert = data.items.map((item, index) => ({
+        const previousNumbers = reports.find((r) => r.id === id)?.items.map((i) => i.position_number) ?? [];
+        const keptNumbers = data.items.map((i) => i.position_number ?? 0);
+        let nextNumber = Math.max(0, ...previousNumbers, ...keptNumbers) + 1;
+        const itemsToInsert = data.items.map((item) => ({
           expense_report_id: id,
-          position_number: index + 1,
+          position_number: item.position_number ?? nextNumber++,
           description: item.description,
           category_id: item.category_id || null,
           category_custom: item.category_custom || null,

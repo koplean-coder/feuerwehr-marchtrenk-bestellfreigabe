@@ -115,7 +115,7 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
       doc.setFontSize(10);
       doc.setTextColor(0, 0, 0);
       setFont(doc, 'bold');
-      doc.text(`Beleg-Nr.: ${report.reference_number}`, margin, headerY);
+      doc.text(`Abrechnungs-Nr.: ${report.reference_number}`, margin, headerY);
       headerY += 6;
     } else {
       // Event date on first page
@@ -148,11 +148,24 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
   setFont(doc, 'bold');
   doc.setFontSize(11);
   
-  // Beleg-Nr.
-  doc.text('Beleg-Nr.:', margin, y);
+  // Abrechnungsnummer
+  doc.text('Abrechnungs-Nr.:', margin, y);
   setFont(doc, 'bold');
   doc.text(report.reference_number, margin + 50, y);
   y += 6;
+
+  // Zugehörige Auszahlungsanweisung(en)
+  {
+    setFont(doc, 'bold');
+    doc.text('Auszahlungsanw.:', margin, y);
+    setFont(doc, 'normal');
+    const poRefs = report.payment_orders && report.payment_orders.length > 0 ?
+    report.payment_orders.map((po) => po.payment_order.reference_number).join(', ') :
+    '-';
+    const poLines = doc.splitTextToSize(poRefs, contentWidth - 50);
+    doc.text(poLines, margin + 50, y);
+    y += poLines.length * 5 + 1;
+  }
   
   // Erstelldatum
   setFont(doc, 'normal');
@@ -167,15 +180,6 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
   doc.text(fixUmlauts(report.responsible_person), margin + 50, y);
   y += 6;
 
-  // Payment orders (can be multiple)
-  if (report.payment_orders && report.payment_orders.length > 0) {
-    setFont(doc, 'bold');
-    doc.text('Auszahlungsanw.:', margin, y);
-    setFont(doc, 'normal');
-    const poRefs = report.payment_orders.map(po => po.payment_order.reference_number).join(', ');
-    doc.text(poRefs, margin + 50, y);
-    y += 6;
-  }
 
   // Participants - 3 column layout
   if (report.participants) {
@@ -243,7 +247,7 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
   y += 6;
 
   // Table header
-  const colWidths = [15, 70, 45, 35]; // Pos, Bezeichnung, Kategorie, Betrag
+  const colWidths = [22, 68, 45, 35]; // Beleg-Nr., Bezeichnung, Kategorie, Betrag
   const tableX = margin;
   
   doc.setFillColor(241, 245, 249); // slate-100
@@ -252,7 +256,7 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
   setFont(doc, 'bold');
   doc.setFontSize(9);
   doc.setTextColor(71, 85, 105); // slate-600
-  doc.text('Pos.', tableX + 3, y + 5.5);
+  doc.text('Beleg-Nr.', tableX + 3, y + 5.5);
   doc.text('Bezeichnung', tableX + colWidths[0] + 3, y + 5.5);
   doc.text('Kategorie', tableX + colWidths[0] + colWidths[1] + 3, y + 5.5);
   doc.text('Betrag', tableX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] - 3, y + 5.5, { align: 'right' });
@@ -273,7 +277,7 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
     setFont(doc, 'bold');
     doc.setFontSize(9);
     doc.setTextColor(71, 85, 105); // slate-600
-    doc.text('Pos.', tableX + 3, y + 5.5);
+    doc.text('Beleg-Nr.', tableX + 3, y + 5.5);
     doc.text('Bezeichnung', tableX + colWidths[0] + 3, y + 5.5);
     doc.text('Kategorie', tableX + colWidths[0] + colWidths[1] + 3, y + 5.5);
     doc.text('Betrag', tableX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] - 3, y + 5.5, { align: 'right' });
@@ -304,7 +308,9 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
 
     // Position number - vertically centered
     const textY = y + (rowHeight / 2) - 1;
-    doc.text(item.position_number.toString(), tableX + 7.5, textY, { align: 'center' });
+    setFont(doc, 'bold');
+    doc.text(`B${item.position_number}`, tableX + 3, textY);
+    setFont(doc, 'normal');
     
     const descLines = doc.splitTextToSize(fixUmlauts(item.description), colWidths[1] - 6);
     doc.text(descLines[0], tableX + colWidths[0] + 3, textY);
@@ -317,22 +323,6 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
     y += rowHeight;
   });
 
-  // Empty rows - only show a few if there's space, don't overflow page
-  const emptyRows = Math.min(3, Math.max(0, 10 - report.items.length));
-  for (let i = 0; i < emptyRows; i++) {
-    if (y > maxYBeforeNewPage) break; // Don't add empty rows if near page end
-    const rowIndex = report.items.length + i;
-    if (rowIndex % 2 === 1) {
-      doc.setFillColor(249, 250, 251);
-      doc.rect(tableX, y - 1, contentWidth, rowHeight, 'F');
-    }
-    const textY = y + (rowHeight / 2) - 1;
-    doc.setTextColor(200, 200, 200);
-    doc.text((report.items.length + i + 1).toString(), tableX + 7.5, textY, { align: 'center' });
-    doc.text('EUR', tableX + contentWidth - 3, textY, { align: 'right' });
-    y += rowHeight;
-  }
-
   y += 5;
 
   // ===============================
@@ -343,6 +333,12 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
   y += 8;
 
   const totalsX = pageWidth - margin - 80;
+
+  // Anzahl Belege (links neben den Summen)
+  setFont(doc, 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(0, 0, 0);
+  doc.text(`Anzahl Belege: ${report.items.length}`, margin, y);
   
   setFont(doc, 'normal');
   doc.setFontSize(11);
@@ -393,8 +389,13 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
   // ===============================
   // SIGNATURES
   // ===============================
-  // Position signatures at bottom - Kassier left, Verantwortlicher right
-  const sigY = Math.max(y + 20, pageHeight - 45);
+  // Unterschriften unten - Kassier links, Abrechnender rechts
+  let sigY = Math.max(y + 20, pageHeight - 45);
+  if (sigY + 12 > pageHeight - 15) {
+    doc.addPage();
+    addPageHeader(false);
+    sigY = pageHeight - 45;
+  }
   
   doc.setDrawColor(0, 0, 0);
   doc.setTextColor(0, 0, 0);
@@ -415,7 +416,7 @@ async function createExpenseReportPdfDoc(data: ExpenseReportPdfData): Promise<js
   doc.line(verantwortlicherX, sigY, verantwortlicherX + 60, sigY);
   doc.setTextColor(0, 0, 0);
   doc.setFontSize(9);
-  doc.text('Unterschrift Verantwortlicher', verantwortlicherX + 30, sigY + 5, { align: 'center' });
+  doc.text('Unterschrift Abrechnender', verantwortlicherX + 30, sigY + 5, { align: 'center' });
   doc.setFontSize(8);
   doc.setTextColor(100, 100, 100);
   doc.text('(Name, Datum)', verantwortlicherX + 30, sigY + 9, { align: 'center' });
