@@ -48,6 +48,7 @@ import { PushNotificationSettings } from '@/components/PushNotificationSettings'
 import { SubstituteModal } from '@/components/SubstituteModal';
 import { ProblemReportButton } from '@/components/ProblemReportButton';
 import { withFunctionAliases } from '@/utils/functionAliases';
+import { useAdvanceSelfReminder } from '@/hooks/useOpenAdvances';
 
 interface LayoutProps {
   children: ReactNode;
@@ -74,6 +75,7 @@ export function Layout({ children }: LayoutProps) {
     effectiveProfile
   } = useSimulation();
 
+  useAdvanceSelfReminder();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showPushModal, setShowPushModal] = useState(false);

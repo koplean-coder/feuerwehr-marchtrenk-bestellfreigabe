@@ -73,6 +73,24 @@ export default function Notifications() {
           linkText: 'Zu den Problemmeldungen',
           isMessage: false
         };
+      case 'problem_test':
+        return {
+          icon: Bell,
+          bgColor: 'bg-purple-500/10',
+          iconColor: 'text-purple-500',
+          link: '/',
+          linkText: 'Jetzt testen & antworten',
+          isMessage: false
+        };
+      case 'advance_reminder':
+        return {
+          icon: Bell,
+          bgColor: 'bg-orange-500/10',
+          iconColor: 'text-orange-500',
+          link: '/antragsformulare',
+          linkText: 'Zur Ausgaben-Abrechnung',
+          isMessage: false
+        };
       case 'idea':
         return {
           icon: Lightbulb,

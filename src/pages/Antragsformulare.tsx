@@ -15,16 +15,17 @@ import { RentalContractsSection } from '@/components/RentalContractsSection';
 import { CommandDecisionSection } from '@/components/CommandDecisionSection';
 import { ExpenseReportSection } from '@/components/ExpenseReportSection';
 import { TrainingPlanSection } from '@/components/TrainingPlanSection';
+import { OpenAdvancesPanel } from '@/components/OpenAdvancesPanel';
 import {
   FileText, Plus, Search, Filter, Download, Eye, Edit2, Trash2, Pencil,
   Send, CheckCircle, Banknote, Clock, X, ChevronDown, Upload, Paperclip, Image, File,
   XCircle, RotateCcw, AlertTriangle, CreditCard, Calendar, ArrowLeft, MapPin, Users,
-  MailCheck, MailX, Loader2, ClipboardList, Package, Vote, Receipt } from
+  MailCheck, MailX, Loader2, ClipboardList, Package, Vote, Receipt, Wallet } from
 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 type ModuleType = 'none' | 'payment_orders' | 'event_participations' | 'form_generator' | 'rental_contracts' | 'command_decisions' | 'expense_reports' | 'training_plan';
-type TabType = 'overview' | 'new';
+type TabType = 'overview' | 'new' | 'advances';
 type FilterStatus = 'all' | 'draft' | 'submitted' | 'approved' | 'paid' | 'rejected';
 
 export default function Antragsformulare() {
@@ -63,7 +64,8 @@ export default function Antragsformulare() {
     notes: '',
     attachment_url: null,
     attachment_name: null,
-    no_expense_report_required: false
+    no_expense_report_required: false,
+    is_advance: false
   });
   const [submitting, setSubmitting] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -104,7 +106,8 @@ export default function Antragsformulare() {
           notes: orderToEdit.notes || '',
           payment_method: orderToEdit.payment_method,
           is_direct_to_organizer: orderToEdit.is_direct_to_organizer,
-          no_expense_report_required: orderToEdit.no_expense_report_required
+          no_expense_report_required: orderToEdit.no_expense_report_required,
+          is_advance: orderToEdit.is_advance
         });
         setEditingOrderId(orderToEdit.id);
         setActiveTab('new');
@@ -225,7 +228,8 @@ export default function Antragsformulare() {
       notes: '',
       attachment_url: null,
       attachment_name: null,
-      no_expense_report_required: false
+      no_expense_report_required: false,
+      is_advance: false
     });
   };
 
@@ -302,7 +306,8 @@ export default function Antragsformulare() {
       attachment_name: order.attachment_name,
       linked_event_participation_id: order.linked_event_participation_id,
       is_direct_to_organizer: order.is_direct_to_organizer,
-      no_expense_report_required: order.no_expense_report_required
+      no_expense_report_required: order.no_expense_report_required,
+      is_advance: order.is_advance
     });
     setEditingOrderId(order.id);
     setActiveTab('new');
@@ -942,7 +947,21 @@ export default function Antragsformulare() {
           <Plus className="w-4 h-4 inline mr-2" />
           Neue Anweisung
         </button>
+        {canMarkPaid &&
+          <button
+            onClick={() => setActiveTab('advances')}
+            className={`px-4 py-2 font-medium transition-colors border-b-2 -mb-px ${
+            activeTab === 'advances' ?
+            'border-primary text-primary' :
+            'border-transparent text-muted-foreground hover:text-foreground'}`
+            }>
+            <Wallet className="w-4 h-4 inline mr-2" />
+            Offene Vorschüsse
+          </button>
+          }
       </div>
+
+      {activeTab === 'advances' && canMarkPaid && <OpenAdvancesPanel enabled={canMarkPaid} />}
 
       {/* Tab Content */}
       {activeTab === 'overview' &&
@@ -1489,13 +1508,30 @@ export default function Antragsformulare() {
 
               </div>
 
+              {/* Vorschuss */}
+              <div>
+                <label className="flex items-center gap-3 cursor-pointer p-3 border border-input rounded-lg hover:bg-muted/50 transition-colors">
+                  <input
+                  type="checkbox"
+                  checked={formData.is_advance || false}
+                  onChange={(e) => setFormData({ ...formData, is_advance: e.target.checked, no_expense_report_required: e.target.checked ? false : formData.no_expense_report_required })}
+                  className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary" />
+                  <div>
+                    <span className="font-medium text-sm">Vorschuss, muss abgerechnet werden</span>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Nach der Auszahlung erscheint der Betrag beim Kassier unter „Offene Vorschüsse“, bis eine Ausgaben-Abrechnung zugeordnet ist. Nach 14 Tagen kommt eine Erinnerung.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
               {/* Keine Abrechnung erforderlich */}
               <div data-ev-id="ev_no_expense_report">
                 <label data-ev-id="ev_no_expense_label" className="flex items-center gap-3 cursor-pointer p-3 border border-input rounded-lg hover:bg-muted/50 transition-colors">
                   <input data-ev-id="ev_201f3921a7"
                   type="checkbox"
                   checked={formData.no_expense_report_required || false}
-                  onChange={(e) => setFormData({ ...formData, no_expense_report_required: e.target.checked })}
+                  onChange={(e) => setFormData({ ...formData, no_expense_report_required: e.target.checked, is_advance: e.target.checked ? false : formData.is_advance })}
                   className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary" />
 
                   <div data-ev-id="ev_a28c4de706">

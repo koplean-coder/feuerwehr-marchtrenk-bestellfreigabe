@@ -3,7 +3,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
-export type NotificationType = 'order' | 'task' | 'step' | 'message' | 'problem_report' | 'idea';
+export type NotificationType = 'order' | 'task' | 'step' | 'message' | 'problem_report' | 'problem_test' | 'advance_reminder' | 'idea';
 
 export interface Notification {
   id: string;

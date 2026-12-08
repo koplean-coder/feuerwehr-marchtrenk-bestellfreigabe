@@ -39,6 +39,9 @@ export interface PaymentOrder {
   email_status: 'none' | 'sent' | 'failed' | 'partial';
   // When true, this payment order won't appear in expense reports list
   no_expense_report_required: boolean;
+  // Vorschuss, muss abgerechnet werden
+  is_advance: boolean;
+  advance_reminder_sent_at: string | null;
 }
 
 export interface PaymentOrderInsert {
@@ -53,6 +56,7 @@ export interface PaymentOrderInsert {
   linked_event_participation_id?: string | null;
   is_direct_to_organizer?: boolean;
   no_expense_report_required?: boolean;
+  is_advance?: boolean;
 }
 
 export function usePaymentOrders() {

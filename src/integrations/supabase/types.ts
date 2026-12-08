@@ -2437,6 +2437,7 @@ export type Database = {
       }
       payment_orders: {
         Row: {
+          advance_reminder_sent_at: string | null
           amount: number
           approved_at: string | null
           approved_by: string | null
@@ -2446,6 +2447,7 @@ export type Database = {
           created_by: string
           email_status: string | null
           id: string
+          is_advance: boolean
           is_direct_to_organizer: boolean | null
           linked_event_participation_id: string | null
           no_expense_report_required: boolean | null
@@ -2467,6 +2469,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          advance_reminder_sent_at?: string | null
           amount: number
           approved_at?: string | null
           approved_by?: string | null
@@ -2476,6 +2479,7 @@ export type Database = {
           created_by: string
           email_status?: string | null
           id?: string
+          is_advance?: boolean
           is_direct_to_organizer?: boolean | null
           linked_event_participation_id?: string | null
           no_expense_report_required?: boolean | null
@@ -2496,6 +2500,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          advance_reminder_sent_at?: string | null
           amount?: number
           approved_at?: string | null
           approved_by?: string | null
@@ -2505,6 +2510,7 @@ export type Database = {
           created_by?: string
           email_status?: string | null
           id?: string
+          is_advance?: boolean
           is_direct_to_organizer?: boolean | null
           linked_event_participation_id?: string | null
           no_expense_report_required?: boolean | null
@@ -2556,6 +2562,9 @@ export type Database = {
           resolved_by: string | null
           screenshot_url: string | null
           status: string
+          tester_feedback: string | null
+          tester_feedback_at: string | null
+          tester_feedback_result: string | null
           title: string
           updated_at: string
         }
@@ -2574,6 +2583,9 @@ export type Database = {
           resolved_by?: string | null
           screenshot_url?: string | null
           status?: string
+          tester_feedback?: string | null
+          tester_feedback_at?: string | null
+          tester_feedback_result?: string | null
           title: string
           updated_at?: string
         }
@@ -2591,6 +2603,9 @@ export type Database = {
           resolved_by?: string | null
           screenshot_url?: string | null
           status?: string
+          tester_feedback?: string | null
+          tester_feedback_at?: string | null
+          tester_feedback_result?: string | null
           title?: string
           updated_at?: string
         }

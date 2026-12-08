@@ -17,12 +17,14 @@ import {
   MessageSquare,
   Eye,
   ToggleLeft,
-  ToggleRight } from
+  ToggleRight,
+  FlaskConical } from
 'lucide-react';
 
 const STATUS_OPTIONS = [
 { value: 'open', label: 'Offen', color: 'bg-yellow-100 text-yellow-700', icon: Clock },
 { value: 'in_progress', label: 'In Bearbeitung', color: 'bg-blue-100 text-blue-700', icon: Clock },
+{ value: 'testing', label: 'Im Test', color: 'bg-purple-100 text-purple-700', icon: FlaskConical },
 { value: 'resolved', label: 'Behoben', color: 'bg-green-100 text-green-700', icon: CheckCircle },
 { value: 'wont_fix', label: 'Nicht behoben', color: 'bg-gray-100 text-gray-700', icon: XCircle }] as
 const;
@@ -78,8 +80,9 @@ export function ProblemReportsAdmin() {
     const statusOrder: Record<string, number> = {
       'open': 0,
       'in_progress': 1,
-      'resolved': 2,
-      'wont_fix': 3
+      'testing': 2,
+      'resolved': 3,
+      'wont_fix': 4
     };
     const statusDiff = (statusOrder[a.status] ?? 99) - (statusOrder[b.status] ?? 99);
     if (statusDiff !== 0) return statusDiff;
@@ -123,6 +126,7 @@ export function ProblemReportsAdmin() {
   const openCount = reports.filter((r) => r.status === 'open').length;
   const inProgressCount = reports.filter((r) => r.status === 'in_progress').length;
   const resolvedCount = reports.filter((r) => r.status === 'resolved').length;
+  const testingCount = reports.filter((r) => r.status === 'testing').length;
 
   return (
     <div data-ev-id="ev_96f416eab1" className="flex flex-col gap-6">
@@ -162,7 +166,7 @@ export function ProblemReportsAdmin() {
       </div>
 
       {/* Stats */}
-      <div data-ev-id="ev_8c702ccf78" className="grid grid-cols-3 gap-4">
+      <div data-ev-id="ev_8c702ccf78" className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div data-ev-id="ev_f7f38aa3ad" className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
           <div data-ev-id="ev_78913580e3" className="text-2xl font-bold text-yellow-700">{openCount}</div>
           <div data-ev-id="ev_39f2f09dac" className="text-sm text-yellow-600">Offen</div>
@@ -170,6 +174,10 @@ export function ProblemReportsAdmin() {
         <div data-ev-id="ev_30a25147e6" className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
           <div data-ev-id="ev_3ad65f3e1e" className="text-2xl font-bold text-blue-700">{inProgressCount}</div>
           <div data-ev-id="ev_52467e5d67" className="text-sm text-blue-600">In Bearbeitung</div>
+        </div>
+        <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+          <div className="text-2xl font-bold text-purple-700">{testingCount}</div>
+          <div className="text-sm text-purple-600">Im Test (wartet auf Melder)</div>
         </div>
         <div data-ev-id="ev_564fefe1c1" className="p-4 bg-green-50 border border-green-200 rounded-lg">
           <div data-ev-id="ev_b9ffff9ee4" className="text-2xl font-bold text-green-700">{resolvedCount}</div>
@@ -363,6 +371,23 @@ export function ProblemReportsAdmin() {
                         )}
                           </div>
                         </div>
+
+                        {report.status === 'testing' &&
+                    <p className="text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded-lg p-2">
+                            Der Melder wurde benachrichtigt und kann mit „Funktioniert“ oder „Noch nicht“ antworten.
+                          </p>
+                    }
+                        {report.tester_feedback_at &&
+                    <div className={`p-3 rounded-lg border text-sm ${report.tester_feedback_result === 'works' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
+                            <p className="font-medium">
+                              Letzte Test-Rückmeldung: {report.tester_feedback_result === 'works' ? 'Funktioniert' : 'Noch nicht'}
+                              <span className="font-normal text-xs ml-2">{new Date(report.tester_feedback_at).toLocaleString('de-AT')}</span>
+                            </p>
+                            {report.tester_feedback &&
+                      <p className="mt-1 whitespace-pre-wrap">{report.tester_feedback}</p>
+                      }
+                          </div>
+                    }
 
                         {/* Priority Change */}
                         <div data-ev-id="ev_043aacc350">

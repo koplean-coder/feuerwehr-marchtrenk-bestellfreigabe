@@ -1,37 +1,31 @@
 {
-  "summary": "Übungsplan: PDF-Vorschau, UI-Verbesserungen",
+  "summary": "Umlaufbeschlüsse, Problemmeldungen „Im Test“, Offene Vorschüsse",
   "todos": [
     {
       "id": 1,
-      "description": "PDF-Vorschau-Dialog mit Download-Button implementieren",
-      "files": [
-        "src/components/TrainingPlanSection.tsx"
-      ],
+      "description": "Umlaufbeschlüsse: Überschrift & Untertitel",
+      "files": [],
       "status": "complete"
     },
     {
       "id": 2,
-      "description": "PDF-Kopfzeile anpassen (Titel größer, Datum optimieren)",
-      "files": [
-        "src/components/TrainingPlanSection.tsx"
-      ],
+      "description": "Problemmeldungen: Status „Im Test“ mit Rückmeldung des Melders",
+      "files": [],
       "status": "complete"
     },
     {
       "id": 3,
-      "description": "Kategorien-Dropdown Breite verbessern",
-      "files": [
-        "src/components/TrainingPlanSection.tsx"
-      ],
+      "description": "Offene Vorschüsse: Checkbox, Kassier-Liste, 14-Tage-Erinnerung",
+      "files": [],
       "status": "complete"
     },
     {
       "id": 4,
-      "description": "Validierung und Test",
+      "description": "Fehlerprüfung",
       "files": [],
       "status": "complete"
     }
   ],
-  "createdAt": "2026-08-22T13:35:16.468Z",
-  "updatedAt": "2026-08-22T13:38:17.360Z"
+  "createdAt": "2026-12-08T00:20:38.235Z",
+  "updatedAt": "2026-12-08T00:26:33.424Z"
 }

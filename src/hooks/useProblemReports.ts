@@ -13,8 +13,11 @@ export interface ProblemReport {
   browser_info: string | null;
   console_logs: string | null;
   priority: 'low' | 'medium' | 'high' | 'critical';
-  status: 'open' | 'in_progress' | 'resolved' | 'wont_fix';
+  status: 'open' | 'in_progress' | 'testing' | 'resolved' | 'wont_fix';
   admin_notes: string | null;
+  tester_feedback: string | null;
+  tester_feedback_result: 'works' | 'not_yet' | null;
+  tester_feedback_at: string | null;
   resolved_by: string | null;
   resolved_at: string | null;
   created_at: string;
@@ -68,6 +71,9 @@ export function useProblemReports() {
 
       const formattedReports: ProblemReport[] = (data || []).map((report) => ({
         ...report,
+        status: report.status as ProblemReport['status'],
+        priority: report.priority as ProblemReport['priority'],
+        tester_feedback_result: report.tester_feedback_result as ProblemReport['tester_feedback_result'],
         creator_name: profilesMap.get(report.created_by || '') || 'Unbekannt',
         resolver_name: report.resolved_by ? profilesMap.get(report.resolved_by) || undefined : undefined,
       }));
@@ -137,7 +143,7 @@ export function useProblemReports() {
       if (updates.status === 'resolved' || updates.status === 'wont_fix') {
         updateData.resolved_by = user.id;
         updateData.resolved_at = new Date().toISOString();
-      } else if (updates.status === 'open' || updates.status === 'in_progress') {
+      } else if (updates.status === 'open' || updates.status === 'in_progress' || updates.status === 'testing') {
         updateData.resolved_by = null;
         updateData.resolved_at = null;
       }
@@ -209,12 +215,89 @@ export function useProblemReports() {
         }
       }
 
+      // Status "Im Test": Melder bitten, die Behebung zu prüfen
+      if (updates.status === 'testing' && existingReport?.created_by && existingReport.status !== 'testing') {
+        const message = `Bitte testen: Deine Problemmeldung "${existingReport.title}" wurde bearbeitet. Funktioniert es jetzt? Antworte direkt am Dashboard.`;
+        await supabase.from('notifications').insert({
+          user_id: existingReport.created_by,
+          sender_id: user.id,
+          message,
+          subject: 'Problemmeldung bitte testen',
+          notification_type: 'problem_test',
+          is_read: false,
+        });
+        try {
+          await supabase.functions.invoke('send-push', {
+            body: {
+              userId: existingReport.created_by,
+              title: 'Bitte testen',
+              body: message,
+              data: { type: 'problem_test', reportId, url: '/' },
+            },
+          });
+        } catch (pushErr) {
+          console.warn('Push notification failed:', pushErr);
+        }
+      }
+
       await fetchReports(true);
       return { success: true };
     } catch (err) {
       console.error('Error updating problem report:', err);
       return { success: false, error: 'Fehler beim Aktualisieren' };
     }
+  };
+
+  /** Rückmeldung des Melders auf "Im Test": Funktioniert -> Behoben, Noch nicht -> Offen (mit Kommentar) */
+  const respondToTest = async (
+    report: ProblemReport,
+    works: boolean,
+    comment?: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!supabase || !user) return { success: false, error: 'Nicht angemeldet' };
+    if (!works && !comment?.trim()) return { success: false, error: 'Bitte kurz beschreiben, was noch nicht funktioniert.' };
+
+    const now = new Date().toISOString();
+    const { error: updateError } = await supabase
+      .from('problem_reports')
+      .update({
+        status: works ? 'resolved' : 'open',
+        tester_feedback: comment?.trim() || null,
+        tester_feedback_result: works ? 'works' : 'not_yet',
+        tester_feedback_at: now,
+        resolved_by: works ? user.id : null,
+        resolved_at: works ? now : null,
+      })
+      .eq('id', report.id);
+
+    if (updateError) {
+      console.error('Error responding to test:', updateError);
+      return { success: false, error: `Speichern fehlgeschlagen: ${updateError.message}` };
+    }
+
+    // Admins/Kommandant informieren
+    try {
+      const { data: managers } = await supabase
+        .from('profiles')
+        .select('id')
+        .in('role', ['admin', 'kommandant']);
+      const message = works ?
+        `Test bestätigt: "${report.title}" funktioniert – automatisch als behoben markiert.` :
+        `Noch nicht behoben: "${report.title}" – Rückmeldung: ${comment?.trim()}`;
+      const rows = (managers ?? []).map((m) => ({
+        user_id: m.id,
+        sender_id: user.id,
+        message,
+        notification_type: 'problem_report',
+        is_read: false,
+      }));
+      if (rows.length > 0) await supabase.from('notifications').insert(rows);
+    } catch (notifyErr) {
+      console.warn('Notification failed:', notifyErr);
+    }
+
+    await fetchReports(true);
+    return { success: true };
   };
 
   return {
@@ -224,6 +307,7 @@ export function useProblemReports() {
     canManageReports,
     createReport,
     updateReport,
+    respondToTest,
     refetch: fetchReports,
   };
 }

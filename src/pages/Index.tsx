@@ -20,6 +20,7 @@ import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { useRentalContracts, type RentalContract } from '@/hooks/useRentalContracts';
 import { usePendingRentalInvoices } from '@/hooks/usePendingRentalInvoices';
 import { useProblemReports, type ProblemReport } from '@/hooks/useProblemReports';
+import { ProblemTestPrompt } from '@/components/ProblemTestPrompt';
 import { supabase } from '@/integrations/supabase/client';
 import { Layout } from '@/components/Layout';
 import { OrderCard } from '@/components/OrderCard';
@@ -1488,6 +1489,8 @@ export default function Index() {
           </button>
         </div>
       </div>
+
+      <ProblemTestPrompt />
 
       {/* === KOMPAKTE ANSICHT === */}
       {dashboardView === 'compact' ?

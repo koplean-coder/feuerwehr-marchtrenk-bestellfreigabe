@@ -170,10 +170,10 @@ export default function Kommandobeschluesse() {
         <div data-ev-id="ev_41040ba42c" className="mb-8">
           <div data-ev-id="ev_02352d0aea" className="flex items-center gap-3 mb-2">
             <Users className="w-8 h-8 text-primary" />
-            <h1 data-ev-id="ev_de0493814a" className="text-3xl font-bold text-foreground">Kommandobeschlüsse</h1>
+            <h1 data-ev-id="ev_de0493814a" className="text-3xl font-bold text-foreground">Umlaufbeschlüsse</h1>
           </div>
           <p data-ev-id="ev_aabe72c10e" className="text-muted-foreground">
-            Übersicht aller Abstimmungen der Kommandomitglieder
+            Online-Abstimmung des Kommandos zwischen den Sitzungen, Bestätigung in der nächsten Sitzung.
           </p>
         </div>
 
