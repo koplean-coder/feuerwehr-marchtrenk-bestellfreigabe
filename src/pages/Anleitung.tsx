@@ -380,7 +380,7 @@ export default function Anleitung() {
             </div>
             <div data-ev-id="ev_9068841f74" className="p-4">
               <p data-ev-id="ev_4deb4a64ef" className="text-sm mb-3">Klicke auf dem Dashboard auf <strong data-ev-id="ev_ba801d4cc2">"+ Neue Bestellung"</strong> oder gehe zu <strong data-ev-id="ev_00f54a261c">Bestellungen → Neu</strong>.</p>
-              <Link to="/bestellungen/neu" className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm">
+              <Link data-ev-id="ev_b14e0a5792" to="/bestellungen/neu" className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm">
                 <Plus className="w-4 h-4" />
                 Jetzt ausprobieren
                 <ArrowRight className="w-4 h-4" />
@@ -564,7 +564,7 @@ export default function Anleitung() {
                 <li data-ev-id="ev_51b8fae2df" className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Geschätzte Kosten</li>
                 <li data-ev-id="ev_10fde10291" className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500" /> Ggf. Übernachtung & Transport</li>
               </ul>
-              <Link to="/antragsformulare" className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-sm mt-2">
+              <Link data-ev-id="ev_2742b20e5f" to="/antragsformulare" className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-sm mt-2">
                 <FileText className="w-4 h-4" />
                 Zu den Antragsformularen
               </Link>
@@ -600,7 +600,7 @@ export default function Anleitung() {
             </div>
           </div>
 
-          <Link to="/ideen" className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition-colors text-sm">
+          <Link data-ev-id="ev_472798fe35" to="/ideen" className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition-colors text-sm">
             <Lightbulb className="w-4 h-4" />
             Zum Ideen-Pool
           </Link>
@@ -825,7 +825,7 @@ export default function Anleitung() {
             In der Kassier-Übersicht siehst du alle genehmigten Bestellungen, die bestellt werden können.
           </p>
           
-          <Link to="/kassier" className="inline-flex items-center gap-2 px-4 py-2 bg-teal-500 text-white rounded-lg hover:bg-teal-600 transition-colors text-sm">
+          <Link data-ev-id="ev_ee046790a3" to="/kassier" className="inline-flex items-center gap-2 px-4 py-2 bg-teal-500 text-white rounded-lg hover:bg-teal-600 transition-colors text-sm">
             <Receipt className="w-4 h-4" />
             Zur Kassier-Übersicht
           </Link>
@@ -896,7 +896,7 @@ export default function Anleitung() {
             Für Erstattungen und Auszahlungen nutzt du die Auszahlungsanweisungen.
           </p>
           
-          <Link to="/antragsformulare" className="inline-flex items-center gap-2 px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors text-sm">
+          <Link data-ev-id="ev_394194ae47" to="/antragsformulare" className="inline-flex items-center gap-2 px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors text-sm">
             <CreditCard className="w-4 h-4" />
             Zu den Antragsformularen
           </Link>
@@ -924,7 +924,7 @@ export default function Anleitung() {
             In der Benutzerverwaltung kannst du neue Benutzer anlegen und Rollen zuweisen.
           </p>
           
-          <Link to="/benutzer" className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm">
+          <Link data-ev-id="ev_967c8cf968" to="/benutzer" className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm">
             <Users className="w-4 h-4" />
             Zur Benutzerverwaltung
           </Link>
@@ -964,7 +964,7 @@ export default function Anleitung() {
             Konfiguriere Freigabebeträge, E-Mail-Benachrichtigungen und mehr.
           </p>
           
-          <Link to="/einstellungen" className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm">
+          <Link data-ev-id="ev_4535147b4a" to="/einstellungen" className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm">
             <Settings className="w-4 h-4" />
             Zu den Einstellungen
           </Link>

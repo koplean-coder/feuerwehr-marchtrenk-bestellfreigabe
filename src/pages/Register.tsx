@@ -118,9 +118,9 @@ export default function Register() {
                     falls Sie die E-Mail nicht finden.
                   </p>
                 </div>
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold hover:bg-primary/90 transition-all">
+                <Link data-ev-id="ev_23480627e2"
+                to="/login"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold hover:bg-primary/90 transition-all">
 
                   <ArrowLeft className="w-4 h-4" />
                   Zurück zur Anmeldung
@@ -275,7 +275,7 @@ export default function Register() {
           <div data-ev-id="ev_94624f19d6" className="px-8 py-4 bg-muted/30 border-t border-border">
             <p data-ev-id="ev_07969a75dc" className="text-center text-sm text-muted-foreground">
               Bereits registriert?{' '}
-              <Link to="/login" className="text-emerald-600 hover:text-emerald-700 font-medium">
+              <Link data-ev-id="ev_edbf1ab203" to="/login" className="text-emerald-600 hover:text-emerald-700 font-medium">
                 Zur Anmeldung
               </Link>
             </p>

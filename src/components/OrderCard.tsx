@@ -27,7 +27,7 @@ interface OrderCardProps {
 export function OrderCard({ order, showCreator = true, belowMinOrderValue = false, showSupplierDetails = true, isCollectiveOrder = false, collectiveOrderCount = 0, onCollectiveOrderClick, voteSummary }: OrderCardProps) {
   const { profiles } = useProfiles();
   const { escalationTimeoutHours } = useSettings();
-  
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('de-DE', {
       day: '2-digit',
@@ -60,9 +60,9 @@ export function OrderCard({ order, showCreator = true, belowMinOrderValue = fals
   };
 
   return (
-    <Link
-      to={`/bestellungen/${order.id}`}
-      className={`block p-4 rounded-lg border border-border transition-all ${getRowBackgroundColor(order.status, order.requires_kommandant_approval)}`}>
+    <Link data-ev-id="ev_db4a15fa32"
+    to={`/bestellungen/${order.id}`}
+    className={`block p-4 rounded-lg border border-border transition-all ${getRowBackgroundColor(order.status, order.requires_kommandant_approval)}`}>
 
       <div data-ev-id="ev_18926ad37f" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div data-ev-id="ev_bd98b720ce" className="flex-1 min-w-0">
@@ -122,13 +122,13 @@ export function OrderCard({ order, showCreator = true, belowMinOrderValue = fals
         <div data-ev-id="ev_5dcd9715fd" className="flex flex-col items-end gap-2">
           <StatusBadge status={order.status} belowMinOrderValue={belowMinOrderValue} />
           {/* Workflow-Status Badge */}
-          <WorkflowBadge 
-            order={order} 
-            profiles={profiles} 
+          <WorkflowBadge
+            order={order}
+            profiles={profiles}
             escalationTimeoutHours={escalationTimeoutHours}
             voteSummary={voteSummary}
-            compact={true}
-          />
+            compact={true} />
+
           {/* Sammelbestellung Badge */}
           {isCollectiveOrder && collectiveOrderCount > 1 &&
           <button data-ev-id="ev_9645309dcd"

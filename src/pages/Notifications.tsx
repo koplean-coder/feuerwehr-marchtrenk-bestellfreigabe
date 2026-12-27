@@ -163,11 +163,11 @@ export default function Notifications() {
     };
 
     return (
-      <div 
-        data-ev-id="ev_335ed7e6f2" 
+      <div
+        data-ev-id="ev_335ed7e6f2"
         className={`p-4 transition-colors cursor-pointer hover:bg-muted/50 ${!isRead ? 'bg-primary/5' : ''}`}
-        onClick={handleCardClick}
-      >
+        onClick={handleCardClick}>
+
         <div data-ev-id="ev_fa7e7c2848" className="flex items-start gap-4">
           <div data-ev-id="ev_e1d4f0c40b" className={`w-10 h-10 rounded-full flex items-center justify-center ${style.bgColor}`}>
             <IconComponent className={`w-5 h-5 ${style.iconColor}`} />
@@ -202,10 +202,10 @@ export default function Notifications() {
                   {style.linkText}
                 </button> :
 
-              <Link
-                to={style.link}
-                onClick={handleLinkClick}
-                className="text-sm text-primary hover:underline">
+              <Link data-ev-id="ev_08169b23b1"
+              to={style.link}
+              onClick={handleLinkClick}
+              className="text-sm text-primary hover:underline">
 
                   {style.linkText}
                 </Link>

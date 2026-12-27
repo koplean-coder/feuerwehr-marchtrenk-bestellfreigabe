@@ -14,7 +14,7 @@ import type { OrderStatus, Order } from '@/hooks/useOrders';
 export default function Orders() {
   const { user, profile: authProfile } = useAuth();
   const { isSimulationActive, effectiveIsAdmin, effectiveIsKommandant, effectiveIsBereichsleiter, effectiveProfile, effectiveUserId, effectiveFunctions } = useSimulation();
-  
+
   // Verwende simulierte Werte wenn Simulation aktiv
   const isAdmin = effectiveIsAdmin;
   const isKommandant = effectiveIsKommandant;
@@ -128,11 +128,11 @@ export default function Orders() {
   hasKommandomitgliedFunction ?
   // Kommandomitglieder: Eigene + Bestellungen zur Abstimmung
   orders.filter((order) =>
-    order.created_by === currentUserId ||
-    (order.requires_kommandomitglied_approval && 
-     !order.kommandomitglied_approved_at &&
-     order.status !== 'entwurf' &&
-     order.status !== 'abgeschlossen')
+  order.created_by === currentUserId ||
+  order.requires_kommandomitglied_approval &&
+  !order.kommandomitglied_approved_at &&
+  order.status !== 'entwurf' &&
+  order.status !== 'abgeschlossen'
   ) :
   isBereichsleiter ?
   orders.filter((order) => {
@@ -234,9 +234,9 @@ export default function Orders() {
               <p data-ev-id="ev_8d3cbc1766" className="text-sm text-primary-foreground/80">{filteredOrders.length} aktive Bestellungen</p>
             </div>
           </div>
-          <Link
-            to="/bestellungen/neu"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-primary rounded-xl font-medium hover:bg-white/90 transition-colors shadow-lg group">
+          <Link data-ev-id="ev_ef1abd87c8"
+          to="/bestellungen/neu"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-primary rounded-xl font-medium hover:bg-white/90 transition-colors shadow-lg group">
 
             <Plus className="w-5 h-5 group-hover:rotate-90 transition-transform" />
             Neue Bestellung
@@ -444,11 +444,11 @@ export default function Orders() {
                 
                 {/* Andere Bestellungen */}
                 {collectiveOrderInfo.otherOrders.map((otherOrder) =>
-              <Link
-                key={otherOrder.id}
-                to={`/bestellungen/${otherOrder.id}`}
-                onClick={() => setCollectiveOrderInfo(null)}
-                className="block p-3 bg-muted/50 border border-border rounded-lg hover:bg-muted transition-colors">
+              <Link data-ev-id="ev_c37f403d1d"
+              key={otherOrder.id}
+              to={`/bestellungen/${otherOrder.id}`}
+              onClick={() => setCollectiveOrderInfo(null)}
+              className="block p-3 bg-muted/50 border border-border rounded-lg hover:bg-muted transition-colors">
                     <div data-ev-id="ev_f9295ad919" className="flex items-center justify-between">
                       <div data-ev-id="ev_d4c93cb22a" className="flex-1 min-w-0">
                         <p data-ev-id="ev_ee1fa410ed" className="font-medium text-foreground truncate hover:text-primary">{otherOrder.title}</p>

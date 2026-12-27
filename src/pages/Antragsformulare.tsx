@@ -348,10 +348,10 @@ export default function Antragsformulare() {
       setActiveTab('overview');
     } catch (err) {
       console.error('[Antragsformulare] Speichern fehlgeschlagen:', err);
-      const detail = err instanceof Error ? err.message : (err as { message?: string })?.message;
+      const detail = err instanceof Error ? err.message : (err as {message?: string;})?.message;
       alert(
-        (editingOrderId ? 'Fehler beim Aktualisieren der Auszahlungsanweisung' : 'Fehler beim Erstellen der Auszahlungsanweisung') +
-        (detail ? `\n\nDetails: ${detail}` : '')
+        (editingOrderId ? 'Fehler beim Aktualisieren der Auszahlungsanweisung' : 'Fehler beim Erstellen der Auszahlungsanweisung') + (
+        detail ? `\n\nDetails: ${detail}` : '')
       );
     } finally {
       setSubmitting(false);
@@ -948,13 +948,13 @@ export default function Antragsformulare() {
           Neue Anweisung
         </button>
         {canMarkPaid &&
-          <button
-            onClick={() => setActiveTab('advances')}
-            className={`px-4 py-2 font-medium transition-colors border-b-2 -mb-px ${
-            activeTab === 'advances' ?
-            'border-primary text-primary' :
-            'border-transparent text-muted-foreground hover:text-foreground'}`
-            }>
+          <button data-ev-id="ev_9f159e795d"
+          onClick={() => setActiveTab('advances')}
+          className={`px-4 py-2 font-medium transition-colors border-b-2 -mb-px ${
+          activeTab === 'advances' ?
+          'border-primary text-primary' :
+          'border-transparent text-muted-foreground hover:text-foreground'}`
+          }>
             <Wallet className="w-4 h-4 inline mr-2" />
             Offene Vorschüsse
           </button>
@@ -1509,16 +1509,16 @@ export default function Antragsformulare() {
               </div>
 
               {/* Vorschuss */}
-              <div>
-                <label className="flex items-center gap-3 cursor-pointer p-3 border border-input rounded-lg hover:bg-muted/50 transition-colors">
-                  <input
+              <div data-ev-id="ev_135efc39f3">
+                <label data-ev-id="ev_6d17e21fb6" className="flex items-center gap-3 cursor-pointer p-3 border border-input rounded-lg hover:bg-muted/50 transition-colors">
+                  <input data-ev-id="ev_0d17e48446"
                   type="checkbox"
                   checked={formData.is_advance || false}
                   onChange={(e) => setFormData({ ...formData, is_advance: e.target.checked, no_expense_report_required: e.target.checked ? false : formData.no_expense_report_required })}
                   className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary" />
-                  <div>
-                    <span className="font-medium text-sm">Vorschuss, muss abgerechnet werden</span>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                  <div data-ev-id="ev_3d48fc31dc">
+                    <span data-ev-id="ev_007b12c4ce" className="font-medium text-sm">Vorschuss, muss abgerechnet werden</span>
+                    <p data-ev-id="ev_c265874431" className="text-xs text-muted-foreground mt-0.5">
                       Nach der Auszahlung erscheint der Betrag beim Kassier unter „Offene Vorschüsse“, bis eine Ausgaben-Abrechnung zugeordnet ist. Nach 14 Tagen kommt eine Erinnerung.
                     </p>
                   </div>

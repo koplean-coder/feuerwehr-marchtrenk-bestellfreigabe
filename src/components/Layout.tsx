@@ -236,10 +236,10 @@ export function Layout({ children }: LayoutProps) {
     // Sitzungen basierend auf Settings und Rollen/Funktionen ODER Einladungen
     const userRoleForSitzungen = effectiveProfile?.role || profile?.role;
     // Case-insensitive comparison for functions and roles
-    const sitzungenViewRolesLower = sitzungenViewRoles.map(r => r.toLowerCase());
+    const sitzungenViewRolesLower = sitzungenViewRoles.map((r) => r.toLowerCase());
     const hasRoleBasedSitzungenAccess = effectiveIsAdmin || effectiveIsKommandant ||
-      (userRoleForSitzungen && sitzungenViewRolesLower.includes(userRoleForSitzungen.toLowerCase())) ||
-      effectiveFunctionsLower.some(f => sitzungenViewRolesLower.includes(f));
+    userRoleForSitzungen && sitzungenViewRolesLower.includes(userRoleForSitzungen.toLowerCase()) ||
+    effectiveFunctionsLower.some((f) => sitzungenViewRolesLower.includes(f));
     // Also show menu if user has any meeting invitations
     const canViewSitzungen = hasRoleBasedSitzungenAccess || hasMeetingInvitations;
     if (canViewSitzungen) {
@@ -248,11 +248,11 @@ export function Layout({ children }: LayoutProps) {
 
     // Beschluss-Register basierend auf Settings und Rollen (case-insensitive)
     const userRole = effectiveProfile?.role || profile?.role;
-    const beschlussRegisterViewRolesLower = beschlussRegisterViewRoles.map(r => r.toLowerCase());
-    const canViewBeschlussRegister = effectiveIsAdmin || effectiveIsKommandant || 
-      (userRole && beschlussRegisterViewRolesLower.includes(userRole.toLowerCase())) ||
-      effectiveFunctionsLower.includes('kommandomitglied') ||
-      effectiveFunctionsLower.includes('erweitertes_kommando');
+    const beschlussRegisterViewRolesLower = beschlussRegisterViewRoles.map((r) => r.toLowerCase());
+    const canViewBeschlussRegister = effectiveIsAdmin || effectiveIsKommandant ||
+    userRole && beschlussRegisterViewRolesLower.includes(userRole.toLowerCase()) ||
+    effectiveFunctionsLower.includes('kommandomitglied') ||
+    effectiveFunctionsLower.includes('erweitertes_kommando');
     if (canViewBeschlussRegister) {
       navItems.push({ path: '/beschluesse', label: 'Beschluss-Register', icon: FileText, category: 'verwaltung' });
     }
@@ -283,9 +283,9 @@ export function Layout({ children }: LayoutProps) {
   }
 
   // Favoriten-Items in der vom User definierten Reihenfolge (nur Items die der User auch sehen darf)
-  const favoriteItems = menuFavorites
-    .map(path => navItems.find(item => item.path === path))
-    .filter((item): item is MenuItem => item !== undefined);
+  const favoriteItems = menuFavorites.
+  map((path) => navItems.find((item) => item.path === path)).
+  filter((item): item is MenuItem => item !== undefined);
 
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
@@ -372,7 +372,7 @@ export function Layout({ children }: LayoutProps) {
         <div data-ev-id="ev_e1a903d350" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div data-ev-id="ev_8e6765a6d3" className="flex items-center justify-between min-h-16 py-2">
             {/* Logo */}
-            <Link to="/" className="flex items-center flex-shrink-0 relative z-[100] group">
+            <Link data-ev-id="ev_0ff09e8a72" to="/" className="flex items-center flex-shrink-0 relative z-[100] group">
               <div
                 data-ev-id="ev_f9cb603a07"
                 className="bg-white rounded p-1 flex items-center justify-center transition-all duration-300 group-hover:scale-110">
@@ -392,18 +392,18 @@ export function Layout({ children }: LayoutProps) {
               {favoriteItems.map((item) => {
                 const isActive = location.pathname === item.path;
                 return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 whitespace-nowrap ${
-                    isActive ?
-                    'text-primary scale-105' :
-                    'text-white/70 hover:text-white hover:bg-white/15 hover:scale-103'}`
-                    }
-                    style={{
-                      background: isActive ? 'linear-gradient(135deg, #ffffff 0%, #f3f4f6 100%)' : 'transparent',
-                      boxShadow: isActive ? '0 4px 20px rgba(255,255,255,0.4), 0 0 30px rgba(200,16,46,0.4)' : 'none'
-                    }}>
+                  <Link data-ev-id="ev_69588962d4"
+                  key={item.path}
+                  to={item.path}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 whitespace-nowrap ${
+                  isActive ?
+                  'text-primary scale-105' :
+                  'text-white/70 hover:text-white hover:bg-white/15 hover:scale-103'}`
+                  }
+                  style={{
+                    background: isActive ? 'linear-gradient(135deg, #ffffff 0%, #f3f4f6 100%)' : 'transparent',
+                    boxShadow: isActive ? '0 4px 20px rgba(255,255,255,0.4), 0 0 30px rgba(200,16,46,0.4)' : 'none'
+                  }}>
 
                     <item.icon
                       className="w-4 h-4 transition-transform duration-300"
@@ -429,21 +429,21 @@ export function Layout({ children }: LayoutProps) {
             <div data-ev-id="ev_9e89268558" className="flex items-center gap-3 flex-shrink-0">
               {/* Online Users Icon - only visible to authorized users */}
               {canViewOnlineUsers &&
-              <Link
-                to="/online-benutzer"
-                className="relative p-2.5 rounded-full transition-all duration-300 hover:scale-110 hover:bg-white/10"
-                title="Online Benutzer">
+              <Link data-ev-id="ev_124cb39383"
+              to="/online-benutzer"
+              className="relative p-2.5 rounded-full transition-all duration-300 hover:scale-110 hover:bg-white/10"
+              title="Online Benutzer">
                   <Eye className="w-5 h-5 text-white/80" />
                 </Link>
               }
 
-              <Link
-                to="/benachrichtigungen"
-                className="relative p-2.5 rounded-full transition-all duration-300 hover:scale-110"
-                style={{
-                  background: 'rgba(255,255,255,0.1)',
-                  boxShadow: unreadCount > 0 ? '0 0 20px rgba(250, 204, 21, 0.3)' : 'none'
-                }}>
+              <Link data-ev-id="ev_3749470f49"
+              to="/benachrichtigungen"
+              className="relative p-2.5 rounded-full transition-all duration-300 hover:scale-110"
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                boxShadow: unreadCount > 0 ? '0 0 20px rgba(250, 204, 21, 0.3)' : 'none'
+              }}>
                 <Bell className={`w-5 h-5 ${unreadCount > 0 ? 'text-yellow-400' : 'text-white'}`} />
                 {unreadCount > 0 &&
                 <span
@@ -582,19 +582,19 @@ export function Layout({ children }: LayoutProps) {
           {(favoriteItems.length > 0 ? favoriteItems : navItems.slice(0, 4)).map((item) => {
             const isActive = location.pathname === item.path;
             return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all duration-150 touch-manipulation ${
-                isActive ?
-                'text-primary' :
-                'text-white/70 active:bg-white/25'}`
-                }
-                style={{
-                  touchAction: 'manipulation',
-                  background: isActive ? 'linear-gradient(135deg, #ffffff 0%, #f3f4f6 100%)' : 'transparent',
-                  boxShadow: isActive ? '0 4px 15px rgba(255,255,255,0.3)' : 'none'
-                }}>
+              <Link data-ev-id="ev_9180ed15f4"
+              key={item.path}
+              to={item.path}
+              className={`flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all duration-150 touch-manipulation ${
+              isActive ?
+              'text-primary' :
+              'text-white/70 active:bg-white/25'}`
+              }
+              style={{
+                touchAction: 'manipulation',
+                background: isActive ? 'linear-gradient(135deg, #ffffff 0%, #f3f4f6 100%)' : 'transparent',
+                boxShadow: isActive ? '0 4px 15px rgba(255,255,255,0.3)' : 'none'
+              }}>
 
                 <item.icon className="w-4 h-4" />
                 {item.label}

@@ -205,11 +205,11 @@ export function MegaMenu({
                           </div>
                           
                           {/* Favorite Item Link */}
-                          <Link
-                          to={item.path}
-                          onClick={handleLinkClick}
-                          className="flex-1 flex items-center gap-2 px-3 py-3 md:px-2 md:py-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 text-gray-700 transition-colors touch-manipulation"
-                          style={{ touchAction: 'manipulation' }}>
+                          <Link data-ev-id="ev_99ce66afcf"
+                        to={item.path}
+                        onClick={handleLinkClick}
+                        className="flex-1 flex items-center gap-2 px-3 py-3 md:px-2 md:py-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 text-gray-700 transition-colors touch-manipulation"
+                        style={{ touchAction: 'manipulation' }}>
 
                             <div data-ev-id="ev_fav_icon" className="w-7 h-7 rounded-md bg-primary/10 flex items-center justify-center">
                               <Icon className="w-3.5 h-3.5 text-primary" />
@@ -253,15 +253,15 @@ export function MegaMenu({
                         key={item.path}
                         className="relative group">
 
-                          <Link
-                            to={item.path}
-                            onClick={handleLinkClick}
-                            className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl transition-all duration-150 touch-manipulation ${
-                            isActive ?
-                            'bg-primary text-white shadow-lg shadow-primary/25' :
-                            'hover:bg-gray-100 active:bg-gray-200 text-gray-700'}`
-                            }
-                            style={{ touchAction: 'manipulation' }}>
+                          <Link data-ev-id="ev_eb0e39f762"
+                          to={item.path}
+                          onClick={handleLinkClick}
+                          className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl transition-all duration-150 touch-manipulation ${
+                          isActive ?
+                          'bg-primary text-white shadow-lg shadow-primary/25' :
+                          'hover:bg-gray-100 active:bg-gray-200 text-gray-700'}`
+                          }
+                          style={{ touchAction: 'manipulation' }}>
 
                             <div data-ev-id="ev_71dcdf50bc"
                             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${

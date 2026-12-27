@@ -1123,7 +1123,7 @@ export default function Index() {
   const totalMyItems = myAssignedTasks.length + myAssignedSteps.length;
 
   const [activeTab, setActiveTab] = useState<'pending' | 'waiting' | 'approved' | 'readyToOrder' | 'ordered' | 'waitingDelivery' | 'all'>(
-    (effectiveIsKommandant || effectiveIsAdmin) ? 'pending' : 'all'
+    effectiveIsKommandant || effectiveIsAdmin ? 'pending' : 'all'
   );
   const [showCompleted, setShowCompleted] = useState(false);
   const [showMyOrders, setShowMyOrders] = useState(false);
@@ -1624,9 +1624,9 @@ export default function Index() {
             </div>
           </div>
           {canAccessBestellungen &&
-            <Link
-              to="/bestellungen/neu"
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-primary rounded-xl font-medium hover:bg-white/90 transition-colors shadow-lg group">
+            <Link data-ev-id="ev_f2f896115a"
+            to="/bestellungen/neu"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-primary rounded-xl font-medium hover:bg-white/90 transition-colors shadow-lg group">
 
             <Plus className="w-5 h-5 group-hover:rotate-90 transition-transform" />
             Neue Bestellung
@@ -1717,9 +1717,9 @@ export default function Index() {
                   {pendingPaymentOrders.length + pendingEventParticipations.length}
                 </span>
               </div>
-              <Link
-                to="/antragsformulare"
-                className="text-xs text-orange-600 hover:underline flex items-center gap-1 font-medium">
+              <Link data-ev-id="ev_f489f9b5b1"
+              to="/antragsformulare"
+              className="text-xs text-orange-600 hover:underline flex items-center gap-1 font-medium">
                 Alle anzeigen
                 <ArrowRight className="w-3 h-3" />
               </Link>
@@ -1831,9 +1831,9 @@ export default function Index() {
                 })}
                 
                 {pendingPaymentOrders.length + pendingEventParticipations.length > 6 &&
-                <Link
-                  to="/antragsformulare"
-                  className="text-center py-2 text-sm text-orange-600 hover:underline">
+                <Link data-ev-id="ev_33b43cc563"
+                to="/antragsformulare"
+                className="text-center py-2 text-sm text-orange-600 hover:underline">
                     + {pendingPaymentOrders.length + pendingEventParticipations.length - 6} weitere Anträge anzeigen
                   </Link>
                 }
@@ -1857,9 +1857,9 @@ export default function Index() {
                   {approvedPaymentOrders.length}
                 </span>
               </div>
-              <Link
-                to="/antragsformulare"
-                className="text-xs text-green-600 hover:underline flex items-center gap-1 font-medium">
+              <Link data-ev-id="ev_046cac47f1"
+              to="/antragsformulare"
+              className="text-xs text-green-600 hover:underline flex items-center gap-1 font-medium">
                 Alle anzeigen
                 <ArrowRight className="w-3 h-3" />
               </Link>
@@ -1906,9 +1906,9 @@ export default function Index() {
                 })}
                 
                 {approvedPaymentOrders.length > 5 &&
-                <Link
-                  to="/antragsformulare"
-                  className="text-center py-2 text-sm text-green-600 hover:underline">
+                <Link data-ev-id="ev_207aa50285"
+                to="/antragsformulare"
+                className="text-center py-2 text-sm text-green-600 hover:underline">
                     + {approvedPaymentOrders.length - 5} weitere Auszahlungen anzeigen
                   </Link>
                 }
@@ -1932,9 +1932,9 @@ export default function Index() {
                   {myPaymentOrders.length + myEventParticipations.length}
                 </span>
               </div>
-              <Link
-                to="/antragsformulare"
-                className="text-xs text-indigo-600 hover:underline flex items-center gap-1 font-medium">
+              <Link data-ev-id="ev_1374f47078"
+              to="/antragsformulare"
+              className="text-xs text-indigo-600 hover:underline flex items-center gap-1 font-medium">
                 Alle anzeigen
                 <ArrowRight className="w-3 h-3" />
               </Link>
@@ -1956,7 +1956,7 @@ export default function Index() {
                     rejected: 'Abgelehnt'
                   };
                   return (
-                    <Link key={po.id} to="/antragsformulare" className="p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
+                    <Link data-ev-id="ev_5455329a4c" key={po.id} to="/antragsformulare" className="p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
                       <div data-ev-id="ev_b845c32605" className="flex items-center gap-2 mb-2">
                         <CreditCard className="w-4 h-4 text-indigo-500" />
                         <span data-ev-id="ev_8701a5814c" className="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">Auszahlung</span>
@@ -1988,7 +1988,7 @@ export default function Index() {
                     rejected: 'Abgelehnt'
                   };
                   return (
-                    <Link key={ep.id} to="/antragsformulare" className="p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
+                    <Link data-ev-id="ev_bc7565e911" key={ep.id} to="/antragsformulare" className="p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
                       <div data-ev-id="ev_1bb417973a" className="flex items-center gap-2 mb-2">
                         <CalendarCheck className="w-4 h-4 text-purple-500" />
                         <span data-ev-id="ev_bb332ad275" className="text-xs font-medium text-purple-600 bg-purple-50 px-2 py-0.5 rounded">Veranstaltung</span>
@@ -2011,9 +2011,9 @@ export default function Index() {
                 })}
                 
                 {myPaymentOrders.length + myEventParticipations.length > 6 &&
-                <Link
-                  to="/antragsformulare"
-                  className="text-center py-2 text-sm text-indigo-600 hover:underline">
+                <Link data-ev-id="ev_0bdfb29fa9"
+                to="/antragsformulare"
+                className="text-center py-2 text-sm text-indigo-600 hover:underline">
                     + {myPaymentOrders.length + myEventParticipations.length - 6} weitere Anträge anzeigen
                   </Link>
                 }
@@ -2037,9 +2037,9 @@ export default function Index() {
                   {totalMyItems}
                 </span>
               </div>
-              <Link
-                to="/aufgaben"
-                className="text-xs text-blue-600 hover:underline flex items-center gap-1 font-medium">
+              <Link data-ev-id="ev_63762ba55f"
+              to="/aufgaben"
+              className="text-xs text-blue-600 hover:underline flex items-center gap-1 font-medium">
 
                 Alle anzeigen
                 <ArrowRight className="w-3 h-3" />
@@ -2065,10 +2065,10 @@ export default function Index() {
                   const totalSteps = task.steps?.length || 0;
 
                   return (
-                    <Link
-                      key={task.id}
-                      to="/aufgaben"
-                      className="p-4 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
+                    <Link data-ev-id="ev_cb1c619bea"
+                    key={task.id}
+                    to="/aufgaben"
+                    className="p-4 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
 
                       <div data-ev-id="ev_5eae594550" className="flex items-center gap-2 mb-2">
                         <ListTodo className="w-4 h-4 text-blue-500" />
@@ -2130,10 +2130,10 @@ export default function Index() {
                   };
 
                   return (
-                    <Link
-                      key={step.id}
-                      to="/aufgaben"
-                      className="p-4 rounded-lg border border-border bg-purple-50/50 hover:bg-purple-50 transition-colors">
+                    <Link data-ev-id="ev_c639fd18be"
+                    key={step.id}
+                    to="/aufgaben"
+                    className="p-4 rounded-lg border border-border bg-purple-50/50 hover:bg-purple-50 transition-colors">
                       <div data-ev-id="ev_8bcc1277c4" className="flex items-center gap-2 mb-2">
                         <CheckSquare className="w-4 h-4 text-purple-500" />
                         <span data-ev-id="ev_d0bd3379d6" className="text-xs font-medium text-purple-600 bg-purple-100 px-2 py-0.5 rounded">Unterschritt</span>
@@ -2163,9 +2163,9 @@ export default function Index() {
                 })}
 
                 {totalMyItems > 5 &&
-                <Link
-                  to="/aufgaben"
-                  className="text-center py-2 text-sm text-primary hover:underline">
+                <Link data-ev-id="ev_c35073a4f6"
+                to="/aufgaben"
+                className="text-center py-2 text-sm text-primary hover:underline">
 
                     + {totalMyItems - 5} weitere Aufgaben anzeigen
                   </Link>
@@ -2339,18 +2339,18 @@ export default function Index() {
                         {openProblemReports.length}
                       </span>
                     </div>
-                    <Link
-                    to="/einstellungen?section=probleme"
-                    className="text-xs text-red-600 hover:underline flex items-center gap-1 font-medium">
+                    <Link data-ev-id="ev_af6d698388"
+                  to="/einstellungen?section=probleme"
+                  className="text-xs text-red-600 hover:underline flex items-center gap-1 font-medium">
                       Alle anzeigen
                     </Link>
                   </div>
                   <div data-ev-id="ev_2636b1a645" className="divide-y divide-border">
                     {openProblemReports.map((problem: ProblemReport) =>
-                  <Link
-                    key={problem.id}
-                    to={`/einstellungen?section=probleme&problemId=${problem.id}`}
-                    className="p-3 hover:bg-muted/50 transition-colors flex items-start justify-between gap-3 block">
+                  <Link data-ev-id="ev_b1d84a168f"
+                  key={problem.id}
+                  to={`/einstellungen?section=probleme&problemId=${problem.id}`}
+                  className="p-3 hover:bg-muted/50 transition-colors flex items-start justify-between gap-3 block">
                         <div data-ev-id="ev_9bb9521948" className="flex-1 min-w-0">
                           <div data-ev-id="ev_f829bb9811" className="flex items-center gap-2 mb-1">
                             <span data-ev-id="ev_9a9cc2fa2a" className={`px-2 py-0.5 rounded text-xs font-medium ${
@@ -2392,7 +2392,7 @@ export default function Index() {
               {/* Header: Titel + Betrag */}
               <div data-ev-id="ev_f7a25b1fd6" className="flex flex-col gap-3">
                 <div data-ev-id="ev_e07f352d87" className="flex items-start justify-between gap-4">
-                  <Link to={`/bestellungen/${order.id}`} className="hover:text-primary transition-colors flex-1 min-w-0">
+                  <Link data-ev-id="ev_01328bc7d9" to={`/bestellungen/${order.id}`} className="hover:text-primary transition-colors flex-1 min-w-0">
                     <h3 data-ev-id="ev_ed1b963f8b" className="font-semibold text-foreground truncate">{order.title}</h3>
                   </Link>
                   <span data-ev-id="ev_a60ae1a0a2" className="text-lg font-semibold text-foreground whitespace-nowrap">
@@ -3707,11 +3707,11 @@ export default function Index() {
                 
                 {/* Andere Bestellungen */}
                 {collectiveOrderInfo.otherOrders.map((otherOrder) =>
-              <Link
-                key={otherOrder.id}
-                to={`/bestellungen/${otherOrder.id}`}
-                onClick={() => setCollectiveOrderInfo(null)}
-                className="block p-3 bg-muted/50 border border-border rounded-lg hover:bg-muted transition-colors">
+              <Link data-ev-id="ev_3fede49a1a"
+              key={otherOrder.id}
+              to={`/bestellungen/${otherOrder.id}`}
+              onClick={() => setCollectiveOrderInfo(null)}
+              className="block p-3 bg-muted/50 border border-border rounded-lg hover:bg-muted transition-colors">
 
                     <div data-ev-id="ev_91d6ecc193" className="flex items-center justify-between">
                       <div data-ev-id="ev_67098e8d21" className="flex-1 min-w-0">

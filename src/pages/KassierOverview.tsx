@@ -807,9 +807,9 @@ export default function KassierOverview() {
                         className="w-4 h-4 rounded border-purple-300 text-purple-600 focus:ring-purple-500" />
 
                         }
-                              <Link
-                          to={`/bestellungen/${order.id}`}
-                          className="font-medium hover:text-primary transition-colors flex items-center gap-1 truncate">
+                              <Link data-ev-id="ev_15bb9e4a4d"
+                        to={`/bestellungen/${order.id}`}
+                        className="font-medium hover:text-primary transition-colors flex items-center gap-1 truncate">
 
                                 {order.title}
                                 <ExternalLink className="w-3 h-3 opacity-50 flex-shrink-0" />

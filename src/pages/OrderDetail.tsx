@@ -52,15 +52,15 @@ export default function OrderDetail() {
   const { id } = useParams<{id: string;}>();
   const navigate = useNavigate();
   const { profile: authProfile, isBereichsleiter: authIsBereichsleiter, isKommandant: authIsKommandant, user, canViewPdf, isAdmin: authIsAdmin } = useAuth();
-  const { 
-    isSimulationActive, 
-    effectiveUserId, 
-    effectiveIsAdmin, 
-    effectiveIsKommandant, 
-    effectiveIsBereichsleiter 
+  const {
+    isSimulationActive,
+    effectiveUserId,
+    effectiveIsAdmin,
+    effectiveIsKommandant,
+    effectiveIsBereichsleiter
   } = useSimulation();
   const { orders, approveByBereichsleiter, approveByKommandant, approveByKommandantDirect, rejectOrder, updateOrder, submitDraft, resetToDraft, requestKommandoVoting, changeOrderStatus, extendEscalationDeadline, fetchOrders, deleteOrderAttachment } = useOrders();
-  
+
   // Verwende simulierte Werte wenn Simulation aktiv (v2)
   const isAdmin = effectiveIsAdmin;
   const isKommandant = effectiveIsKommandant;
@@ -695,14 +695,14 @@ export default function OrderDetail() {
               }
 
             {/* Anhänge */}
-            <AttachmentList 
-              orderId={order.id}
-              canDelete={(
-                (order.created_by === currentUserId && ['entwurf', 'abgelehnt'].includes(order.status)) ||
+            <AttachmentList
+                orderId={order.id}
+                canDelete={
+                order.created_by === currentUserId && ['entwurf', 'abgelehnt'].includes(order.status) ||
                 isAdmin
-              )}
-              onDelete={deleteOrderAttachment}
-            />
+                }
+                onDelete={deleteOrderAttachment} />
+
 
             {/* KDT Approval Info */}
             {order.requires_kommandant_approval &&
@@ -1099,13 +1099,13 @@ export default function OrderDetail() {
 
               {/* Auszahlungsanweisung Checkbox - nur für Kommandant */}
               {canApproveAsKommandant &&
-              <div data-ev-id="ev_payment_order_checkbox" className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+            <div data-ev-id="ev_payment_order_checkbox" className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
                   <label data-ev-id="ev_payment_order_label" className="flex items-start gap-3 cursor-pointer">
                     <input data-ev-id="ev_payment_order_input"
-                  type="checkbox"
-                  checked={createPaymentOrderOnApprove}
-                  onChange={(e) => setCreatePaymentOrderOnApprove(e.target.checked)}
-                  className="w-5 h-5 mt-0.5 rounded border-blue-400 text-blue-600 focus:ring-blue-500" />
+                type="checkbox"
+                checked={createPaymentOrderOnApprove}
+                onChange={(e) => setCreatePaymentOrderOnApprove(e.target.checked)}
+                className="w-5 h-5 mt-0.5 rounded border-blue-400 text-blue-600 focus:ring-blue-500" />
 
                     <div data-ev-id="ev_payment_order_text" className="flex-1">
                       <span data-ev-id="ev_payment_order_title" className="font-medium text-blue-800 dark:text-blue-200">Genehmigte Auszahlungsanweisung erstellen</span>
@@ -1115,7 +1115,7 @@ export default function OrderDetail() {
                     </div>
                   </label>
                 </div>
-              }
+            }
 
               <div data-ev-id="ev_5c3ef539d2" className="flex gap-3 justify-end">
                 <button data-ev-id="ev_eb92309bc0"
@@ -1362,11 +1362,11 @@ export default function OrderDetail() {
                   
                   {/* Andere Bestellungen */}
                   {collectiveOrderInfo.otherOrders.map((otherOrder) =>
-                <Link
-                  key={otherOrder.id}
-                  to={`/bestellungen/${otherOrder.id}`}
-                  onClick={() => setShowCollectiveOrderModal(false)}
-                  className="block p-3 bg-muted/50 border border-border rounded-lg hover:bg-muted transition-colors">
+                <Link data-ev-id="ev_8794e05d24"
+                key={otherOrder.id}
+                to={`/bestellungen/${otherOrder.id}`}
+                onClick={() => setShowCollectiveOrderModal(false)}
+                className="block p-3 bg-muted/50 border border-border rounded-lg hover:bg-muted transition-colors">
                       <div data-ev-id="ev_b76b42d891" className="flex items-center justify-between">
                         <div data-ev-id="ev_900d379bca" className="flex-1 min-w-0">
                           <p data-ev-id="ev_2639a00f24" className="font-medium text-foreground truncate hover:text-primary">{otherOrder.title}</p>

@@ -130,9 +130,9 @@ export function BeschlussCard({ order, showVotingStatus = true, onVoteClick }: B
         <div data-ev-id="ev_10005735be" className="flex-1 min-w-0">
           <div data-ev-id="ev_458ca93604" className="flex items-start justify-between gap-4 mb-2">
             <div data-ev-id="ev_bd7d50edd0" className="flex items-center gap-3 flex-wrap">
-              <Link
-                to={`/bestellungen/${order.id}`}
-                className="text-lg font-semibold text-foreground hover:text-primary transition-colors line-clamp-1">
+              <Link data-ev-id="ev_b8e374494d"
+              to={`/bestellungen/${order.id}`}
+              className="text-lg font-semibold text-foreground hover:text-primary transition-colors line-clamp-1">
 
                 {order.title}
               </Link>
@@ -219,9 +219,9 @@ export function BeschlussCard({ order, showVotingStatus = true, onVoteClick }: B
               {voteSummary.hasVoted ? 'Stimme ändern' : 'Abstimmen'}
             </button>
           }
-          <Link
-            to={`/bestellungen/${order.id}`}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-muted text-muted-foreground rounded-lg text-sm font-medium hover:bg-muted/80 hover:text-foreground transition-colors">
+          <Link data-ev-id="ev_635eb4e587"
+          to={`/bestellungen/${order.id}`}
+          className="inline-flex items-center gap-2 px-4 py-2 bg-muted text-muted-foreground rounded-lg text-sm font-medium hover:bg-muted/80 hover:text-foreground transition-colors">
 
             <ExternalLink className="w-4 h-4" />
             Details

@@ -261,8 +261,12 @@ export default function Suppliers() {
 
   async function handleApprove(supplier: Supplier) {
     setApprovingId(supplier.id);
-    await approveSupplier(supplier.id);
-    setApprovingId(null);
+    try {
+      const { error } = await approveSupplier(supplier.id);
+      if (error) alert(`Genehmigung fehlgeschlagen: ${error.message}`);
+    } finally {
+      setApprovingId(null);
+    }
   }
 
   function openRejectModal(supplier: Supplier) {
@@ -274,8 +278,12 @@ export default function Suppliers() {
   async function handleReject() {
     if (!supplierToReject) return;
     setRejectingId(supplierToReject.id);
-    await deleteSupplier(supplierToReject.id, rejectReason);
-    setRejectingId(null);
+    try {
+      const { error } = await deleteSupplier(supplierToReject.id, rejectReason);
+      if (error) alert(`Ablehnen fehlgeschlagen: ${error.message}`);
+    } finally {
+      setRejectingId(null);
+    }
     setShowRejectModal(false);
     setSupplierToReject(null);
   }

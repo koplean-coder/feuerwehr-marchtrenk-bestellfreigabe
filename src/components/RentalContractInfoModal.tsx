@@ -109,10 +109,10 @@ export function RentalContractInfoModal({ contract, onClose }: RentalContractInf
 
             Schließen
           </button>
-          <Link
-            to="/antragsformulare"
-            onClick={onClose}
-            className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium">
+          <Link data-ev-id="ev_50c2b11045"
+          to="/antragsformulare"
+          onClick={onClose}
+          className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium">
 
             <ExternalLink className="w-4 h-4" />
             Zur Bearbeitung

@@ -40,7 +40,7 @@ export function useSuppliers() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [pendingSuppliers, setPendingSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { effectiveIsAdmin, effectiveIsKommandant, effectiveUserId } = useSimulation();
   const { supplierApprovalUsers } = useSettings();
 
@@ -244,16 +244,19 @@ export function useSuppliers() {
       .eq('id', id);
     
     if (!error) {
-      // Create notification for creator
-      if (supplier?.created_by) {
-        await supabase.from('notifications').insert({
+      // Liste sofort aktualisieren – Benachrichtigungen laufen im Hintergrund und blockieren die Oberfläche nicht
+      fetchSuppliers();
+      const client = supabase;
+      if (supplier?.created_by) void (async () => {
+        try {
+        await client.from('notifications').insert({
           user_id: supplier.created_by,
           message: `Ihr Lieferant "${supplier.name}" wurde genehmigt und ist jetzt sichtbar.`,
           order_id: id // Using order_id field for supplier_id
         });
 
         // Get creator email for email notification
-        const { data: creator } = await supabase
+        const { data: creator } = await client
           .from('profiles')
           .select('email, full_name')
           .eq('id', supplier.created_by)
@@ -268,8 +271,10 @@ export function useSuppliers() {
             profile?.full_name || profile?.email
           );
         }
-      }
-      fetchSuppliers();
+        } catch (notifyErr) {
+          console.warn('Supplier approval notification failed:', notifyErr);
+        }
+      })();
     }
     return { error };
   }
@@ -290,16 +295,19 @@ export function useSuppliers() {
       .eq('id', id);
     
     if (!error) {
-      // Create notification for creator if pending supplier was rejected
-      if (supplier?.created_by && !supplier.is_approved) {
-        await supabase.from('notifications').insert({
+      fetchSuppliers();
+      const client = supabase;
+      // Create notification for creator if pending supplier was rejected (im Hintergrund)
+      if (supplier?.created_by && !supplier.is_approved) void (async () => {
+        try {
+        await client.from('notifications').insert({
           user_id: supplier.created_by,
           message: `Ihr Lieferant "${supplier.name}" wurde abgelehnt${reason ? `: ${reason}` : '.'}`,
           order_id: id // Using order_id field for supplier_id
         });
 
         // Get creator email for email notification
-        const { data: creator } = await supabase
+        const { data: creator } = await client
           .from('profiles')
           .select('email, full_name')
           .eq('id', supplier.created_by)
@@ -315,8 +323,10 @@ export function useSuppliers() {
             reason
           );
         }
-      }
-      fetchSuppliers();
+        } catch (notifyErr) {
+          console.warn('Supplier rejection notification failed:', notifyErr);
+        }
+      })();
     }
     return { error };
   }

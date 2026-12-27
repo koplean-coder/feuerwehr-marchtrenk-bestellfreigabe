@@ -41,9 +41,9 @@ export default function MenuDemo() {
     <div data-ev-id="ev_4e7ecf5864" className="min-h-screen bg-background">
       {/* Back Button */}
       <div data-ev-id="ev_0b0f4ff53e" className="fixed top-4 left-4 z-50">
-        <Link
-          to="/"
-          className="flex items-center gap-2 px-4 py-2 bg-card rounded-lg shadow-lg hover:shadow-xl transition-all text-foreground border border-border hover:border-primary">
+        <Link data-ev-id="ev_35b820d52c"
+        to="/"
+        className="flex items-center gap-2 px-4 py-2 bg-card rounded-lg shadow-lg hover:shadow-xl transition-all text-foreground border border-border hover:border-primary">
 
           <ArrowLeft className="w-4 h-4" />
           Zurück

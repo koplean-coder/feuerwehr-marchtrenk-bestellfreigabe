@@ -47,9 +47,9 @@ export function MyTasksSection({ myAssignedTasks, myAssignedSteps, totalMyItems 
             </p>
           </div>
         </div>
-        <Link
-          to="/tasks"
-          className="text-sm text-primary hover:underline flex items-center gap-1">
+        <Link data-ev-id="ev_8f14db56fe"
+        to="/tasks"
+        className="text-sm text-primary hover:underline flex items-center gap-1">
           Alle anzeigen
           <ArrowRight className="w-4 h-4" />
         </Link>
@@ -58,10 +58,10 @@ export function MyTasksSection({ myAssignedTasks, myAssignedSteps, totalMyItems 
       <div data-ev-id="ev_b3ad0334af" className="flex flex-col gap-3">
         {/* Tasks */}
         {myAssignedTasks.slice(0, 3).map((task) =>
-        <Link
-          key={task.id}
-          to={`/tasks?taskId=${task.id}`}
-          className="p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors">
+        <Link data-ev-id="ev_1ed78109a6"
+        key={task.id}
+        to={`/tasks?taskId=${task.id}`}
+        className="p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors">
             <div data-ev-id="ev_a288e4da4b" className="flex items-start justify-between gap-3">
               <div data-ev-id="ev_ecb1a9eead" className="flex-1">
                 <div data-ev-id="ev_fd50327cbd" className="flex items-center gap-2 mb-1">
@@ -93,10 +93,10 @@ export function MyTasksSection({ myAssignedTasks, myAssignedSteps, totalMyItems 
 
         {/* Steps */}
         {myAssignedSteps.slice(0, 3).map(({ step, task }) =>
-        <Link
-          key={step.id}
-          to={`/tasks?taskId=${task.id}`}
-          className="p-3 bg-violet-50 border border-violet-200 rounded-lg hover:bg-violet-100 transition-colors">
+        <Link data-ev-id="ev_6e84757ddb"
+        key={step.id}
+        to={`/tasks?taskId=${task.id}`}
+        className="p-3 bg-violet-50 border border-violet-200 rounded-lg hover:bg-violet-100 transition-colors">
             <div data-ev-id="ev_88e76f7c74" className="flex items-start justify-between gap-3">
               <div data-ev-id="ev_a8fd603159" className="flex-1">
                 <div data-ev-id="ev_91f4f3787a" className="flex items-center gap-2 mb-1">
@@ -122,9 +122,9 @@ export function MyTasksSection({ myAssignedTasks, myAssignedSteps, totalMyItems 
       </div>
 
       {totalMyItems > 6 &&
-      <Link
-        to="/tasks"
-        className="block mt-3 text-center text-sm text-primary hover:underline">
+      <Link data-ev-id="ev_71fd89f459"
+      to="/tasks"
+      className="block mt-3 text-center text-sm text-primary hover:underline">
           +{totalMyItems - 6} weitere anzeigen
         </Link>
       }

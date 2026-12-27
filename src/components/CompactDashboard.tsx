@@ -194,7 +194,7 @@ export function CompactDashboard({
   const today = new Date().toISOString().split('T')[0];
   const myTasks = tasks.filter(
     (t) => {
-      const task = t as { assigned_to?: string | null; is_in_my_day?: boolean; my_day_date?: string; is_completed?: boolean; status?: string };
+      const task = t as {assigned_to?: string | null;is_in_my_day?: boolean;my_day_date?: string;is_completed?: boolean;status?: string;};
       const isAssignedToMe = task.assigned_to === effectiveUserId;
       const isInMyDay = task.is_in_my_day === true && task.my_day_date === today;
       // Support both old (status) and new (is_completed) task formats
@@ -207,7 +207,7 @@ export function CompactDashboard({
   const mySteps = tasks.
   flatMap((t) => (t.steps || []).map((s) => ({ ...s, taskTitle: t.title }))).
   filter((s) => {
-    const step = s as { assigned_to?: string | null; completed?: boolean; is_completed?: boolean };
+    const step = s as {assigned_to?: string | null;completed?: boolean;is_completed?: boolean;};
     const isCompleted = step.completed === true || step.is_completed === true;
     return step.assigned_to === effectiveUserId && !isCompleted;
   });
@@ -307,9 +307,9 @@ export function CompactDashboard({
               </button>
             }
             {canAccessBestellungen &&
-            <Link
-              to="/bestellungen/neu"
-              className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium">
+            <Link data-ev-id="ev_dce45dab5a"
+            to="/bestellungen/neu"
+            className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium">
 
               <Plus className="w-4 h-4" />
               Neue Bestellung
@@ -380,9 +380,9 @@ export function CompactDashboard({
 
                       Freigeben
                     </button>
-                    <Link
-                    to={`/bestellungen/${order.id}`}
-                    className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
+                    <Link data-ev-id="ev_5d2de476bd"
+                  to={`/bestellungen/${order.id}`}
+                  className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
 
                       Details
                     </Link>
@@ -418,9 +418,9 @@ export function CompactDashboard({
 
                       Genehmigen
                     </button>
-                    <Link
-                    to={`/bestellungen/${order.id}`}
-                    className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
+                    <Link data-ev-id="ev_1540cf91b9"
+                  to={`/bestellungen/${order.id}`}
+                  className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
 
                       Details
                     </Link>
@@ -457,9 +457,9 @@ export function CompactDashboard({
                       Genehmigen
                     </button>
                   }
-                    <Link
-                    to="/antragsformulare"
-                    className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
+                    <Link data-ev-id="ev_600dc1928e"
+                  to="/antragsformulare"
+                  className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
 
                       Details
                     </Link>
@@ -494,9 +494,9 @@ export function CompactDashboard({
 
                       Genehmigen
                     </button>
-                    <Link
-                    to="/antragsformulare"
-                    className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
+                    <Link data-ev-id="ev_36cf62f961"
+                  to="/antragsformulare"
+                  className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
 
                       Details
                     </Link>
@@ -560,9 +560,9 @@ export function CompactDashboard({
                     </div>
                   </div>
                   <div data-ev-id="ev_pending_vote_actions" className="flex items-center gap-2">
-                    <Link
-                    to={`/bestellungen/${order.id}`}
-                    className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors font-medium">
+                    <Link data-ev-id="ev_7777f9f5b3"
+                  to={`/bestellungen/${order.id}`}
+                  className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors font-medium">
 
                       Abstimmen
                     </Link>
@@ -590,9 +590,9 @@ export function CompactDashboard({
                     </div>
                   </div>
                   <div data-ev-id="ev_pending_decision_actions" className="flex items-center gap-2">
-                    <Link
-                    to="/kommandobeschluesse"
-                    className="px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 transition-colors font-medium">
+                    <Link data-ev-id="ev_cf3b6d296a"
+                  to="/kommandobeschluesse"
+                  className="px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 transition-colors font-medium">
 
                       Abstimmen
                     </Link>
@@ -631,9 +631,9 @@ export function CompactDashboard({
                           </p>
                         </div>
                       </div>
-                      <Link
-                    to={`/antragsformulare?edit=${po.id}`}
-                    className="px-3 py-1.5 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700 transition-colors font-medium">
+                      <Link data-ev-id="ev_c8f574aeaf"
+                  to={`/antragsformulare?edit=${po.id}`}
+                  className="px-3 py-1.5 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700 transition-colors font-medium">
                         Bearbeiten
                       </Link>
                     </div>);
@@ -665,9 +665,9 @@ export function CompactDashboard({
                     className="px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 transition-colors font-medium">
                           Ausgezahlt
                         </button>
-                        <Link
-                      to="/antragsformulare"
-                      className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
+                        <Link data-ev-id="ev_e42c024e8b"
+                    to="/antragsformulare"
+                    className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">
                           Details
                         </Link>
                       </div>
@@ -679,10 +679,10 @@ export function CompactDashboard({
 
             {/* Zugewiesene ToDo-Aufgaben */}
             {myTasks.map((task) =>
-          <Link
-            key={task.id}
-            to={`/aufgaben?task=${task.id}`}
-            className="px-4 py-3 hover:bg-red-100/50 transition-colors flex items-center justify-between block">
+          <Link data-ev-id="ev_7db1191437"
+          key={task.id}
+          to={`/aufgaben?task=${task.id}`}
+          className="px-4 py-3 hover:bg-red-100/50 transition-colors flex items-center justify-between block">
                 <div data-ev-id="ev_todo_task_left" className="flex items-center gap-3">
                   <div data-ev-id="ev_todo_task_icon" className={`w-10 h-10 rounded-full flex items-center justify-center ${
               task.priority === 'urgent' ? 'bg-red-200' :
@@ -738,9 +738,9 @@ export function CompactDashboard({
                 </span>
               }
             </div>
-            <Link
-              to="/bestellungen"
-              className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+            <Link data-ev-id="ev_c737fdfb6d"
+            to="/bestellungen"
+            className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
 
               Alle anzeigen <ChevronRight className="w-3 h-3" />
             </Link>
@@ -761,9 +761,9 @@ export function CompactDashboard({
 
             })}
               {myOpenOrders.length > 5 &&
-            <Link
-              to="/bestellungen"
-              className="text-center text-sm text-primary hover:underline py-2">
+            <Link data-ev-id="ev_bac126293b"
+            to="/bestellungen"
+            className="text-center text-sm text-primary hover:underline py-2">
 
                   + {myOpenOrders.length - 5} weitere anzeigen
                 </Link>
@@ -795,9 +795,9 @@ export function CompactDashboard({
                 </span>
               }
             </div>
-            <Link
-              to="/aufgaben"
-              className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+            <Link data-ev-id="ev_e140122cb6"
+            to="/aufgaben"
+            className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
 
               Alle anzeigen <ChevronRight className="w-3 h-3" />
             </Link>
@@ -806,10 +806,10 @@ export function CompactDashboard({
           <div data-ev-id="ev_f893e46ae7" className="divide-y divide-border max-h-80 overflow-y-auto">
               {/* Aufgaben */}
               {myTasks.slice(0, 3).map((task) =>
-            <Link
-              key={task.id}
-              to="/aufgaben"
-              className="px-4 py-3 hover:bg-muted/30 transition-colors block">
+            <Link data-ev-id="ev_aae7fea2e7"
+            key={task.id}
+            to="/aufgaben"
+            className="px-4 py-3 hover:bg-muted/30 transition-colors block">
 
                   <div data-ev-id="ev_5c4f4d573a" className="flex items-center justify-between">
                     <div data-ev-id="ev_5ecdeff062" className="flex items-center gap-3">
@@ -833,10 +833,10 @@ export function CompactDashboard({
             )}
               {/* Schritte */}
               {mySteps.slice(0, 3).map((step) =>
-            <Link
-              key={step.id}
-              to="/aufgaben"
-              className="px-4 py-3 hover:bg-purple-50/50 transition-colors block bg-purple-50/30">
+            <Link data-ev-id="ev_39b313d9cd"
+            key={step.id}
+            to="/aufgaben"
+            className="px-4 py-3 hover:bg-purple-50/50 transition-colors block bg-purple-50/30">
 
                   <div data-ev-id="ev_1c843cf9eb" className="flex items-center gap-3">
                     <div data-ev-id="ev_2262bb4a36" className="w-5 h-5 rounded border-2 border-purple-400" />
@@ -876,9 +876,9 @@ export function CompactDashboard({
                 </span>
               }
             </div>
-            <Link
-              to="/ideen"
-              className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+            <Link data-ev-id="ev_de6531ae9b"
+            to="/ideen"
+            className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
 
               Alle anzeigen <ChevronRight className="w-3 h-3" />
             </Link>
@@ -888,14 +888,14 @@ export function CompactDashboard({
               {activeIdeas.slice(0, 3).map((idea) => {
                 const isUnread = idea.created_by !== effectiveUserId && !isIdeaRead(idea.id);
                 return (
-                  <Link
-                    key={idea.id}
-                    to="/ideen"
-                    className={`block p-3 rounded-lg border transition-all hover:shadow-md ${
-                    isUnread ?
-                    'border-primary/50 bg-primary/5 ring-1 ring-primary/20' :
-                    'border-border bg-muted/30 hover:bg-muted/50'}`
-                    }>
+                  <Link data-ev-id="ev_f891cfd989"
+                  key={idea.id}
+                  to="/ideen"
+                  className={`block p-3 rounded-lg border transition-all hover:shadow-md ${
+                  isUnread ?
+                  'border-primary/50 bg-primary/5 ring-1 ring-primary/20' :
+                  'border-border bg-muted/30 hover:bg-muted/50'}`
+                  }>
 
                     <div data-ev-id="ev_e9b5ac66c3" className="flex items-start gap-3">
                       {idea.images.length > 0 || idea.image_url ?
@@ -941,9 +941,9 @@ export function CompactDashboard({
             </div>
             {activeIdeas.length > 3 &&
             <div data-ev-id="ev_5568594cb1" className="mt-3 text-center">
-                <Link
-                to="/ideen"
-                className="text-sm text-primary hover:underline">
+                <Link data-ev-id="ev_10b55061c7"
+              to="/ideen"
+              className="text-sm text-primary hover:underline">
 
                   + {activeIdeas.length - 3} weitere Ideen anzeigen
                 </Link>
@@ -972,18 +972,18 @@ export function CompactDashboard({
                   {openProblems.length}
                 </span>
               </div>
-              <Link
-                to="/einstellungen?section=probleme"
-                className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+              <Link data-ev-id="ev_5fa8e3e1a3"
+              to="/einstellungen?section=probleme"
+              className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
                 Alle anzeigen <ChevronRight className="w-3 h-3" />
               </Link>
             </div>
             <div data-ev-id="ev_problemreports_list" className="divide-y divide-border">
               {openProblems.slice(0, 3).map((problem: ProblemReport) =>
-              <Link
-                key={problem.id}
-                to="/einstellungen?section=probleme"
-                className="block p-3 hover:bg-muted/50 transition-colors">
+              <Link data-ev-id="ev_b81549be0c"
+              key={problem.id}
+              to="/einstellungen?section=probleme"
+              className="block p-3 hover:bg-muted/50 transition-colors">
                   <div data-ev-id="ev_problemreport_row" className="flex items-start justify-between gap-2">
                     <div data-ev-id="ev_problemreport_content" className="flex-1 min-w-0">
                       <div data-ev-id="ev_problemreport_titlerow" className="flex items-center gap-2">
@@ -1013,9 +1013,9 @@ export function CompactDashboard({
               )}
               {openProblems.length > 3 &&
               <div data-ev-id="ev_problemreports_more" className="p-3 text-center">
-                <Link
-                  to="/einstellungen?section=probleme"
-                  className="text-sm text-primary hover:underline">
+                <Link data-ev-id="ev_1ecb60ee5d"
+                to="/einstellungen?section=probleme"
+                className="text-sm text-primary hover:underline">
                   + {openProblems.length - 3} weitere Probleme anzeigen
                 </Link>
               </div>
@@ -1029,9 +1029,9 @@ export function CompactDashboard({
       <div data-ev-id="ev_e80db9f95b" className="flex flex-wrap gap-2 justify-center pt-2">
         {canAccessBestellungen &&
         <>
-          <Link
-            to="/bestellungen"
-            className="text-xs text-muted-foreground hover:text-primary transition-colors">
+          <Link data-ev-id="ev_b0c2af3b76"
+          to="/bestellungen"
+          className="text-xs text-muted-foreground hover:text-primary transition-colors">
             Alle Bestellungen
           </Link>
           <span data-ev-id="ev_a470c1770d" className="text-muted-foreground/50">·</span>
@@ -1039,9 +1039,9 @@ export function CompactDashboard({
         }
         {canAccessLieferanten &&
         <>
-          <Link
-            to="/lieferanten"
-            className="text-xs text-muted-foreground hover:text-primary transition-colors">
+          <Link data-ev-id="ev_7129543e98"
+          to="/lieferanten"
+          className="text-xs text-muted-foreground hover:text-primary transition-colors">
             Lieferanten
           </Link>
           <span data-ev-id="ev_90e49db5bf" className="text-muted-foreground/50">·</span>
@@ -1049,25 +1049,25 @@ export function CompactDashboard({
         }
         {canAccessAufgaben &&
         <>
-          <Link
-            to="/aufgaben"
-            className="text-xs text-muted-foreground hover:text-primary transition-colors">
+          <Link data-ev-id="ev_7e996fa16b"
+          to="/aufgaben"
+          className="text-xs text-muted-foreground hover:text-primary transition-colors">
             Aufgaben
           </Link>
           <span data-ev-id="ev_829ad1b5bf" className="text-muted-foreground/50">·</span>
         </>
         }
-        <Link
-          to="/ideen"
-          className="text-xs text-muted-foreground hover:text-primary transition-colors">
+        <Link data-ev-id="ev_611a690bae"
+        to="/ideen"
+        className="text-xs text-muted-foreground hover:text-primary transition-colors">
           Ideen-Pool
         </Link>
         {canApproveApplications &&
         <>
             <span data-ev-id="ev_39d9a0a3af" className="text-muted-foreground/50">·</span>
-            <Link
-            to="/antragsformulare"
-            className="text-xs text-muted-foreground hover:text-primary transition-colors">
+            <Link data-ev-id="ev_362b317c4b"
+          to="/antragsformulare"
+          className="text-xs text-muted-foreground hover:text-primary transition-colors">
 
               Antragsformulare
             </Link>
@@ -1083,12 +1083,12 @@ export function CompactDashboard({
         registrationUrl={registrationUrl} />
 
       {/* Rental Contract Info Modal */}
-      {selectedRentalContract && (
-        <RentalContractInfoModal
-          contract={selectedRentalContract}
-          onClose={() => setSelectedRentalContract(null)}
-        />
-      )}
+      {selectedRentalContract &&
+      <RentalContractInfoModal
+        contract={selectedRentalContract}
+        onClose={() => setSelectedRentalContract(null)} />
+
+      }
 
     </div>);
 

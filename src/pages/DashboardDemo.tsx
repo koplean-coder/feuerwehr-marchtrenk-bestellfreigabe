@@ -79,9 +79,9 @@ export default function DashboardDemo() {
                   <h2 data-ev-id="ev_c97a5c3165" className="text-xl font-semibold text-foreground">Hallo Max! 👋</h2>
                   <p data-ev-id="ev_fc606791f4" className="text-muted-foreground text-sm mt-1">Du hast <span data-ev-id="ev_e70a5e8fe1" className="font-medium text-primary">2 offene Bestellungen</span> und <span data-ev-id="ev_50c29fd044" className="font-medium text-orange-600">1 Aufgabe</span></p>
                 </div>
-                <Link
-                to="/bestellungen/neu"
-                className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium">
+                <Link data-ev-id="ev_00a4b24460"
+              to="/bestellungen/neu"
+              className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium">
 
                   <Plus className="w-4 h-4" />
                   Neue Bestellung
@@ -99,7 +99,7 @@ export default function DashboardDemo() {
                     <span data-ev-id="ev_03ba858999" className="font-medium text-foreground">Meine Bestellungen</span>
                     <span data-ev-id="ev_69fc56a4e9" className="px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full font-medium">2 offen</span>
                   </div>
-                  <Link to="/bestellungen" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+                  <Link data-ev-id="ev_351185a182" to="/bestellungen" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
                     Alle anzeigen <ChevronRight className="w-3 h-3" />
                   </Link>
                 </div>
@@ -133,7 +133,7 @@ export default function DashboardDemo() {
                     <span data-ev-id="ev_db405d6654" className="font-medium text-foreground">Meine Aufgaben</span>
                     <span data-ev-id="ev_e86f511b04" className="px-2 py-0.5 bg-orange-100 text-orange-700 text-xs rounded-full font-medium">1 offen</span>
                   </div>
-                  <Link to="/aufgaben" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+                  <Link data-ev-id="ev_40550eeb7f" to="/aufgaben" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
                     Alle anzeigen <ChevronRight className="w-3 h-3" />
                   </Link>
                 </div>
@@ -183,9 +183,9 @@ export default function DashboardDemo() {
                     <span data-ev-id="ev_829162815c" className="font-medium text-red-600">2 Bestellungen</span> warten auf deine Freigabe
                   </p>
                 </div>
-                <Link
-                to="/bestellungen/neu"
-                className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium">
+                <Link data-ev-id="ev_94fa961522"
+              to="/bestellungen/neu"
+              className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium">
 
                   <Plus className="w-4 h-4" />
                   Neue Bestellung
@@ -239,7 +239,7 @@ export default function DashboardDemo() {
                     <span data-ev-id="ev_b777830f2f" className="font-medium text-foreground">Meine Bestellungen</span>
                     <span data-ev-id="ev_4696dfb4c7" className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full font-medium">Alle erledigt</span>
                   </div>
-                  <Link to="/bestellungen" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+                  <Link data-ev-id="ev_0a726f3143" to="/bestellungen" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
                     Alle anzeigen <ChevronRight className="w-3 h-3" />
                   </Link>
                 </div>
@@ -256,7 +256,7 @@ export default function DashboardDemo() {
                     <ListTodo className="w-4 h-4 text-orange-500" />
                     <span data-ev-id="ev_e85e28e762" className="font-medium text-foreground">Meine Aufgaben</span>
                   </div>
-                  <Link to="/aufgaben" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
+                  <Link data-ev-id="ev_7aa92793f7" to="/aufgaben" className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1">
                     Alle anzeigen <ChevronRight className="w-3 h-3" />
                   </Link>
                 </div>

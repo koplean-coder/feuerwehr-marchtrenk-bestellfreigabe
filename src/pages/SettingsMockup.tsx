@@ -113,7 +113,7 @@ export default function SettingsMockup() {
       <div data-ev-id="ev_269bcc4247" className="max-w-6xl mx-auto">
         {/* Header */}
         <div data-ev-id="ev_785162a7c9" className="flex items-center gap-4 mb-6">
-          <Link to="/mockup-preview" className="p-2 hover:bg-muted rounded-lg">
+          <Link data-ev-id="ev_29e14771d9" to="/mockup-preview" className="p-2 hover:bg-muted rounded-lg">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div data-ev-id="ev_b62a209019" className="flex-1">

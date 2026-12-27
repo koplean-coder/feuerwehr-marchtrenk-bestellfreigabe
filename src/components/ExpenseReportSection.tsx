@@ -800,17 +800,17 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
                   3. Einzelpositionen
                 </h3>
 
-                <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
+                <p data-ev-id="ev_3eaa979d42" className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                   Jede Position bekommt automatisch eine Belegnummer. Bezeichnung und Betrag sind Pflicht.
                 </p>
                 <div data-ev-id="ev_9dee0e45d9" className="flex flex-col gap-3">
                   {items.map((item, index) =>
               <div data-ev-id="ev_420e37ff71" key={index} className="flex gap-2 items-start p-3 bg-slate-50 dark:bg-slate-900 rounded-lg">
                       <div data-ev-id="ev_d0e7cea3cb" className="w-20 shrink-0 flex flex-col items-center text-center">
-                        <span className="w-full py-1 rounded-lg border-2 border-emerald-600 bg-white dark:bg-slate-800 text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <span data-ev-id="ev_647ddcdc56" className="w-full py-1 rounded-lg border-2 border-emerald-600 bg-white dark:bg-slate-800 text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           B{receiptNumbers[index]}
                         </span>
-                        <span className="mt-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400 text-balance">
+                        <span data-ev-id="ev_37f62717dd" className="mt-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400 text-balance">
                           Diese Nummer auf den Beleg schreiben.
                         </span>
                       </div>
@@ -968,7 +968,7 @@ export function ExpenseReportSection({ onBack }: ExpenseReportSectionProps) {
 
               {/* Submit */}
               {formError &&
-          <div role="alert" className="mb-3 p-3 rounded-lg border border-red-300 bg-red-50 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300">
+          <div data-ev-id="ev_383220f0a4" role="alert" className="mb-3 p-3 rounded-lg border border-red-300 bg-red-50 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300">
                   {formError}
                 </div>
           }

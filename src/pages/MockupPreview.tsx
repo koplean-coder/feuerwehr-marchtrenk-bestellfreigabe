@@ -10,7 +10,7 @@ export default function MockupPreview() {
       <div data-ev-id="ev_1dda398417" className="max-w-5xl mx-auto space-y-8">
         {/* Header */}
         <div data-ev-id="ev_9938ab981f" className="flex items-center gap-4">
-          <Link to="/" className="p-2 hover:bg-muted rounded-lg">
+          <Link data-ev-id="ev_9ee7d712cc" to="/" className="p-2 hover:bg-muted rounded-lg">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div data-ev-id="ev_816a4e5bff">
@@ -51,9 +51,9 @@ export default function MockupPreview() {
         </div>
 
         {/* Settings Mockup Link */}
-        <Link
-          to="/settings-mockup"
-          className="flex items-center justify-between bg-card border border-border rounded-xl p-4 hover:border-primary/50 transition-colors group">
+        <Link data-ev-id="ev_c4f252ad5c"
+        to="/settings-mockup"
+        className="flex items-center justify-between bg-card border border-border rounded-xl p-4 hover:border-primary/50 transition-colors group">
 
           <div data-ev-id="ev_aee24a47e2" className="flex items-center gap-4">
             <div data-ev-id="ev_46f7cd846f" className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">

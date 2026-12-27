@@ -203,7 +203,7 @@ export default function VotingDemo() {
     <div data-ev-id="ev_b88865dc59" className="min-h-screen bg-background p-6">
       <div data-ev-id="ev_21048f5da7" className="max-w-4xl mx-auto">
         <div data-ev-id="ev_a1faa13cac" className="flex items-center gap-4 mb-8">
-          <Link to="/" className="p-2 hover:bg-muted rounded-lg transition-colors">
+          <Link data-ev-id="ev_04f20b52ce" to="/" className="p-2 hover:bg-muted rounded-lg transition-colors">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div data-ev-id="ev_296fb12b79">

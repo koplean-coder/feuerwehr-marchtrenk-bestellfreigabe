@@ -42,12 +42,12 @@ export function ProblemReportsAdmin() {
   const { problemReportEnabled, updateProblemReportEnabled } = useSettings();
   const [expandedReport, setExpandedReport] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  
+
   // URL-Parameter für direktes Öffnen eines Problems
   useEffect(() => {
     const problemId = searchParams.get('problemId');
     if (problemId && reports.length > 0) {
-      const problem = reports.find(r => r.id === problemId);
+      const problem = reports.find((r) => r.id === problemId);
       if (problem) {
         setExpandedReport(problemId);
         // Filter zurücksetzen damit das Problem sichtbar ist
@@ -86,7 +86,7 @@ export function ProblemReportsAdmin() {
     };
     const statusDiff = (statusOrder[a.status] ?? 99) - (statusOrder[b.status] ?? 99);
     if (statusDiff !== 0) return statusDiff;
-    
+
     // Innerhalb gleichen Status: nach Datum (neueste zuerst)
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
@@ -175,9 +175,9 @@ export function ProblemReportsAdmin() {
           <div data-ev-id="ev_3ad65f3e1e" className="text-2xl font-bold text-blue-700">{inProgressCount}</div>
           <div data-ev-id="ev_52467e5d67" className="text-sm text-blue-600">In Bearbeitung</div>
         </div>
-        <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
-          <div className="text-2xl font-bold text-purple-700">{testingCount}</div>
-          <div className="text-sm text-purple-600">Im Test (wartet auf Melder)</div>
+        <div data-ev-id="ev_43dd6e7348" className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+          <div data-ev-id="ev_854b1e1265" className="text-2xl font-bold text-purple-700">{testingCount}</div>
+          <div data-ev-id="ev_c41f69b42b" className="text-sm text-purple-600">Im Test (wartet auf Melder)</div>
         </div>
         <div data-ev-id="ev_564fefe1c1" className="p-4 bg-green-50 border border-green-200 rounded-lg">
           <div data-ev-id="ev_b9ffff9ee4" className="text-2xl font-bold text-green-700">{resolvedCount}</div>
@@ -373,18 +373,18 @@ export function ProblemReportsAdmin() {
                         </div>
 
                         {report.status === 'testing' &&
-                    <p className="text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded-lg p-2">
+                    <p data-ev-id="ev_f3747ea9f0" className="text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded-lg p-2">
                             Der Melder wurde benachrichtigt und kann mit „Funktioniert“ oder „Noch nicht“ antworten.
                           </p>
                     }
                         {report.tester_feedback_at &&
-                    <div className={`p-3 rounded-lg border text-sm ${report.tester_feedback_result === 'works' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
-                            <p className="font-medium">
+                    <div data-ev-id="ev_d3d390d433" className={`p-3 rounded-lg border text-sm ${report.tester_feedback_result === 'works' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
+                            <p data-ev-id="ev_d5773b5bda" className="font-medium">
                               Letzte Test-Rückmeldung: {report.tester_feedback_result === 'works' ? 'Funktioniert' : 'Noch nicht'}
-                              <span className="font-normal text-xs ml-2">{new Date(report.tester_feedback_at).toLocaleString('de-AT')}</span>
+                              <span data-ev-id="ev_ecf154ffd7" className="font-normal text-xs ml-2">{new Date(report.tester_feedback_at).toLocaleString('de-AT')}</span>
                             </p>
                             {report.tester_feedback &&
-                      <p className="mt-1 whitespace-pre-wrap">{report.tester_feedback}</p>
+                      <p data-ev-id="ev_6fb663821a" className="mt-1 whitespace-pre-wrap">{report.tester_feedback}</p>
                       }
                           </div>
                     }
