@@ -25,6 +25,9 @@ import {
 'lucide-react';
 import { SectionHeader } from '../SettingsContent';
 import { useModulePermissions, EXTRA_RIGHTS } from '@/hooks/useModulePermissions';
+import { useSettings } from '@/hooks/useSettings';
+import { istKdtOderAdmin } from '@/utils/beschlussRechte';
+import { withFunctionAliases } from '@/utils/functionAliases';
 
 interface Profile {
   id: string;
@@ -64,8 +67,8 @@ interface ZugriffsrechteSectionProps {
   updateTrainingPlanAdminUsers?: UpdateFn;
 }
 
-type Area = 'Dashboard' | 'Bestellungen' | 'Anträge' | 'Module';
-const AREAS: Area[] = ['Dashboard', 'Bestellungen', 'Anträge', 'Module'];
+type Area = 'Dashboard' | 'Bestellungen' | 'Anträge' | 'Module' | 'Kommando';
+const AREAS: Area[] = ['Dashboard', 'Bestellungen', 'Anträge', 'Module', 'Kommando'];
 
 interface Permission {
   id: string;
@@ -78,7 +81,27 @@ interface Permission {
   updateFn: UpdateFn;
   /** Liefert einen Text, wenn die Person das Recht automatisch über Rolle/Funktion hat */
   implicit?: (p: Profile) => string | null;
+  /** Nur über Rolle/Funktion steuerbar (Einstellungen → Modul-Berechtigungen), nicht pro Person */
+  readOnly?: boolean;
 }
+
+const KEY_LABELS: Record<string, string> = {
+  admin: 'Admin', kommandant: 'Kommandant', bereichsleiter: 'Bereichsleiter', mitglied: 'Mitglied', nutzer: 'Nutzer',
+  schriftfuehrer: 'Schriftführer', kassier: 'Kassier', kommandomitglied: 'Kommandomitglied', erweitertes_kommando: 'Erweitertes Kommando'
+};
+
+/** Liefert „durch Rolle X“ bzw. „durch Funktion Y“, wenn Rolle oder eine Funktion in der Liste steht. */
+function herkunft(p: Profile, keys: string[]): string | null {
+  const k = keys.map((x) => x.toLowerCase());
+  const role = (p.role || '').toLowerCase();
+  if (k.includes(role)) return `durch Rolle ${KEY_LABELS[role] || p.role}`;
+  const fn = withFunctionAliases(p.functions).find((f) => k.includes(f));
+  return fn ? `durch Funktion ${KEY_LABELS[fn] || fn.replace(/_/g, ' ')}` : null;
+}
+const viaKommandoSpitze = (p: Profile) =>
+  p.role === 'admin' ? 'durch Rolle Admin' : p.role === 'kommandant' ? 'durch Rolle Kommandant' :
+  istKdtOderAdmin(p) ? 'durch Funktion Kdt-Stv' : null;
+const noop: UpdateFn = async () => ({ error: null });
 
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Admin',
@@ -101,6 +124,19 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
   const { profiles } = props;
 
   const { rightOrigin } = useModulePermissions();
+  const { beschlussRegisterViewRoles, sitzungenViewRoles } = useSettings();
+  const kommandoPermissions: Permission[] = useMemo(() => [
+  { id: 'register_sehen', title: 'Beschluss-Register sehen', short: 'Register', description: 'Freigegebene Kommandobeschlüsse einsehen', area: 'Kommando', icon: FileText, selected: [], updateFn: noop, readOnly: true,
+    implicit: (p: Profile) => viaKommandoSpitze(p) ?? herkunft(p, beschlussRegisterViewRoles) },
+  { id: 'register_kommando', title: 'Kommando-Einträge & Stimmen', short: 'Kdo-intern', description: 'Interne Einträge, Stimmen und Ergebnisse im Register', area: 'Kommando', icon: Eye, selected: [], updateFn: noop, readOnly: true,
+    implicit: (p: Profile) => viaKommandoSpitze(p) ?? herkunft(p, ['schriftfuehrer', 'kassier', 'bereichsleiter', 'kommandomitglied', 'erweitertes_kommando']) },
+  { id: 'register_verwalten', title: 'Register verwalten', short: 'Verwalten', description: 'Freigeben, bearbeiten, nachtragen, aufheben', area: 'Kommando', icon: Shield, selected: [], updateFn: noop, readOnly: true,
+    implicit: (p: Profile) => viaKommandoSpitze(p) ?? herkunft(p, ['schriftfuehrer']) },
+  { id: 'umlauf', title: 'Umlaufbeschlüsse', short: 'Umlauf', description: 'Umlaufanträge sehen und abstimmen', area: 'Kommando', icon: CheckSquare, selected: [], updateFn: noop, readOnly: true,
+    implicit: (p: Profile) => viaKommandoSpitze(p) ?? herkunft(p, ['kommandomitglied']) },
+  { id: 'sitzungen', title: 'Sitzungen', short: 'Sitzungen', description: 'Sitzungen sehen (zusätzlich: wer eingeladen ist)', area: 'Kommando', icon: Calendar, selected: [], updateFn: noop, readOnly: true,
+    implicit: (p: Profile) => viaKommandoSpitze(p) ?? herkunft(p, sitzungenViewRoles) }],
+  [beschlussRegisterViewRoles, sitzungenViewRoles]);
   const basePermissions: Permission[] = useMemo(() => [
   { id: 'online', title: 'Online-Benutzer sehen', short: 'Online', description: 'Sieht, wer gerade online ist', area: 'Dashboard', icon: Eye, selected: props.onlineViewUsers, updateFn: props.updateOnlineViewUsers },
   { id: 'messages', title: 'Nachrichten senden', short: 'Nachr.', description: 'Nachrichtenfunktion am Dashboard', area: 'Dashboard', icon: MessageSquare, selected: props.messageCardUsers, updateFn: props.updateMessageCardUsers },
@@ -117,11 +153,11 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
   [props]);
 
   // Standard- und Funktionsrechte (Einstellungen → Funktionen) gelten zusätzlich zu Rolle und Person
-  const permissions: Permission[] = basePermissions.map((perm) => {
+  const permissions: Permission[] = [...basePermissions.map((perm) => {
     const extra = EXTRA_RIGHTS.find((r) => r.id === perm.id);
     if (!extra) return perm;
     return { ...perm, implicit: (p: Profile) => perm.implicit?.(p) ?? rightOrigin(extra.key, p.functions) };
-  });
+  }), ...kommandoPermissions];
 
   const [view, setView] = useState<'matrix' | 'person' | 'module'>('matrix');
   const [draft, setDraft] = useState<Record<string, string[]>>({});
@@ -140,6 +176,7 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
   }, 0);
 
   const toggle = (perm: Permission, userId: string) => {
+    if (perm.readOnly) return;
     const list = current(perm);
     const next = list.includes(userId) ? list.filter((id) => id !== userId) : [...list, userId];
     setDraft((d) => ({ ...d, [perm.id]: next }));
@@ -191,7 +228,7 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
     });
   };
 
-  const individualCount = (p: Profile) => permissions.filter((perm) => current(perm).includes(p.id)).length;
+  const individualCount = (p: Profile) => permissions.filter((perm) => !perm.readOnly && current(perm).includes(p.id)).length;
   const implicitCount = (p: Profile) => permissions.filter((perm) => perm.implicit?.(p)).length;
 
   return (
@@ -238,7 +275,7 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
 
       {view !== 'module' &&
       <div data-ev-id="ev_zr_origin_hint" className="mb-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
-          Reihenfolge der Vergabe: <strong data-ev-id="ev_zr_hint_strong">Standardrechte → Funktion → Person</strong>. Standard- und Funktionsrechte legst du unter Einstellungen → Funktionen fest. Hier vergibst du nur noch Ausnahmen für einzelne Personen.
+          Reihenfolge der Vergabe: <strong data-ev-id="ev_zr_hint_strong">Standardrechte → Funktion → Person</strong>. Standard- und Funktionsrechte legst du unter Einstellungen → Funktionen fest. Hier vergibst du nur noch Ausnahmen für einzelne Personen. Die Spalten unter „Kommando“ zeigen, was jemand über Rolle/Funktion darf – geändert wird das unter Modul-Berechtigungen.
         </div>
       }
       {view !== 'module' && <Legend />}
@@ -281,6 +318,7 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
                   {AREAS.flatMap((area) => permissions.filter((x) => x.area === area)).map((perm) =>
               <td data-ev-id="ev_9b10093bb6" key={perm.id} className="text-center border-b border-border group-hover:bg-muted/60 px-1 py-1.5">
                       <Cell
+                  readOnly={perm.readOnly}
                   implicit={perm.implicit?.(p) ?? null}
                   checked={current(perm).includes(p.id)}
                   changed={isChanged(perm, p.id)}
@@ -365,7 +403,7 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
                           <OriginBadge implicit={implicit} checked={checked} />
                           <Switch
                         checked={!!implicit || checked}
-                        disabled={!!implicit}
+                        disabled={!!implicit || perm.readOnly}
                         onChange={() => toggle(perm, selectedPerson.id)}
                         label={perm.title} />
                         </div>);
@@ -407,7 +445,10 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
     </div>);
 }
 
-function Cell({ implicit, checked, changed, label, onToggle }: {implicit: string | null;checked: boolean;changed: boolean;label: string;onToggle: () => void;}) {
+function Cell({ implicit, checked, changed, label, onToggle, readOnly }: {implicit: string | null;checked: boolean;changed: boolean;label: string;onToggle: () => void;readOnly?: boolean;}) {
+  if (!implicit && readOnly) {
+    return <span data-ev-id="ev_cell_ro" title="Kein Zugriff – steuerbar über Rolle/Funktion unter Modul-Berechtigungen" className="inline-flex w-7 h-7 items-center justify-center text-muted-foreground/50">–</span>;
+  }
   if (implicit) {
     return (
       <span data-ev-id="ev_6a8bb65598" title={`Automatisch ${implicit}`} className="inline-flex w-7 h-7 items-center justify-center rounded-md bg-muted text-muted-foreground">

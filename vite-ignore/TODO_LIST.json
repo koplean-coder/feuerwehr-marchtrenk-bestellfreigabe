@@ -11,19 +11,19 @@
       "id": 2,
       "description": "Typfehler SitzungDetail beheben",
       "files": [],
-      "status": "active"
+      "status": "complete"
     },
     {
       "id": 3,
       "description": "Register-Rechte, Verlauf-Sicherheitslücke, Rechte-Matrix",
       "files": [],
-      "status": "pending"
+      "status": "complete"
     },
     {
       "id": 4,
       "description": "Genehmigen-Knopf absichern + Badge offene Abstimmungen",
       "files": [],
-      "status": "pending"
+      "status": "active"
     },
     {
       "id": 5,
@@ -33,5 +33,5 @@
     }
   ],
   "createdAt": "2026-12-28T13:03:23.202Z",
-  "updatedAt": "2026-12-28T13:04:48.583Z"
+  "updatedAt": "2026-12-28T13:09:09.454Z"
 }

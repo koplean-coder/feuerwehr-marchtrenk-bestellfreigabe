@@ -47,6 +47,7 @@ import { useProfiles } from '@/hooks/useProfiles';
 import { PushNotificationSettings } from '@/components/PushNotificationSettings';
 import { SubstituteModal } from '@/components/SubstituteModal';
 import { ProblemReportButton } from '@/components/ProblemReportButton';
+import { darfRegisterSehen } from '@/utils/beschlussRechte';
 import { withFunctionAliases } from '@/utils/functionAliases';
 import { useAdvanceSelfReminder } from '@/hooks/useOpenAdvances';
 
@@ -193,7 +194,7 @@ export function Layout({ children }: LayoutProps) {
       navItems.push({ path: '/kommandobeschluesse', label: 'Beschlüsse', icon: Vote, category: 'verwaltung' });
     }
     // Beschluss-Register für Nutzer wenn in Settings freigeschaltet
-    if (beschlussRegisterViewRoles.includes('nutzer')) {
+    if (darfRegisterSehen(effectiveProfile, beschlussRegisterViewRoles)) {
       navItems.push({ path: '/beschluesse', label: 'Beschluss-Register', icon: FileText, category: 'verwaltung' });
     }
     if (hasModuleAccess('ideen_pool')) {
@@ -248,11 +249,8 @@ export function Layout({ children }: LayoutProps) {
 
     // Beschluss-Register basierend auf Settings und Rollen (case-insensitive)
     const userRole = effectiveProfile?.role || profile?.role;
-    const beschlussRegisterViewRolesLower = beschlussRegisterViewRoles.map((r) => r.toLowerCase());
     const canViewBeschlussRegister = effectiveIsAdmin || effectiveIsKommandant ||
-    userRole && beschlussRegisterViewRolesLower.includes(userRole.toLowerCase()) ||
-    effectiveFunctionsLower.includes('kommandomitglied') ||
-    effectiveFunctionsLower.includes('erweitertes_kommando');
+    darfRegisterSehen(effectiveProfile || (userRole ? { role: userRole } : null), beschlussRegisterViewRoles);
     if (canViewBeschlussRegister) {
       navItems.push({ path: '/beschluesse', label: 'Beschluss-Register', icon: FileText, category: 'verwaltung' });
     }

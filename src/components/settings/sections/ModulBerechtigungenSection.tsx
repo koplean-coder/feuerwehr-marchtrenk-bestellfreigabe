@@ -13,6 +13,7 @@ const AVAILABLE_ROLES = [
 { id: 'kassier', label: 'Kassier' },
 { id: 'kommandomitglied', label: 'Kommandomitglied' },
 { id: 'erweitertes_kommando', label: 'Erweitertes Kommando' },
+{ id: 'mitglied', label: 'Mitglied' },
 { id: 'nutzer', label: 'Nutzer' }];
 
 
@@ -215,7 +216,7 @@ export function ModulBerechtigungenSection() {
                 <Eye className="w-4 h-4 text-muted-foreground" />
                 <div data-ev-id="ev_59d393a050">
                   <h4 data-ev-id="ev_access_title" className="font-semibold text-foreground">Register-Zugriff</h4>
-                  <p data-ev-id="ev_access_desc" className="text-xs text-muted-foreground">Welche Rollen das Beschluss-Register sehen dürfen</p>
+                  <p data-ev-id="ev_access_desc" className="text-xs text-muted-foreground">Wer das Beschluss-Register sehen darf – Rolle oder Funktion genügt. Admin, Kommandant und Kdt-Stv sehen es immer.</p>
                 </div>
               </div>
               <div data-ev-id="ev_access_grid" className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">

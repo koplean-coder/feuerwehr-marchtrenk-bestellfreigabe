@@ -2,7 +2,8 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Layout } from '@/components/Layout';
 import { useBeschlussRegister, type BeschlussRegister, type BeschlussHistorie } from '@/hooks/useBeschlussRegister';
 import { useSettings } from '@/hooks/useSettings';
-import { useAuth } from '@/contexts/AuthContext';
+import { useSimulation } from '@/contexts/SimulationContext';
+import { darfRegisterSehen, istBeschlussVerwalter, istBeschlussKommando, registerCardsFuer } from '@/utils/beschlussRechte';
 import {
   FileText,
   CheckCircle,
@@ -75,7 +76,7 @@ export default function Beschluesse() {
   const [historischVerknuepfung, setHistorischVerknuepfung] = useState<VerknuepfungAuswahl | null>(null);
   const [historischKategorien, setHistorischKategorien] = useState<string[] | null>(null);
   const [historischOriginalNr, setHistorischOriginalNr] = useState('');
-  const { profile } = useAuth();
+  const { effectiveProfile: profile } = useSimulation();
   const [nurGueltige, setNurGueltige] = useState(false);
 
   // Protokoll-Modal State (einfache Ansicht)
@@ -112,17 +113,13 @@ export default function Beschluesse() {
 
   // Berechtigungsprüfung
   const canViewRegister = useMemo(() => {
-    if (!profile) return false;
-    // Admin und Kommandant haben immer Zugriff
-    if (profile.role === 'admin' || profile.role === 'kommandant') return true;
-    return beschlussRegisterViewRoles.includes(profile.role);
+    return darfRegisterSehen(profile, beschlussRegisterViewRoles);
   }, [profile, beschlussRegisterViewRoles]);
 
   // Berechtigung zum Nachtragen (Admin, Kommandant, Schriftführer)
   const canCreateHistorisch = useMemo(() => {
-    if (!profile) return false;
-    return ['admin', 'kommandant', 'schriftfuehrer'].includes(profile.role) && canCreate;
-  }, [profile, canCreate]);
+    return istBeschlussVerwalter(profile);
+  }, [profile]);
 
   // Modal für historische Beschlüsse
   const [showHistorischModal, setShowHistorischModal] = useState(false);
@@ -151,25 +148,17 @@ export default function Beschluesse() {
 
   // Card-Sichtbarkeit prüfen (basierend auf Benutzerrolle)
   const isCardVisible = useCallback((cardId: string) => {
-    if (!profile) return false;
-    const roleCards = beschlussRegisterCardsByRole[profile.role] || [];
-    return roleCards.includes(cardId);
+    return registerCardsFuer(profile, beschlussRegisterCardsByRole).includes(cardId);
   }, [beschlussRegisterCardsByRole, profile]);
 
   // Prüfen ob Benutzer erweiterte Filterrechte hat (Typ-Filter)
   const canFilterByType = useMemo(() => {
-    if (!profile) return false;
-    return ['admin', 'kommandant', 'schriftfuehrer', 'kassier', 'bereichsleiter'].includes(profile.role) ||
-    profile.functions?.includes('kommandomitglied') ||
-    profile.functions?.includes('erweitertes_kommando');
+    return istBeschlussKommando(profile);
   }, [profile]);
 
   // Prüfen ob Benutzer Kommandomitglied ist (für Detail-Auge-Button)
   const isKommandomitglied = useMemo(() => {
-    if (!profile) return false;
-    return ['admin', 'kommandant', 'schriftfuehrer', 'kassier', 'bereichsleiter'].includes(profile.role) ||
-    profile.functions?.includes('kommandomitglied') ||
-    profile.functions?.includes('erweitertes_kommando');
+    return istBeschlussKommando(profile);
   }, [profile]);
 
   // Verfügbare Status-Optionen basierend auf sichtbaren Cards
@@ -188,7 +177,7 @@ export default function Beschluesse() {
     };
 
     // Alle sichtbaren Cards durchgehen und entsprechende Status-Optionen hinzufügen
-    const roleCards = profile ? beschlussRegisterCardsByRole[profile.role] || [] : [];
+    const roleCards = registerCardsFuer(profile, beschlussRegisterCardsByRole);
     const addedValues = new Set<FilterStatus>();
 
     for (const cardId of roleCards) {

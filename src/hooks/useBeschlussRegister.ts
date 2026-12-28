@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
+import { istBeschlussVerwalter, istBeschlussKommando } from '@/utils/beschlussRechte';
 import { withFunctionAliases } from '@/utils/functionAliases';
 
 export interface BeschlussRegister {
@@ -96,15 +97,12 @@ export function useBeschlussRegister() {
   const [error, setError] = useState<string | null>(null);
 
   const profileFunctionsLower = withFunctionAliases(profile?.functions);
-  const hasSchriftfuehrerFunction = profileFunctionsLower.includes('schriftfuehrer');
   const hasKommandomitgliedFunction = effectiveHasKommandomitgliedFunction || profileFunctionsLower.includes('kommandomitglied');
-  const canManage = isAdmin || isKommandant || hasSchriftfuehrerFunction;
+  const canManage = isAdmin || isKommandant || istBeschlussVerwalter(profile);
   const canCreate = canManage || hasKommandomitgliedFunction;
   
   // Ist Kommandomitglied (für nur_kommando Filter)
-  const istKommandomitglied = isAdmin || isKommandant || hasSchriftfuehrerFunction || hasKommandomitgliedFunction ||
-    ['kassier', 'bereichsleiter'].includes(profile?.role || '') ||
-    profileFunctionsLower.includes('erweitertes_kommando');
+  const istKommandomitglied = isAdmin || isKommandant || hasKommandomitgliedFunction || istBeschlussKommando(profile);
 
   const fetchBeschluesse = useCallback(async () => {
     if (!supabase || !user) return;
