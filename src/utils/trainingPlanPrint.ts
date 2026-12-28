@@ -16,35 +16,53 @@ export interface PrintSession {
 export interface PlanPageOptions {
   subtitle: string;
   standDate?: Date;
+  tags?: PlanTag[];
 }
 
 const VEHICLE_IMAGES = [vehicleTlf, vehicleDlk, vehicleRlf, vehicleLast];
 const MONTHS_PER_PAGE = 3;
 const MIN_SLOTS = 5;
 
-/** Gruppen-Kennzeichnungen, die am Zeilenanfang als Tag dargestellt werden */
-const GROUP_TAGS: { pattern: RegExp; label: string; dark: boolean }[] = [
-  { pattern: /^restliche\s+mannschaft\b[:\s-]*/i, label: 'RESTLICHE MANNSCHAFT', dark: false },
-  { pattern: /^fkg\s+und\s+co\.?[:\s-]*/i, label: 'FKG UND CO.', dark: true },
-  { pattern: /^mannschaft\b[:\s-]*/i, label: 'MANNSCHAFT', dark: false },
+export interface PlanTag {
+  label: string;
+  color: string;
+  text_color: string;
+}
+
+/** Standard-Tags, falls (noch) keine Tags aus der Verwaltung geladen sind */
+const DEFAULT_TAGS: PlanTag[] = [
+  { label: 'RESTLICHE MANNSCHAFT', color: '#a72920', text_color: '#ffffff' },
+  { label: 'MANNSCHAFT', color: '#a72920', text_color: '#ffffff' },
+  { label: 'FKG UND CO.', color: '#2e2e32', text_color: '#ffffff' },
 ];
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const tag = (label: string, dark: boolean, size = 12) =>
-  `<span style="display:inline-block;vertical-align:2px;margin-right:7px;padding:1px 7px;border-radius:4px;font-size:${size}px;font-weight:800;letter-spacing:0.6px;line-height:${(size * 1.32).toFixed(2)}px;text-transform:uppercase;color:#fff;background:${dark ? '#2e2e32' : '#a72920'};">${esc(label)}</span>`;
+const tagHtml = (label: string, bg: string, fg: string, size = 12) =>
+  `<span style="display:inline-block;vertical-align:2px;margin-right:7px;padding:1px 7px;border-radius:4px;font-size:${size}px;font-weight:800;letter-spacing:0.6px;line-height:${(size * 1.32).toFixed(2)}px;text-transform:uppercase;color:${fg};background:${bg};">${esc(label)}</span>`;
 
-/** Wandelt das Thema in Zeilen mit Gruppen-Tags um. Eigene Tags: „[Gruppe] Text“. */
-export function renderTopicHtml(topic: string, tagSize = 12): string {
+const norm = (s: string) => s.trim().toLocaleUpperCase('de-AT');
+
+/** Wandelt das Thema in Zeilen mit Gruppen-Tags um. Tags: „[Gruppe] Text“ oder Zeile beginnt mit Tag-Namen. */
+export function renderTopicHtml(topic: string, tagSize = 12, tags: PlanTag[] = DEFAULT_TAGS): string {
+  const list = (tags.length ? tags : DEFAULT_TAGS).slice().sort((a, b) => b.label.length - a.label.length);
   const lines = topic.split('\n').map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return '';
   return lines
     .map((line) => {
       const custom = line.match(/^\[([^\]]+)\]\s*(.*)$/);
-      if (custom) return `<div>${tag(custom[1].toUpperCase(), false, tagSize)}${esc(custom[2])}</div>`;
-      for (const g of GROUP_TAGS) {
-        if (g.pattern.test(line)) return `<div>${tag(g.label, g.dark, tagSize)}${esc(line.replace(g.pattern, ''))}</div>`;
+      if (custom) {
+        const t = list.find((x) => norm(x.label) === norm(custom[1]));
+        return `<div>${tagHtml(norm(custom[1]), t?.color ?? '#a72920', t?.text_color ?? '#ffffff', tagSize)}${esc(custom[2])}</div>`;
+      }
+      const upper = norm(line);
+      for (const t of list) {
+        const l = norm(t.label);
+        if (upper.startsWith(l) && (upper.length === l.length || /[\s:–-]/.test(upper[l.length]))) {
+          const rest = line.slice(l.length).replace(/^[\s:–-]+/, '');
+          return `<div>${tagHtml(l, t.color, t.text_color, tagSize)}${esc(rest)}</div>`;
+        }
       }
       return `<div>${esc(line)}</div>`;
     })
@@ -106,10 +124,10 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
             <div style="width:82px;flex-shrink:0;background:${DARK};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15;">
               <div style="font-size:${wdSize}px;line-height:1.2;font-weight:600;letter-spacing:0.5px;">${weekdayShort(s.date)}</div>
               <div style="font-size:${daySize}px;line-height:1.05;font-weight:800;margin-top:${2 * k}px;">${String(s.date.getDate()).padStart(2, '0')}</div>
-              <div style="font-size:${monSize}px;line-height:1.3;font-weight:700;letter-spacing:1px;padding-left:1px;margin-top:${5 * k}px;">${monthShort(s.date)}</div>
+              <div style="font-size:${monSize}px;line-height:1.3;font-weight:700;letter-spacing:1px;padding-left:1px;margin-top:${8 * k}px;">${monthShort(s.date)}</div>
             </div>
             <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:4px 14px;font-size:${textSize}px;line-height:1.32;font-weight:400;color:${DARK};overflow:hidden;">
-              ${renderTopicHtml(s.topic, tagSize)}
+              ${renderTopicHtml(s.topic, tagSize, opts.tags)}
             </div>
           </div>`,
         );
@@ -139,7 +157,7 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
 
         return `
         <section style="min-width:0;display:flex;flex-direction:column;gap:12px;">
-          <h2 style="margin:0;background:${RED};color:#fff;text-align:center;border-radius:8px;padding:8px 16px 8px 20px;font-size:24px;line-height:29px;font-weight:700;letter-spacing:4px;">${monthLong(g.first)}</h2>
+          <div style="height:45px;box-sizing:border-box;background:${RED};color:#fff;border-radius:8px;padding:0 16px 0 20px;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;font-weight:700;letter-spacing:4px;">${monthLong(g.first)}</div>
           <div style="display:grid;grid-template-rows:repeat(${slots}, ${cardH}px);gap:${gap}px;">${cells.join('')}</div>
         </section>`;
       })

@@ -3,6 +3,12 @@ import { ArrowLeft, Plus, X, Download, Calendar, FileText, ChevronLeft, ChevronR
 import { buildTrainingPlanPages, planSubtitle, PLAN_PAGE_WIDTH, PLAN_PAGE_HEIGHT } from '@/utils/trainingPlanPrint';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { useTrainingPlanTags } from '@/hooks/useTrainingPlanTags';
+import { TrainingPlanTagBar } from '@/components/training/TrainingPlanTagBar';
+import { PLAN_TAG_MIME, insertTagIntoTopic } from '@/utils/planTagDrop';
+import { useSimulation } from '@/contexts/SimulationContext';
+import { istKdtOderAdmin } from '@/utils/beschlussRechte';
+import type { PlanTag } from '@/utils/trainingPlanPrint';
 import {
   useTrainingCategories,
   useScenarioTemplates,
@@ -150,6 +156,9 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
   const { rules: dbRules, loading: rulesLoading, addRule: dbAddRule, deleteRule: dbDeleteRule } = useRecurrenceRules();
   const { plans: dbPlans, loading: plansLoading, savePlan: dbSavePlan, deletePlan: dbDeletePlan, fetchPlans } = useTrainingPlans();
   const { instructors: dbInstructors, allUsers, loading: instructorsLoading, toggleInstructor } = useInstructors();
+  const tagApi = useTrainingPlanTags();
+  const { effectiveProfile } = useSimulation();
+  const canManageTags = istKdtOderAdmin(effectiveProfile);
 
   // Map DB data to local format
   const categories: Category[] = useMemo(() =>
@@ -681,6 +690,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                 .map((s) => ({ date: s.date, topic: s.topic }));
               const pages = buildTrainingPlanPages(printSessions, {
                 subtitle: planSubtitle(pdfPeriod, printSessions),
+                tags: tagApi.tags,
               });
 
               // A3 quer – jede Seite im Plakat-Design (max. 3 Monate pro Seite)
@@ -951,6 +961,8 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
           )}
           </div>
 
+          <TrainingPlanTagBar api={tagApi} canManage={canManageTags} />
+
           {/* Sessions Table */}
           {sessions.length > 0 ?
         <div data-ev-id="ev_767da81681" className="space-y-6">
@@ -1004,6 +1016,18 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                               <textarea data-ev-id="ev_3dd20b85aa"
                       value={session.topic}
                       onChange={(e) => updateSession(session.id, { topic: e.target.value })}
+                    onDragOver={(e) => {
+                      if (e.dataTransfer.types.includes(PLAN_TAG_MIME)) {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'copy';
+                      }
+                    }}
+                    onDrop={(e) => {
+                      const label = e.dataTransfer.getData(PLAN_TAG_MIME);
+                      if (!label) return;
+                      e.preventDefault();
+                      updateSession(session.id, { topic: insertTagIntoTopic(session.topic, label) });
+                    }}
                       placeholder={"z.B. Löschangriff\nTHL PKW Bergung"}
                       rows={3}
                       className="px-2 py-1 border border-border rounded bg-background w-full text-sm resize-none leading-snug" />
@@ -1520,10 +1544,10 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
             Druckvorschau (A3 Querformat)
           </h3>
 
-          <TrainingPlanPreview sessions={sessions} />
+          <TrainingPlanPreview sessions={sessions} tags={tagApi.tags} />
           
           <p data-ev-id="ev_6e7f80e8a6" className="text-xs text-muted-foreground mt-2">
-            * Vorschau der ersten Seite. Pro A3-Seite werden bis zu 3 Monate gedruckt. Gruppen-Tags: Zeile mit „Restliche Mannschaft“, „Mannschaft“, „FKG und Co.“ oder „[Gruppe]“ beginnen.
+            * Vorschau der ersten Seite. Pro A3-Seite werden bis zu 3 Monate gedruckt. Gruppen-Tags oben auf ein Übungsthema ziehen oder eine Zeile mit „[Tag]“ beginnen.
           </p>
         </div>
       }
@@ -1531,9 +1555,9 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
 
 }
 
-function TrainingPlanPreview({ sessions }: { sessions: TrainingSession[] }) {
+function TrainingPlanPreview({ sessions, tags }: { sessions: TrainingSession[]; tags: PlanTag[] }) {
   const printSessions = sessions.filter((s) => !s.isHoliday).map((s) => ({ date: s.date, topic: s.topic }));
-  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions) })[0] ?? '';
+  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions), tags })[0] ?? '';
   const scale = 0.55;
   return (
     <div data-ev-id="ev_87e9400c09" className="border border-border rounded-lg bg-muted/40 p-3 overflow-auto">
