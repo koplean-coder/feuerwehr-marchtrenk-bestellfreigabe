@@ -11,6 +11,7 @@ export const PLAN_PAGE_HEIGHT = 1123;
 export interface PrintSession {
   date: Date;
   topic: string;
+  time?: string;
 }
 
 export interface PlanVehicle {
@@ -30,6 +31,8 @@ export interface PlanPageOptions {
   randomImages?: boolean;
   /** Kein Fahrzeug doppelt auf derselben Seite */
   noDuplicates?: boolean;
+  /** QR-Code (Data-URL) für die Kalender-Termine */
+  qrDataUrl?: string | null;
 }
 
 /** Deterministischer Zufallsgenerator (mulberry32) */
@@ -185,8 +188,20 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
     const textSize = 19 * Math.max(0.75, k);
     const tagSize = 12 * Math.max(0.8, k);
     // „Termine vormerken!“: immer zuerst in der linken Spalte, sonst in der nächsten Spalte mit freiem Platz
-    const reminderCol = chunk.findIndex((g) => slots - g.sessions.length >= 1);
+    const freePerCol = chunk.map((g) => slots - g.sessions.length);
+    const reminderCol = freePerCol.findIndex((f) => f >= 1);
     let reminderPlaced = false;
+    // QR-Code: ganz rechte Spalte mit freiem Platz, sonst eine Spalte nach links usw.
+    const freeAfterReminder = freePerCol.map((f, i) => f - (i === reminderCol ? 1 : 0));
+    let qrCol = -1;
+    for (let i = freeAfterReminder.length - 1; i >= 0; i--) {
+      if (freeAfterReminder[i] >= 1) {
+        qrCol = i;
+        break;
+      }
+    }
+    if (!opts.qrDataUrl) qrCol = -1;
+    let qrPlaced = false;
     // Bildquelle je Seite: zufällig (stabil je Zeitraum) oder feste Reihenfolge
     const pagePool = opts.randomImages ? shuffle(activeVehicles, hashString(`${seedBase}|${p}`)) : activeVehicles;
     const usedOnPage = new Set<string>();
@@ -229,6 +244,13 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
           <div style="box-sizing:border-box;height:${cardH}px;padding:8px;border:3px dashed ${RED};border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:${DARK};">
             <div style="font-size:26px;font-weight:800;color:${RED};">Termine vormerken!</div>
             <div style="font-size:17px;font-weight:400;">Schau gleich, an welchen Tagen du kannst.</div>
+          </div>`);
+          } else if (!qrPlaced && colIdx === qrCol) {
+            qrPlaced = true;
+            cells.push(`
+          <div style="box-sizing:border-box;height:${cardH}px;padding:6px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+            <img src="${opts.qrDataUrl}" alt="QR-Code Kalender" style="display:block;height:${Math.max(60, cardH - 26)}px;width:${Math.max(60, cardH - 26)}px;object-fit:contain;" />
+            <div style="font-size:${Math.max(9, 11 * s1)}px;line-height:1.1;font-weight:800;letter-spacing:0.6px;color:${DARK};text-transform:uppercase;">Termine scannen</div>
           </div>`);
           } else if (!imagePlaced && k >= 1 && imagesInColumn < maxImagesPerMonth && activeVehicles.length > 0) {
             // Fahrzeugbild nur in einer wirklich freien Zeile in voller Kartengröße
