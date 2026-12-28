@@ -17,4 +17,5 @@ export type SettingsSection =
   | 'aufgaben'
   | 'modul-berechtigungen'
   | 'tagesordnung'
-  | 'beschluss-kategorien';
+  | 'beschluss-kategorien'
+  | 'verpflegung';

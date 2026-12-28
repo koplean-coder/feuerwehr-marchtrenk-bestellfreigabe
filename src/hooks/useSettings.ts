@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { dedupeTemplates } from '@/utils/decisionText';
 import { supabase } from '@/integrations/supabase/client';
 import { EmailTemplateDesign, DEFAULT_EMAIL_DESIGN } from '@/components/EmailTemplateEditor';
+import { DEFAULT_VERPFLEGUNG_RATES, parseVerpflegungRates, type VerpflegungRate } from '@/utils/verpflegung';
 
 export interface EmailTemplate {
   id: string;
@@ -149,6 +150,7 @@ export function useSettings() {
   const [rentalItemsAdminUsers, setRentalItemsAdminUsers] = useState<string[]>([]);
   const [trainingPlanAdminUsers, setTrainingPlanAdminUsers] = useState<string[]>([]);
   const [supplierApprovalUsers, setSupplierApprovalUsers] = useState<string[]>([]);
+  const [verpflegungRates, setVerpflegungRates] = useState<VerpflegungRate[]>(DEFAULT_VERPFLEGUNG_RATES);
   const [rentalDeliveryCost, setRentalDeliveryCost] = useState<number>(55);
   const [rentalOverduePerDay, setRentalOverduePerDay] = useState<number>(50);
   const [rentalContractHeader, setRentalContractHeader] = useState<string>('Ansprechperson: Marcel Gradauer | Tel: 0724358112585 / 0660 974 8617 | Mo–Do 07:00–16:00, Fr 07:00–12:00 | office@feuerwehr-marchtrenk.at');
@@ -434,6 +436,10 @@ Grüße, FF Marchtrenk`);
         } catch {
           setTrainingPlanAdminUsers([]);
         }
+      }
+      const verpflegungSetting = data.find(s => s.key === 'verpflegung_rates');
+      if (verpflegungSetting) {
+        setVerpflegungRates(parseVerpflegungRates(verpflegungSetting.value));
       }
       const rentalDeliverySetting = data.find(s => s.key === 'rental_delivery_cost');
       if (rentalDeliverySetting) {
@@ -781,6 +787,15 @@ Grüße, FF Marchtrenk`);
     if (!error) {
       setRentalItemsAdminUsers(userIds);
     }
+    return { error };
+  }
+
+  async function updateVerpflegungRates(rates: VerpflegungRate[]) {
+    if (!supabase) return { error: new Error('Database not connected') };
+    const { error } = await supabase
+      .from('settings')
+      .upsert({ key: 'verpflegung_rates', value: JSON.stringify(rates) }, { onConflict: 'key' });
+    if (!error) setVerpflegungRates(rates);
     return { error };
   }
 
@@ -1157,6 +1172,8 @@ Grüße, FF Marchtrenk`);
     rentalItemsAdminUsers,
     trainingPlanAdminUsers,
     supplierApprovalUsers,
+    verpflegungRates,
+    updateVerpflegungRates,
     rentalDeliveryCost,
     rentalOverduePerDay,
     rentalContractHeader,

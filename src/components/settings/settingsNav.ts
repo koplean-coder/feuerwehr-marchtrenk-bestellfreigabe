@@ -55,7 +55,8 @@ export const settingsNavItems: SettingsNavItem[] = [
 { id: 'probleme', label: 'Problemberichte', description: 'Gemeldete Probleme bearbeiten', keywords: 'problem fehler bug meldung', icon: AlertTriangle, category: 'module' },
 { id: 'aufgaben', label: 'Aufgaben', description: 'Einstellungen für das Aufgaben-Modul', keywords: 'aufgabe todo liste', icon: CheckSquare, category: 'module' },
 { id: 'tagesordnung', label: 'Tagesordnung', description: 'Standardpunkte für Sitzungen', keywords: 'tagesordnung sitzung punkte protokoll', icon: ListChecks, category: 'module' },
-{ id: 'beschluss-kategorien', label: 'Beschluss-Kategorien', description: 'Kategorien, Filter und Vorschläge im Beschlussregister', keywords: 'beschluss kategorie register filter aufnahme personal', icon: Tags, category: 'module' }];
+{ id: 'beschluss-kategorien', label: 'Beschluss-Kategorien', description: 'Kategorien, Filter und Vorschläge im Beschlussregister', keywords: 'beschluss kategorie register filter aufnahme personal', icon: Tags, category: 'module' },
+{ id: 'verpflegung', label: 'Verpflegungsgeld', description: 'Sätze für Ansuchen Verpflegungsgeld', keywords: 'verpflegung geld sätze veranstaltung', icon: Euro, category: 'module' }];
 
 
 export const categoryMeta: Record<SettingsCategory, {label: string;accent: string;}> = {

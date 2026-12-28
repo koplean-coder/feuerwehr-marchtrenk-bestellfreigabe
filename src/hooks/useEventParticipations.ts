@@ -1,4 +1,4 @@
-import { createLinkedPaymentOrder, type ParticipationForPayment } from '@/utils/linkedPaymentOrder';
+import { createLinkedPaymentOrder, createVerpflegungDraftOrder, type ParticipationForPayment } from '@/utils/linkedPaymentOrder';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,6 +22,16 @@ export interface EventParticipation {
   event_date: string;
   max_participants: number;
   min_participants: number | null;
+  cost_mode: 'total' | 'per_participant' | null;
+  verpflegung_requested: boolean | null;
+  verpflegung_category: string | null;
+  verpflegung_days: number | null;
+  verpflegung_amount: number | null;
+  verpflegung_status: 'none' | 'pending' | 'approved' | 'rejected' | null;
+  verpflegung_approved_by: string | null;
+  verpflegung_approved_at: string | null;
+  verpflegung_rejection_reason: string | null;
+  verpflegung_payment_order_id: string | null;
   description: string | null;
   estimated_costs: number;
   transport_type: string | null;
@@ -67,6 +77,12 @@ export interface EventParticipationInsert {
   event_date: string;
   max_participants: number;
   min_participants?: number | null;
+  cost_mode?: 'total' | 'per_participant' | null;
+  verpflegung_requested?: boolean | null;
+  verpflegung_category?: string | null;
+  verpflegung_days?: number | null;
+  verpflegung_amount?: number | null;
+  verpflegung_status?: 'none' | 'pending' | 'approved' | 'rejected' | null;
   description?: string | null;
   estimated_costs: number;
   transport_type?: string | null;
@@ -448,11 +464,67 @@ export function useEventParticipations() {
         }
       }
 
+      // === Verpflegungsgeld: Entwurf für den Einreicher anlegen ===
+      if (entryData && entryData.verpflegung_requested && entryData.verpflegung_status === 'pending') {
+        try {
+          await approveVerpflegungInternal(entryData);
+        } catch (verpflegungErr) {
+          console.error('Error approving verpflegung:', verpflegungErr);
+        }
+      }
+
       await fetchEventParticipations();
     } catch (err) {
       console.error('Error approving event participation:', err);
       throw err;
     }
+  };
+
+  const approveVerpflegungInternal = async (entry: {
+    id: string; reference_number: string; event_name: string; created_by: string;
+    verpflegung_amount: number | null;
+  }) => {
+    if (!supabase || !user) return;
+    const now = new Date().toISOString();
+    const { error: updErr } = await supabase
+      .from('event_participations')
+      .update({ verpflegung_status: 'approved', verpflegung_approved_by: user.id, verpflegung_approved_at: now })
+      .eq('id', entry.id);
+    if (updErr) throw updErr;
+
+    const draft = await createVerpflegungDraftOrder(entry, { approverId: user.id });
+    await supabase
+      .from('event_participations')
+      .update({ verpflegung_payment_order_id: draft.id })
+      .eq('id', entry.id);
+
+    // Einreicher benachrichtigen
+    await supabase.from('notifications').insert({
+      user_id: entry.created_by,
+      sender_id: user.id,
+      notification_type: 'verpflegung_approved',
+      title: 'Verpflegungsgeld genehmigt',
+      message: `Dein Verpflegungsgeld für "${entry.event_name}" (${entry.reference_number}) wurde genehmigt. Bitte prüfe die Beträge und reiche die Auszahlungsanweisungen ein.`,
+      is_read: false,
+    });
+  };
+
+  const approveVerpflegung = async (id: string): Promise<void> => {
+    if (!supabase || !user) return;
+    const { data: entry, error } = await supabase.from('event_participations').select('*').eq('id', id).single();
+    if (error || !entry) throw error ?? new Error('Eintrag nicht gefunden');
+    await approveVerpflegungInternal(entry as { id: string; reference_number: string; event_name: string; created_by: string; verpflegung_amount: number | null });
+    await fetchEventParticipations();
+  };
+
+  const rejectVerpflegung = async (id: string, reason: string): Promise<void> => {
+    if (!supabase || !user) return;
+    const { error } = await supabase
+      .from('event_participations')
+      .update({ verpflegung_status: 'rejected', verpflegung_rejection_reason: reason, verpflegung_approved_by: user.id, verpflegung_approved_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) throw error;
+    await fetchEventParticipations();
   };
 
   const rejectEventParticipation = async (id: string, rejectionReason: string): Promise<void> => {
@@ -771,6 +843,8 @@ export function useEventParticipations() {
     updateEventParticipation,
     submitEventParticipation,
     withdrawEventParticipation,
+    approveVerpflegung,
+    rejectVerpflegung,
     approveEventParticipation,
     rejectEventParticipation,
     deleteEventParticipation,

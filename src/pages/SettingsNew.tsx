@@ -36,6 +36,7 @@ import { LeihvertraegeSection } from '@/components/settings/sections/Leihvertrae
 import { AufgabenSection } from '@/components/settings/sections/AufgabenSection';
 import { ModulBerechtigungenSection } from '@/components/settings/sections/ModulBerechtigungenSection';
 import { TagesordnungSection } from '@/components/settings/sections/TagesordnungSection';
+import { VerpflegungSettings } from '@/components/settings/VerpflegungSettings';
 import { BeschlussKategorienSection } from '@/components/settings/sections/BeschlussKategorienSection';
 
 function EmailDesignSettings({ design, save }: { design: EmailTemplateDesign; save: (d: EmailTemplateDesign) => Promise<{ error: unknown }> }) {
@@ -83,7 +84,7 @@ export default function SettingsNew() {
   // Handle URL parameter for direct section navigation (e.g., /einstellungen?section=probleme)
   useEffect(() => {
     const sectionParam = searchParams.get('section');
-    const validSections: SettingsSection[] = ['uebersicht', 'freigaben', 'eskalation', 'erinnerungen', 'pdf', 'email-empfaenger', 'system', 'zugriffsrechte', 'mitglieder', 'funktionen', 'email-vorlagen', 'email-design', 'leihgeraete', 'leihvertraege', 'probleme', 'aufgaben', 'modul-berechtigungen', 'tagesordnung'];
+    const validSections: SettingsSection[] = ['uebersicht', 'freigaben', 'eskalation', 'erinnerungen', 'pdf', 'email-empfaenger', 'system', 'zugriffsrechte', 'mitglieder', 'funktionen', 'email-vorlagen', 'email-design', 'leihgeraete', 'leihvertraege', 'probleme', 'aufgaben', 'modul-berechtigungen', 'tagesordnung', 'verpflegung'];
     if (sectionParam && validSections.includes(sectionParam as SettingsSection)) {
       setActiveSection(sectionParam as SettingsSection);
       // Clear only the section param, keep other params (e.g., problemId)
@@ -325,6 +326,9 @@ export default function SettingsNew() {
 
       case 'beschluss-kategorien':
         return <BeschlussKategorienSection />;
+
+      case 'verpflegung':
+        return <VerpflegungSettings />;
 
       default:
         return <div data-ev-id="ev_d090542645">Bereich nicht gefunden</div>;

@@ -23,6 +23,7 @@ import { useProblemReports, type ProblemReport } from '@/hooks/useProblemReports
 import { ProblemTestPrompt } from '@/components/ProblemTestPrompt';
 import { supabase } from '@/integrations/supabase/client';
 import { Layout } from '@/components/Layout';
+import { VerpflegungReminderCard } from '@/components/VerpflegungReminderCard';
 import { OrderCard } from '@/components/OrderCard';
 import { CompactDashboard } from '@/components/CompactDashboard';
 import { StatusBadge, getRowBackgroundColor } from '@/components/StatusBadge';
@@ -1491,6 +1492,8 @@ export default function Index() {
       </div>
 
       <ProblemTestPrompt />
+
+      <VerpflegungReminderCard />
 
       {/* === KOMPAKTE ANSICHT === */}
       {dashboardView === 'compact' ?

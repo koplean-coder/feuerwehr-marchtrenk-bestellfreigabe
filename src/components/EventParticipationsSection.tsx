@@ -2,6 +2,7 @@ import { withFunctionAliases } from '@/utils/functionAliases';
 import { useState, useEffect } from 'react';
 import { ParticipationProgress } from '@/components/payment/ParticipationProgress';
 import { createLinkedPaymentOrder, type ParticipationForPayment } from '@/utils/linkedPaymentOrder';
+import { calcVerpflegung, roundMoney } from '@/utils/verpflegung';
 import { useEventParticipations, EventParticipation, EventParticipationInsert, PaymentMethod } from '@/hooks/useEventParticipations';
 import { usePaymentOrders } from '@/hooks/usePaymentOrders';
 import { useProfiles } from '@/hooks/useProfiles';
@@ -33,6 +34,8 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     updateEventParticipation,
     submitEventParticipation,
     withdrawEventParticipation,
+    approveVerpflegung,
+    rejectVerpflegung,
     approveEventParticipation,
     rejectEventParticipation,
     deleteEventParticipation,
@@ -46,7 +49,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const { user } = useAuth();
   const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveHasKassierFunction } = useSimulation();
   const profile = effectiveProfile;
-  const { pdfBackgroundUrl, pdfBackgroundOpacity, commanderSignatureUrl, commanderStampUrl } = useSettings();
+  const { pdfBackgroundUrl, pdfBackgroundOpacity, commanderSignatureUrl, commanderStampUrl, verpflegungRates } = useSettings();
 
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
@@ -80,6 +83,27 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   });
   const [submitting, setSubmitting] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
+
+  // Kostenmodus & Verpflegungsgeld
+  const [costMode, setCostMode] = useState<'total' | 'per_participant'>('total');
+  const [costInput, setCostInput] = useState<number>(0);
+  const [verpflegungRequested, setVerpflegungRequested] = useState(false);
+  const [verpflegungCategory, setVerpflegungCategory] = useState('');
+  const [verpflegungDays, setVerpflegungDays] = useState(1);
+  const [verpflegungAmount, setVerpflegungAmount] = useState(0);
+  const [verpflegungTouched, setVerpflegungTouched] = useState(false);
+
+  const selectedRate = verpflegungRates.find((r) => r.id === verpflegungCategory);
+  const verpflegungSuggested = selectedRate ? calcVerpflegung(selectedRate.rate, formData.max_participants, verpflegungDays) : 0;
+  const totalCost = costMode === 'per_participant'
+    ? roundMoney(costInput * (formData.max_participants || 0))
+    : roundMoney(costInput);
+
+  useEffect(() => {
+    if (verpflegungRequested && !verpflegungTouched) {
+      setVerpflegungAmount(verpflegungSuggested);
+    }
+  }, [verpflegungSuggested, verpflegungRequested, verpflegungTouched]);
 
   // Payment state
   const [organizerIban, setOrganizerIban] = useState('');
@@ -201,6 +225,13 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
       organizer_iban: null
     });
     setOrganizerIban('');
+    setCostMode('total');
+    setCostInput(0);
+    setVerpflegungRequested(false);
+    setVerpflegungCategory('');
+    setVerpflegungDays(1);
+    setVerpflegungAmount(0);
+    setVerpflegungTouched(false);
   };
 
   const handleEditEntry = (entry: EventParticipation) => {
@@ -224,6 +255,17 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     });
     setOrganizerIban(entry.organizer_iban || '');
     setPaymentDetailsAccepted(!!entry.payment_details_accepted);
+    const mode = entry.cost_mode === 'per_participant' ? 'per_participant' : 'total';
+    setCostMode(mode);
+    setCostInput(mode === 'per_participant'
+      ? roundMoney((Number(entry.estimated_costs) || 0) / (entry.max_participants || 1))
+      : Number(entry.estimated_costs) || 0);
+    setVerpflegungRequested(!!entry.verpflegung_requested);
+    const rate = verpflegungRates.find((r) => r.label === entry.verpflegung_category);
+    setVerpflegungCategory(rate?.id || '');
+    setVerpflegungDays(entry.verpflegung_days || 1);
+    setVerpflegungAmount(Number(entry.verpflegung_amount) || 0);
+    setVerpflegungTouched(!!entry.verpflegung_requested);
     setShowDetail(false);
     setActiveTab('new');
   };
@@ -289,14 +331,19 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const handleCreateEntry = async (andSubmit: boolean = false) => {
     if (!validateForm()) return;
 
+    if (verpflegungRequested && !selectedRate) {
+      alert('Bitte wählen Sie einen Anlass für das Verpflegungsgeld aus.');
+      return;
+    }
+
     // Validate payment method when costs > 0
-    if (formData.estimated_costs > 0 && !formData.payment_method) {
+    if (totalCost > 0 && !formData.payment_method) {
       alert('Bitte wählen Sie eine Zahlungsart aus.');
       return;
     }
 
     // Validate checkbox if direct_to_organizer is selected
-    if (formData.payment_method === 'direct_to_organizer' && formData.estimated_costs > 0 && !paymentDetailsAccepted) {
+    if (formData.payment_method === 'direct_to_organizer' && totalCost > 0 && !paymentDetailsAccepted) {
       alert('Bitte bestätigen Sie, dass Sie die Zahlungsdetails per E-Mail an den Kassier übermitteln werden.');
       return;
     }
@@ -306,6 +353,17 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
       // Add payment_details_accepted to formData if direct_to_organizer
       const entryData = {
         ...formData,
+        estimated_costs: totalCost,
+        cost_mode: costMode,
+        verpflegung_requested: verpflegungRequested,
+        verpflegung_category: verpflegungRequested ? (selectedRate?.label || null) : null,
+        verpflegung_days: verpflegungRequested ? verpflegungDays : null,
+        verpflegung_amount: verpflegungRequested ? roundMoney(verpflegungAmount) : 0,
+        verpflegung_status: verpflegungRequested
+          ? (editingId && (eventParticipations.find((e) => e.id === editingId)?.verpflegung_status === 'approved' || eventParticipations.find((e) => e.id === editingId)?.verpflegung_status === 'rejected')
+              ? eventParticipations.find((e) => e.id === editingId)!.verpflegung_status
+              : 'pending')
+          : 'none',
         organizer_iban: null, // IBAN will be provided via email
         payment_details_accepted: formData.payment_method === 'direct_to_organizer' ? paymentDetailsAccepted : null
       };
@@ -347,6 +405,27 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
       } catch (err) {
         alert(err instanceof Error ? err.message : 'Zurückziehen fehlgeschlagen.');
       }
+    }
+  };
+
+  const handleApproveVerpflegung = async (id: string) => {
+    if (!confirm('Verpflegungsgeld genehmigen? Es wird ein bearbeitbarer Entwurf für den Einreicher erstellt.')) return;
+    try {
+      await approveVerpflegung(id);
+      setSelectedEntry((prev) => prev ? { ...prev, verpflegung_status: 'approved' } : prev);
+    } catch (err) {
+      alert('Verpflegungsgeld konnte nicht genehmigt werden: ' + (err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  const handleRejectVerpflegung = async (id: string) => {
+    const reason = prompt('Grund für die Ablehnung des Verpflegungsgelds:');
+    if (reason === null) return;
+    try {
+      await rejectVerpflegung(id, reason.trim());
+      setSelectedEntry((prev) => prev ? { ...prev, verpflegung_status: 'rejected', verpflegung_rejection_reason: reason.trim() } : prev);
+    } catch (err) {
+      alert('Verpflegungsgeld konnte nicht abgelehnt werden: ' + (err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -1184,12 +1263,13 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
 
             </div>
 
-            {/* Min Participants */}
-            <div data-ev-id="ev_b634fc603a">
-              <label data-ev-id="ev_c1eec9cfe8" className="block text-sm font-medium mb-1">Anzahl Mindestteilnehmer</label>
-              <div data-ev-id="ev_720b3746a6" className="relative">
-                <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input data-ev-id="ev_10bcfec2e2"
+            {/* Teilnehmerzahl: Mindest- und Maximalanzahl untereinander */}
+            <div data-ev-id="ev_b5bf48646d" className="space-y-3">
+              <div data-ev-id="ev_f0c9166b3b">
+                <label data-ev-id="ev_25709e1031" className="block text-sm font-medium mb-1">Anzahl Mindestteilnehmer</label>
+                <div data-ev-id="ev_34d753a5ff" className="relative max-w-[180px]">
+                  <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <input data-ev-id="ev_1204f58cd8"
               type="number"
               min="1"
               value={formData.min_participants ?? ''}
@@ -1197,17 +1277,13 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
               className="w-full pl-10 pr-4 py-2 border border-input rounded-lg bg-background"
               placeholder="1" />
 
+                </div>
               </div>
-            </div>
-
-            {/* Participants */}
-            <div data-ev-id="ev_91f0d83acd">
-              <label data-ev-id="ev_f16a877a6c" className="block text-sm font-medium mb-1">Max. Anzahl Teilnehmer *
-
-            </label>
-              <div data-ev-id="ev_915f820fb7" className="relative">
-                <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input data-ev-id="ev_7ece984444"
+              <div data-ev-id="ev_8b77c8d484">
+                <label data-ev-id="ev_0ad18927fe" className="block text-sm font-medium mb-1">Max. Anzahl Teilnehmer *</label>
+                <div data-ev-id="ev_8955d2ca3d" className="relative max-w-[180px]">
+                  <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <input data-ev-id="ev_1d5b7394bb"
               type="number"
               min="1"
               value={formData.max_participants}
@@ -1215,28 +1291,119 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
               className="w-full pl-10 pr-4 py-2 border border-input rounded-lg bg-background"
               required />
 
+                </div>
               </div>
             </div>
 
-            {/* Estimated Costs */}
-            <div data-ev-id="ev_ad9843d00f">
-              <label data-ev-id="ev_6a4872627a" className="block text-sm font-medium mb-1">Geschätzte Kosten</label>
-              <div data-ev-id="ev_8bd76beae0" className="relative">
-                <Euro className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input data-ev-id="ev_93f4ce9bc7"
+            {/* Geschätzte Kosten */}
+            <div data-ev-id="ev_e3f9ea0980" className="space-y-2">
+              <label data-ev-id="ev_f1c4f04e8c" className="block text-sm font-medium mb-1">Geschätzte Kosten</label>
+              <div data-ev-id="ev_64eb6100fb" className="flex flex-wrap items-center gap-2">
+                <div data-ev-id="ev_54b1f76bc3" className="relative w-[180px]">
+                  <Euro className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <input data-ev-id="ev_9f7fce7b79"
               type="number"
               min="0"
               step="0.01"
-              value={formData.estimated_costs || ''}
-              onChange={(e) => setFormData({ ...formData, estimated_costs: parseFloat(e.target.value) || 0 })}
-              className="w-full pl-10 pr-4 py-2 border border-input rounded-lg bg-background"
+              value={costInput || ''}
+              onChange={(e) => setCostInput(parseFloat(e.target.value) || 0)}
+              className="w-full pl-10 pr-3 py-2 border border-input rounded-lg bg-background"
               placeholder="0,00" />
 
+                </div>
+                <div data-ev-id="ev_0eacbf91ff" className="inline-flex rounded-lg border border-border bg-muted p-1">
+                  <button data-ev-id="ev_3b059b0e0f"
+              type="button"
+              onClick={() => setCostMode('total')}
+              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${costMode === 'total' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+
+                    Gesamt
+                  </button>
+                  <button data-ev-id="ev_ce282f6d6a"
+              type="button"
+              onClick={() => setCostMode('per_participant')}
+              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${costMode === 'per_participant' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+
+                    Je Teilnehmer
+                  </button>
+                </div>
+              </div>
+              <div data-ev-id="ev_e8bf4e4f83" className="flex items-center gap-3 px-3 py-2 rounded-lg bg-primary/10 border border-primary/30 max-w-[260px]">
+                <span data-ev-id="ev_474126096d" className="text-xs text-muted-foreground">Einreichsumme</span>
+                <span data-ev-id="ev_03600064b7" className="ml-auto font-semibold text-primary">{formatCurrency(totalCost)}</span>
               </div>
             </div>
 
+            {/* Verpflegungsgeld */}
+            <div data-ev-id="ev_63e740b23b" className="md:col-span-2 p-4 border border-border rounded-lg space-y-3 bg-muted/20">
+              <label data-ev-id="ev_6b84bf6d97" className="flex items-center gap-2 cursor-pointer">
+                <input data-ev-id="ev_5f61251ac1"
+              type="checkbox"
+              checked={verpflegungRequested}
+              onChange={(e) => {
+                setVerpflegungRequested(e.target.checked);
+                if (!e.target.checked) {
+                  setVerpflegungCategory('');
+                  setVerpflegungAmount(0);
+                  setVerpflegungTouched(false);
+                }
+              }}
+              className="w-4 h-4" />
+
+                <span data-ev-id="ev_7e102bce8a" className="font-medium">Ansuchen Verpflegungsgeld</span>
+                <span data-ev-id="ev_01b5ecfe4a" className="text-xs text-muted-foreground">(wird separat genehmigt)</span>
+              </label>
+              {verpflegungRequested &&
+            <div data-ev-id="ev_d2c5de5f8f" className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div data-ev-id="ev_5f3c47ea1d" className="md:col-span-2">
+                    <label data-ev-id="ev_d5471a9c12" className="block text-sm font-medium mb-1">Anlass</label>
+                    <select data-ev-id="ev_b6c43cdde8"
+                value={verpflegungCategory}
+                onChange={(e) => { setVerpflegungCategory(e.target.value); setVerpflegungTouched(false); }}
+                className="w-full px-3 py-2 border border-input rounded-lg bg-background">
+
+                      <option data-ev-id="ev_46387d2b57" value="">Bitte wählen...</option>
+                      {verpflegungRates.map((r) =>
+                  <option data-ev-id="ev_8dcce9dd34" key={r.id} value={r.id}>{r.label} – {r.rate} € {r.unit === 'dienst' ? 'pro Dienst' : 'pro Tag'}</option>
+                  )}
+                    </select>
+                    {selectedRate?.note &&
+                <p data-ev-id="ev_bef9f61601" className="text-xs text-muted-foreground mt-1">{selectedRate.note}</p>
+                }
+                  </div>
+                  <div data-ev-id="ev_75875134fd">
+                    <label data-ev-id="ev_9311e6712c" className="block text-sm font-medium mb-1">Anzahl Tage</label>
+                    <input data-ev-id="ev_2ceb323c43"
+                type="number"
+                min="1"
+                value={verpflegungDays}
+                onChange={(e) => { setVerpflegungDays(parseInt(e.target.value) || 1); setVerpflegungTouched(false); }}
+                className="w-[120px] px-3 py-2 border border-input rounded-lg bg-background" />
+
+                  </div>
+                  <div data-ev-id="ev_7d80cb5e01">
+                    <label data-ev-id="ev_34d3435969" className="block text-sm font-medium mb-1">Betrag (änderbar)</label>
+                    <div data-ev-id="ev_49c55c0835" className="relative w-[180px]">
+                      <Euro className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <input data-ev-id="ev_b6ca7e82ea"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={verpflegungAmount || ''}
+                  onChange={(e) => { setVerpflegungAmount(parseFloat(e.target.value) || 0); setVerpflegungTouched(true); }}
+                  className="w-full pl-10 pr-3 py-2 border border-input rounded-lg bg-background" />
+
+                    </div>
+                  </div>
+                  <p data-ev-id="ev_6e893ecba5" className="text-xs text-muted-foreground md:col-span-2">
+                    Vorschlag: Satz × Teilnehmer × Tage = {formatCurrency(verpflegungSuggested)} (Höchstbetrag bei {formData.max_participants} Teilnehmern). Bei teuren Anmeldegebühren kann der Betrag reduziert werden.
+                  </p>
+                </div>
+            }
+            </div>
+
             {/* Payment Method Section - only show if costs > 0 */}
-            {formData.estimated_costs > 0 &&
+            {totalCost > 0 &&
           <div data-ev-id="ev_payment_section" className="md:col-span-2 p-4 bg-muted/30 border border-border rounded-lg space-y-4">
                 <label data-ev-id="ev_payment_label" className="block text-sm font-medium mb-3">
                   <Banknote className="w-4 h-4 inline mr-2" />
@@ -1583,6 +1750,54 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                   <p data-ev-id="ev_03e77c0ca7" className="font-medium">{selectedEntry.overnight_required ? 'Ja' : 'Nein'}</p>
                 </div>
               </div>
+
+              {selectedEntry.verpflegung_requested &&
+            <div data-ev-id="ev_add6b3b01f" className="p-4 border border-border rounded-lg bg-muted/20 space-y-2">
+                  <div data-ev-id="ev_2c10e880b4" className="flex items-center justify-between gap-2">
+                    <p data-ev-id="ev_2811be377b" className="font-medium">Verpflegungsgeld</p>
+                    <span data-ev-id="ev_54e9706511" className={`px-2 py-1 rounded text-xs ${
+                selectedEntry.verpflegung_status === 'approved' ? 'bg-green-100 text-green-700' :
+                selectedEntry.verpflegung_status === 'rejected' ? 'bg-red-100 text-red-700' :
+                'bg-amber-100 text-amber-700'}`
+                }>
+                      {selectedEntry.verpflegung_status === 'approved' ? 'Genehmigt' : selectedEntry.verpflegung_status === 'rejected' ? 'Abgelehnt' : 'Offen'}
+                    </span>
+                  </div>
+                  <div data-ev-id="ev_15d8b66061" className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                    <div data-ev-id="ev_51586c2c75">
+                      <p data-ev-id="ev_a35093c4d3" className="text-muted-foreground">Anlass</p>
+                      <p data-ev-id="ev_b50b862c30" className="font-medium">{selectedEntry.verpflegung_category || '–'}</p>
+                    </div>
+                    <div data-ev-id="ev_c067572c6c">
+                      <p data-ev-id="ev_c11e1dd200" className="text-muted-foreground">Tage</p>
+                      <p data-ev-id="ev_97a2e59acb" className="font-medium">{selectedEntry.verpflegung_days ?? 1}</p>
+                    </div>
+                    <div data-ev-id="ev_d7e64f92e3">
+                      <p data-ev-id="ev_4448c6b92b" className="text-muted-foreground">Betrag</p>
+                      <p data-ev-id="ev_27388df0d4" className="font-medium">{formatCurrency(Number(selectedEntry.verpflegung_amount) || 0)}</p>
+                    </div>
+                  </div>
+                  {selectedEntry.verpflegung_status === 'rejected' && selectedEntry.verpflegung_rejection_reason &&
+              <p data-ev-id="ev_18d6b6220a" className="text-sm text-red-700">Grund: {selectedEntry.verpflegung_rejection_reason}</p>
+              }
+                  {selectedEntry.verpflegung_status === 'pending' && canApprove && (selectedEntry.created_by !== user?.id || effectiveIsAdmin) &&
+              <div data-ev-id="ev_0d45162b75" className="flex gap-2 pt-1">
+                      <button data-ev-id="ev_0baae6f102"
+                  onClick={() => handleApproveVerpflegung(selectedEntry.id)}
+                  className="flex items-center gap-1 px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm">
+
+                        <CheckCircle className="w-4 h-4" /> Verpflegungsgeld genehmigen
+                      </button>
+                      <button data-ev-id="ev_75c8a49725"
+                  onClick={() => handleRejectVerpflegung(selectedEntry.id)}
+                  className="flex items-center gap-1 px-3 py-1.5 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 text-sm">
+
+                        <XCircle className="w-4 h-4" /> Ablehnen
+                      </button>
+                    </div>
+              }
+                </div>
+            }
 
               {selectedEntry.description &&
             <div data-ev-id="ev_bde78751ba">

@@ -893,6 +893,7 @@ export type Database = {
           attachment_name: string | null
           attachment_url: string | null
           confirmed_amount: number | null
+          cost_mode: string | null
           created_at: string
           created_by: string
           description: string | null
@@ -926,6 +927,15 @@ export type Database = {
           submitted_at: string | null
           transport_type: string | null
           updated_at: string
+          verpflegung_amount: number | null
+          verpflegung_approved_at: string | null
+          verpflegung_approved_by: string | null
+          verpflegung_category: string | null
+          verpflegung_days: number | null
+          verpflegung_payment_order_id: string | null
+          verpflegung_rejection_reason: string | null
+          verpflegung_requested: boolean | null
+          verpflegung_status: string | null
         }
         ComputedFields: never
         Insert: {
@@ -938,6 +948,7 @@ export type Database = {
           attachment_name?: string | null
           attachment_url?: string | null
           confirmed_amount?: number | null
+          cost_mode?: string | null
           created_at?: string
           created_by: string
           description?: string | null
@@ -971,6 +982,15 @@ export type Database = {
           submitted_at?: string | null
           transport_type?: string | null
           updated_at?: string
+          verpflegung_amount?: number | null
+          verpflegung_approved_at?: string | null
+          verpflegung_approved_by?: string | null
+          verpflegung_category?: string | null
+          verpflegung_days?: number | null
+          verpflegung_payment_order_id?: string | null
+          verpflegung_rejection_reason?: string | null
+          verpflegung_requested?: boolean | null
+          verpflegung_status?: string | null
         }
         Update: {
           amount_change_reason?: string | null
@@ -982,6 +1002,7 @@ export type Database = {
           attachment_name?: string | null
           attachment_url?: string | null
           confirmed_amount?: number | null
+          cost_mode?: string | null
           created_at?: string
           created_by?: string
           description?: string | null
@@ -1015,6 +1036,15 @@ export type Database = {
           submitted_at?: string | null
           transport_type?: string | null
           updated_at?: string
+          verpflegung_amount?: number | null
+          verpflegung_approved_at?: string | null
+          verpflegung_approved_by?: string | null
+          verpflegung_category?: string | null
+          verpflegung_days?: number | null
+          verpflegung_payment_order_id?: string | null
+          verpflegung_rejection_reason?: string | null
+          verpflegung_requested?: boolean | null
+          verpflegung_status?: string | null
         }
         Relationships: [
           {
@@ -2671,6 +2701,7 @@ export type Database = {
           id: string
           is_advance: boolean
           is_direct_to_organizer: boolean | null
+          is_verpflegung: boolean
           linked_event_participation_id: string | null
           no_expense_report_required: boolean | null
           notes: string | null
@@ -2703,6 +2734,7 @@ export type Database = {
           id?: string
           is_advance?: boolean
           is_direct_to_organizer?: boolean | null
+          is_verpflegung?: boolean
           linked_event_participation_id?: string | null
           no_expense_report_required?: boolean | null
           notes?: string | null
@@ -2734,6 +2766,7 @@ export type Database = {
           id?: string
           is_advance?: boolean
           is_direct_to_organizer?: boolean | null
+          is_verpflegung?: boolean
           linked_event_participation_id?: string | null
           no_expense_report_required?: boolean | null
           notes?: string | null

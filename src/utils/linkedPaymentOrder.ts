@@ -89,6 +89,7 @@ export async function findActiveLinkedPaymentOrder(participationId: string) {
     .from('payment_orders')
     .select('id, reference_number, status')
     .eq('linked_event_participation_id', participationId)
+    .eq('is_verpflegung', false)
     .neq('status', 'rejected')
     .order('created_at', { ascending: false })
     .limit(1);
@@ -230,4 +231,62 @@ export async function createLinkedPaymentOrder(
     throw error ?? new Error('Auszahlung konnte nicht angelegt werden');
   }
   throw new Error('Auszahlung konnte nicht angelegt werden (Referenznummer belegt).');
+}
+
+
+/**
+ * Legt den bearbeitbaren Entwurf für das genehmigte Verpflegungsgeld an.
+ * Der Entwurf gehört dem Einreicher der Veranstaltungsteilnahme (nur er darf ihn bearbeiten).
+ */
+export async function createVerpflegungDraftOrder(
+  p: { id: string; reference_number: string; event_name: string; created_by: string; verpflegung_amount: number | null },
+  opts: { approverId: string }
+): Promise<{ id: string; reference_number: string; existed: boolean }> {
+  if (!supabase) throw new Error('Datenbank nicht verfügbar');
+  const amount = Number(p.verpflegung_amount) || 0;
+  if (amount <= 0) throw new Error('Kein Verpflegungsbetrag hinterlegt.');
+
+  const { data: existing } = await supabase
+    .from('payment_orders')
+    .select('id, reference_number')
+    .eq('linked_event_participation_id', p.id)
+    .eq('is_verpflegung', true)
+    .neq('status', 'rejected')
+    .limit(1);
+  if (existing && existing.length > 0) {
+    return { id: existing[0].id, reference_number: existing[0].reference_number, existed: true };
+  }
+
+  const { data: creator } = await supabase.from('profiles').select('full_name').eq('id', p.created_by).maybeSingle();
+  const recipientName = creator?.full_name || 'Antragsteller';
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const reference_number = await nextReferenceNumber();
+    const { data, error } = await supabase
+      .from('payment_orders')
+      .insert({
+        reference_number,
+        amount,
+        recipient_name: recipientName,
+        recipient_iban: null,
+        purpose: `Verpflegungsgeld – ${p.event_name} (${p.reference_number})`,
+        payment_method: 'transfer',
+        is_direct_to_organizer: false,
+        status: 'draft',
+        created_by: p.created_by,
+        linked_event_participation_id: p.id,
+        is_verpflegung: true,
+        notes: `Verpflegungsgeld zu Veranstaltungsteilnahme ${p.reference_number} – Betrag und Teilnehmerzahl bitte prüfen und anpassen.`,
+        email_status: 'none',
+      })
+      .select('id, reference_number')
+      .single();
+    if (!error && data) return { id: data.id, reference_number: data.reference_number, existed: false };
+    if (error?.code === '23505') {
+      await new Promise((r) => setTimeout(r, 100 * (attempt + 1)));
+      continue;
+    }
+    throw error ?? new Error('Verpflegungs-Entwurf konnte nicht angelegt werden');
+  }
+  throw new Error('Verpflegungs-Entwurf konnte nicht angelegt werden (Referenznummer belegt).');
 }
