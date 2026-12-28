@@ -39,6 +39,7 @@ import Beschluesse from '@/pages/Beschluesse';
 import MockupPreview from '@/pages/MockupPreview';
 import SettingsMockup from '@/pages/SettingsMockup';
 import TrainingPlan from '@/pages/TrainingPlan';
+import { RouteGuard } from '@/components/RouteGuard';
 
 
 // Redirect component for old /order/:id links
@@ -114,30 +115,30 @@ export default function App() {
       <Route path="/hilfe/anmeldung" element={<AushangAnmeldung />} />
       <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
       {/* Routes requiring full access */}
-      <Route path="/bestellungen" element={<FullAccessRoute><Orders /></FullAccessRoute>} />
-      <Route path="/bestellungen/neu" element={<FullAccessRoute><NewOrder /></FullAccessRoute>} />
-      <Route path="/bestellungen/:id" element={<FullAccessRoute><OrderDetail /></FullAccessRoute>} />
+      <Route path="/bestellungen" element={<FullAccessRoute><RouteGuard module="bestellungen"><Orders /></RouteGuard></FullAccessRoute>} />
+      <Route path="/bestellungen/neu" element={<FullAccessRoute><RouteGuard module="bestellungen"><NewOrder /></RouteGuard></FullAccessRoute>} />
+      <Route path="/bestellungen/:id" element={<FullAccessRoute><RouteGuard module="bestellungen"><OrderDetail /></RouteGuard></FullAccessRoute>} />
       {/* Redirect old /order/:id links to /bestellungen/:id */}
       <Route path="/order/:id" element={<RedirectToBestellung />} />
-      <Route path="/lieferanten" element={<FullAccessRoute><Suppliers /></FullAccessRoute>} />
-      <Route path="/aufgaben" element={<FullAccessRoute><Tasks /></FullAccessRoute>} />
-      <Route path="/einstellungen" element={<FullAccessRoute><SettingsNew /></FullAccessRoute>} />
+      <Route path="/lieferanten" element={<FullAccessRoute><RouteGuard module="lieferanten"><Suppliers /></RouteGuard></FullAccessRoute>} />
+      <Route path="/aufgaben" element={<FullAccessRoute><RouteGuard module="aufgaben"><Tasks /></RouteGuard></FullAccessRoute>} />
+      <Route path="/einstellungen" element={<FullAccessRoute><RouteGuard module="einstellungen"><SettingsNew /></RouteGuard></FullAccessRoute>} />
       <Route path="/benachrichtigungen" element={<FullAccessRoute><Notifications /></FullAccessRoute>} />
-      <Route path="/benutzer" element={<FullAccessRoute><UserManagement /></FullAccessRoute>} />
-      <Route path="/online-benutzer" element={<FullAccessRoute><OnlineUsers /></FullAccessRoute>} />
-      <Route path="/kassier" element={<FullAccessRoute><KassierOverview /></FullAccessRoute>} />
-      <Route path="/kommandobeschluesse" element={<FullAccessRoute><Kommandobeschluesse /></FullAccessRoute>} />
-      <Route path="/beschluesse" element={<ProtectedRoute><Beschluesse /></ProtectedRoute>} />
-      <Route path="/sitzungen" element={<FullAccessRoute><Sitzungen /></FullAccessRoute>} />
-      <Route path="/sitzungen/:id" element={<FullAccessRoute><SitzungDetail /></FullAccessRoute>} />
+      <Route path="/benutzer" element={<FullAccessRoute><RouteGuard module="benutzer"><UserManagement /></RouteGuard></FullAccessRoute>} />
+      <Route path="/online-benutzer" element={<FullAccessRoute><RouteGuard module="online"><OnlineUsers /></RouteGuard></FullAccessRoute>} />
+      <Route path="/kassier" element={<FullAccessRoute><RouteGuard module="kassier"><KassierOverview /></RouteGuard></FullAccessRoute>} />
+      <Route path="/kommandobeschluesse" element={<FullAccessRoute><RouteGuard module="kommandobeschluesse"><Kommandobeschluesse /></RouteGuard></FullAccessRoute>} />
+      <Route path="/beschluesse" element={<ProtectedRoute><RouteGuard module="beschluesse"><Beschluesse /></RouteGuard></ProtectedRoute>} />
+      <Route path="/sitzungen" element={<FullAccessRoute><RouteGuard module="sitzungen"><Sitzungen /></RouteGuard></FullAccessRoute>} />
+      <Route path="/sitzungen/:id" element={<FullAccessRoute><RouteGuard module="sitzungen"><SitzungDetail /></RouteGuard></FullAccessRoute>} />
       <Route path="/voting-demo" element={<FullAccessRoute><VotingDemo /></FullAccessRoute>} />
       <Route path="/menu-demo" element={<FullAccessRoute><MenuDemo /></FullAccessRoute>} />
       <Route path="/dashboard-demo" element={<FullAccessRoute><DashboardDemo /></FullAccessRoute>} />
       {/* Routes accessible for all users (including limited access) */}
-      <Route path="/antragsformulare" element={<ProtectedRoute><Antragsformulare /></ProtectedRoute>} />
+      <Route path="/antragsformulare" element={<ProtectedRoute><RouteGuard module="antragsformulare"><Antragsformulare /></RouteGuard></ProtectedRoute>} />
       <Route path="/anleitung" element={<ProtectedRoute><Anleitung /></ProtectedRoute>} />
-      <Route path="/ideen" element={<ProtectedRoute><IdeasPool /></ProtectedRoute>} />
-      <Route path="/dokumentation" element={<ProtectedRoute><Dokumentation /></ProtectedRoute>} />
+      <Route path="/ideen" element={<ProtectedRoute><RouteGuard module="ideen"><IdeasPool /></RouteGuard></ProtectedRoute>} />
+      <Route path="/dokumentation" element={<ProtectedRoute><RouteGuard module="dokumentation"><Dokumentation /></RouteGuard></ProtectedRoute>} />
       <Route path="/mockup-preview" element={<ProtectedRoute><MockupPreview /></ProtectedRoute>} />
       <Route path="/settings-mockup" element={<ProtectedRoute><SettingsMockup /></ProtectedRoute>} />
       <Route path="/uebungsplan" element={<ProtectedRoute><TrainingPlan /></ProtectedRoute>} />

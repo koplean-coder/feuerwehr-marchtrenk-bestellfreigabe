@@ -4313,10 +4313,12 @@ export type Database = {
       has_training_plan_edit: { Args: { _user_id: string }; Returns: boolean }
       is_group_member: { Args: { _group_id: string }; Returns: boolean }
       is_group_owner: { Args: { _group_id: string }; Returns: boolean }
+      is_in_setting_users: { Args: { p_key: string }; Returns: boolean }
       is_list_group_member: { Args: { _list_id: string }; Returns: boolean }
       is_list_member: { Args: { _list_id: string }; Returns: boolean }
       is_list_owner: { Args: { _list_id: string }; Returns: boolean }
       is_meeting_attendee: { Args: { p_meeting_id: string }; Returns: boolean }
+      is_role_in_setting: { Args: { p_key: string }; Returns: boolean }
       is_task_member: { Args: { _task_id: string }; Returns: boolean }
       is_task_owner: { Args: { _task_id: string }; Returns: boolean }
       is_training_plan_admin: { Args: { _user_id: string }; Returns: boolean }
@@ -4324,7 +4326,15 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      ist_antragsformulare_viewer: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       ist_beschluss_kommando: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      ist_beschluss_register_viewer: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
@@ -4332,7 +4342,21 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      ist_freigaben_viewer: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      ist_ideas_pool_viewer: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       ist_kommandant_oder_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      ist_orders_viewer: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ist_rental_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ist_sitzungen_viewer: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
