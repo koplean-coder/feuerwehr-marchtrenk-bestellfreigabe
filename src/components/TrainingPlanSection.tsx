@@ -697,9 +697,19 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                 await Promise.all(Array.from(host.querySelectorAll('img')).map((img) =>
                   img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; })
                 ));
-                const canvas = await html2canvas(host.firstElementChild as HTMLElement, { scale: 2, useCORS: true, backgroundColor: '#eef0f3' });
+                const canvas = await html2canvas(host.firstElementChild as HTMLElement, {
+                  scale: 3,
+                  useCORS: true,
+                  backgroundColor: '#eef0f4',
+                  // Bekannter html2canvas-Fehler: globale img-Regel (display:block) verschiebt Text nach unten
+                  onclone: (doc) => {
+                    const fix = doc.createElement('style');
+                    fix.textContent = 'img { display: inline-block; }';
+                    doc.head.appendChild(fix);
+                  },
+                });
                 if (i > 0) pdf.addPage();
-                pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pdfWidth, pdfHeight);
+                pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
                 document.body.removeChild(host);
               }
 

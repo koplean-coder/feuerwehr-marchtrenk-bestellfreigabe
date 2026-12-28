@@ -74,7 +74,8 @@ export function groupSessionsByMonth(sessions: PrintSession[]) {
  * Maße 1:1 aus der Vorlage (A3 quer, 1 pt = 1,333 px).
  */
 export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageOptions): string[] {
-  const groups = groupSessionsByMonth(sessions);
+  // Mittwoche ohne Thema werden nicht gedruckt
+  const groups = groupSessionsByMonth(sessions.filter((x) => x.topic.trim().length > 0));
   const pages: string[] = [];
   const stand = (opts.standDate ?? new Date()).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const FONT = "Inter,'Segoe UI',Arial,sans-serif";
@@ -103,9 +104,9 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
           (s) => `
           <div style="display:flex;box-sizing:border-box;height:${cardH}px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">
             <div style="width:82px;flex-shrink:0;background:${DARK};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15;">
-              <div style="font-size:${wdSize}px;line-height:1.15;font-weight:600;">${weekdayShort(s.date)}</div>
-              <div style="font-size:${daySize}px;line-height:1.15;font-weight:800;">${String(s.date.getDate()).padStart(2, '0')}</div>
-              <div style="font-size:${monSize}px;line-height:1.15;font-weight:700;letter-spacing:1px;">${monthShort(s.date)}</div>
+              <div style="font-size:${wdSize}px;line-height:1.2;font-weight:600;letter-spacing:0.5px;">${weekdayShort(s.date)}</div>
+              <div style="font-size:${daySize}px;line-height:1.05;font-weight:800;margin-top:${2 * k}px;">${String(s.date.getDate()).padStart(2, '0')}</div>
+              <div style="font-size:${monSize}px;line-height:1.3;font-weight:700;letter-spacing:1px;padding-left:1px;margin-top:${5 * k}px;">${monthShort(s.date)}</div>
             </div>
             <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:4px 14px;font-size:${textSize}px;line-height:1.32;font-weight:400;color:${DARK};overflow:hidden;">
               ${renderTopicHtml(s.topic, tagSize)}
@@ -129,7 +130,7 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
             const img = VEHICLE_IMAGES[(p + colIdx) % VEHICLE_IMAGES.length];
             cells.push(`
           <div style="height:${cardH}px;display:flex;align-items:center;justify-content:center;">
-            <img src="${img}" alt="" style="display:block;height:${cardH}px;max-width:62%;object-fit:contain;" />
+            <img src="${img}" alt="" style="display:inline-block;height:${cardH}px;max-width:62%;object-fit:contain;" />
           </div>`);
           } else {
             cells.push(`<div style="height:${cardH}px;"></div>`);
@@ -138,7 +139,7 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
 
         return `
         <section style="min-width:0;display:flex;flex-direction:column;gap:12px;">
-          <h2 style="margin:0;background:${RED};color:#fff;text-align:center;border-radius:8px;padding:8px 16px;font-size:24px;line-height:29px;font-weight:700;letter-spacing:4px;">${monthLong(g.first)}</h2>
+          <h2 style="margin:0;background:${RED};color:#fff;text-align:center;border-radius:8px;padding:8px 16px 8px 20px;font-size:24px;line-height:29px;font-weight:700;letter-spacing:4px;">${monthLong(g.first)}</h2>
           <div style="display:grid;grid-template-rows:repeat(${slots}, ${cardH}px);gap:${gap}px;">${cells.join('')}</div>
         </section>`;
       })
@@ -150,17 +151,17 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
 
     pages.push(`
     <div style="width:${PLAN_PAGE_WIDTH}px;height:${PLAN_PAGE_HEIGHT}px;box-sizing:border-box;background:#eef0f4;font-family:${FONT};display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;">
-      <div style="height:176px;flex-shrink:0;box-sizing:border-box;background:${DARK};padding:0 40px;display:flex;align-items:center;justify-content:space-between;border-bottom:8px solid ${RED};">
+      <div style="height:176px;flex-shrink:0;box-sizing:border-box;background:${DARK};padding:0 40px 8px;display:flex;align-items:center;justify-content:space-between;border-bottom:8px solid ${RED};">
         <div>
-          <span style="display:block;font-size:92px;line-height:96px;font-weight:800;color:#fff;letter-spacing:-0.005em;">ÜBUNGSPLAN</span>
-          <span style="display:block;font-size:27px;line-height:34px;font-weight:600;color:#fff;margin-top:6px;">${esc(opts.subtitle)}</span>
+          <div style="font-size:92px;line-height:1;font-weight:800;color:#fff;letter-spacing:-0.5px;">ÜBUNGSPLAN</div>
+          <div style="font-size:27px;line-height:1.25;font-weight:500;color:#fff;margin-top:14px;">${esc(opts.subtitle)}</div>
         </div>
-        <div style="background:#fff;border-radius:9px;padding:14px 24px;">
-          <img src="${ffmLogo}" alt="FF Marchtrenk" style="height:92px;width:auto;display:block;" />
+        <div style="background:#fff;border-radius:9px;padding:14px 24px;line-height:0;">
+          <img src="${ffmLogo}" alt="FF Marchtrenk" style="height:92px;width:auto;display:inline-block;vertical-align:top;" />
         </div>
       </div>
       <main style="height:902px;flex-shrink:0;box-sizing:border-box;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));column-gap:24px;padding:20px 40px 0;color:${DARK};">${columns}${emptyCols}</main>
-      <div style="flex:1;display:flex;justify-content:space-between;align-items:center;padding:0 40px;font-size:12px;line-height:16px;color:${DARK};">
+      <div style="flex:1;display:flex;justify-content:space-between;align-items:center;padding:0 40px;font-size:14px;line-height:18px;color:${DARK};">
         <span>Stand ${stand}</span>
         <span style="font-weight:600;">www.feuerwehr-marchtrenk.at</span>
       </div>
