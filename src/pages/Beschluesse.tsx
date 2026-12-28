@@ -29,9 +29,19 @@ import {
   Timer,
   Plus,
   BookOpen,
-  Save } from
+  Save,
+  FileSpreadsheet,
+  ClipboardCheck,
+  Filter } from
 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { useBeschlussKategorien } from '@/hooks/useBeschlussKategorien';
+import { BeschlussDokument } from '@/components/beschluesse/BeschlussDokument';
+import { BeschlussVerwaltung } from '@/components/beschluesse/BeschlussVerwaltung';
+import { BeschlussImportModal } from '@/components/beschluesse/BeschlussImportModal';
+import { KategorieChips } from '@/components/beschluesse/KategorieChips';
+import { AehnlicheBeschluesse, type VerknuepfungAuswahl } from '@/components/beschluesse/AehnlicheBeschluesse';
+import { suggestKategorien } from '@/utils/beschlussMatching';
 
 type FilterStatus = 'alle' | 'gueltig' | 'genehmigt' | 'abgelehnt' | 'offen' | 'ausstehend' | 'aufgehoben' | 'abgelaufen';
 type FilterTyp = 'alle' | 'umlauf' | 'sitzung' | 'banf';
@@ -53,13 +63,50 @@ const TYP_CONFIG: Record<string, {label: string;color: string;}> = {
 };
 
 export default function Beschluesse() {
-  const { beschluesse, loading, stats, fetchHistorie, gueltigeBeschluesse, createHistorischenBeschluss, generateBeschlussNummerForYear, canCreate, updateNurKommando, isAdmin, isKommandant } = useBeschlussRegister();
-  const { beschlussRegisterViewRoles, beschlussRegisterCardsByRole } = useSettings();
+  const { beschluesse, alleBeschluesse, loading, stats, fetchHistorie, gueltigeBeschluesse, createHistorischenBeschluss, generateBeschlussNummerForYear, canCreate, canManage, updateNurKommando, isAdmin, isKommandant, aufhebenBeschluss, verknuepfungLoesen, freigebenBeschluss, updateKategorien, fetchBeschluesse } = useBeschlussRegister();
+  const { beschlussRegisterViewRoles, beschlussRegisterCardsByRole, commanderSignatureUrl, commanderStampUrl } = useSettings();
+  const { kategorien } = useBeschlussKategorien();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [hiddenKategorien, setHiddenKategorien] = useState<Set<string> | null>(null);
+  const [nurZuPruefen, setNurZuPruefen] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [historischVerknuepfung, setHistorischVerknuepfung] = useState<VerknuepfungAuswahl | null>(null);
+  const [historischKategorien, setHistorischKategorien] = useState<string[] | null>(null);
+  const [historischOriginalNr, setHistorischOriginalNr] = useState('');
   const { profile } = useAuth();
   const [nurGueltige, setNurGueltige] = useState(false);
 
   // Protokoll-Modal State (einfache Ansicht)
   const [protokollBeschluss, setProtokollBeschluss] = useState<BeschlussRegister | null>(null);
+
+  // QR-Code / Direktlink: ?beschluss=<id> öffnet das A4-Dokument
+  const linkedId = searchParams.get('beschluss');
+  useEffect(() => {
+    if (!linkedId || loading) return;
+    const b = beschluesse.find((x) => x.id === linkedId);
+    if (b) setProtokollBeschluss(b);
+  }, [linkedId, loading, beschluesse]);
+
+  const closeDokument = useCallback(() => {
+    setProtokollBeschluss(null);
+    if (searchParams.get('beschluss')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('beschluss');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  // Kategorien, die beim Öffnen ausgeblendet sind (z. B. Aufnahmen)
+  const effectiveHidden = useMemo(
+    () => hiddenKategorien ?? new Set(kategorien.filter((k) => k.standard_ausgeblendet).map((k) => k.id)),
+    [hiddenKategorien, kategorien]
+  );
+  const toggleKategorieFilter = (id: string) => {
+    const next = new Set(effectiveHidden);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setHiddenKategorien(next);
+  };
+  const zuPruefenAnzahl = useMemo(() => beschluesse.filter((b) => b.pruef_status === 'zu_pruefen').length, [beschluesse]);
 
   // Berechtigungsprüfung
   const canViewRegister = useMemo(() => {
@@ -212,6 +259,11 @@ export default function Beschluesse() {
     return beschluesse.filter((b) => {
       const effektiverStatus = getEffektiverStatus(b);
 
+      if (nurZuPruefen && b.pruef_status !== 'zu_pruefen') return false;
+      // Kategorie-Filter: ausblenden, wenn alle Kategorien des Beschlusses ausgeblendet sind
+      const kats = b.kategorie_ids || [];
+      if (kats.length > 0 && kats.every((id) => effectiveHidden.has(id))) return false;
+
       // Nur gültige Filter
       if (nurGueltige) {
         if (effektiverStatus !== 'genehmigt') return false;
@@ -236,13 +288,14 @@ export default function Beschluesse() {
         const query = searchQuery.toLowerCase();
         if (!b.titel.toLowerCase().includes(query) &&
         !b.beschluss_nummer.toLowerCase().includes(query) &&
-        !b.beschreibung?.toLowerCase().includes(query)) {
+        !b.beschreibung?.toLowerCase().includes(query) &&
+        !(b.original_nummer || '').toLowerCase().includes(query)) {
           return false;
         }
       }
       return true;
     });
-  }, [beschluesse, statusFilter, typFilter, jahrFilter, searchQuery, nurGueltige, getEffektiverStatus]);
+  }, [beschluesse, statusFilter, typFilter, jahrFilter, searchQuery, nurGueltige, getEffektiverStatus, nurZuPruefen, effectiveHidden]);
 
   // Nach Jahr gruppieren
   const groupedByYear = useMemo(() => {
@@ -299,16 +352,20 @@ export default function Beschluesse() {
 
   const exportToExcel = () => {
     // Einfacher CSV Export
-    const headers = ['Beschluss-Nr.', 'Titel', 'Typ', 'Status', 'Betrag', 'Ja', 'Nein', 'Enthaltung', 'Erstellt am', 'Genehmigt am'];
+    const katName = (ids: string[]) => kategorien.filter((k) => ids?.includes(k.id)).map((k) => k.name).join(', ');
+    const headers = ['Beschluss-Nr.', 'Original-Nr.', 'Titel', 'Typ', 'Kategorie', 'Status', 'Betrag', ...(isKommandomitglied ? ['Ja', 'Nein', 'Enthaltung'] : []), 'Erstellt am', 'Genehmigt am'];
     const rows = filteredBeschluesse.map((b) => [
     b.beschluss_nummer,
+    b.original_nummer || '',
     b.titel,
     TYP_CONFIG[b.typ]?.label || b.typ,
+    katName(b.kategorie_ids),
     STATUS_CONFIG[b.status]?.label || b.status,
     b.betrag?.toString() || '',
+    ...(isKommandomitglied ? [
     b.abstimmung_ja?.toString() || '0',
     b.abstimmung_nein?.toString() || '0',
-    b.abstimmung_enthaltung?.toString() || '0',
+    b.abstimmung_enthaltung?.toString() || '0'] : []),
     formatDate(b.erstellt_am),
     formatDate(b.genehmigt_am)]
     );
@@ -332,7 +389,10 @@ export default function Beschluesse() {
       bestaetigt: 'In Sitzung bestätigt',
       pdf_erstellt: 'PDF erstellt',
       email_gesendet: 'E-Mail gesendet',
-      aufgehoben: 'Aufgehoben',
+      aufgehoben: 'Aufgehoben / ersetzt',
+      geaendert: 'Geändert durch neueren Beschluss',
+      freigegeben: 'Altbestand freigegeben',
+      verknuepfung_geloest: 'Verknüpfung gelöst',
       abgelaufen: 'Abgelaufen',
       erinnerung_gesendet: 'Erinnerung gesendet'
     };
@@ -374,7 +434,7 @@ export default function Beschluesse() {
               Zentrales Register aller Beschlüsse
             </p>
           </div>
-          <div data-ev-id="ev_header_actions" className="flex gap-2">
+          <div data-ev-id="ev_header_actions" className="flex flex-wrap gap-2">
             {canCreateHistorisch &&
             <button
               data-ev-id="ev_historisch_btn"
@@ -387,6 +447,14 @@ export default function Beschluesse() {
                 Historischen Beschluss erfassen
               </button>
             }
+            {canCreateHistorisch &&
+            <button data-ev-id="ev_05999e11c7"
+              onClick={() => setShowImport(true)}
+              className="flex items-center gap-2 px-4 py-2 border border-teal-600 text-teal-700 rounded-lg hover:bg-teal-50 transition-colors">
+                <FileSpreadsheet className="w-4 h-4" />
+                Altbestand importieren
+              </button>
+            }
             <button
               data-ev-id="ev_export_btn"
               onClick={exportToExcel}
@@ -396,6 +464,20 @@ export default function Beschluesse() {
             </button>
           </div>
         </div>
+        {canManage && zuPruefenAnzahl > 0 &&
+        <div data-ev-id="ev_db0017f560" className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p data-ev-id="ev_ab41079db4" className="flex items-center gap-2 text-sm text-amber-800">
+              <ClipboardCheck className="w-5 h-5" />
+              <span data-ev-id="ev_de18a1f1de"><strong data-ev-id="ev_3a5aa00199">{zuPruefenAnzahl}</strong> importierte Beschlüsse warten auf Prüfung. Erst nach Freigabe sind sie für alle sichtbar.</span>
+            </p>
+            <button data-ev-id="ev_e86267968d"
+            onClick={() => setNurZuPruefen((v) => !v)}
+            className="rounded-lg bg-amber-600 px-3 py-2 text-sm font-medium text-white hover:bg-amber-700">
+              {nurZuPruefen ? 'Alle anzeigen' : 'Nur „zu prüfen“ anzeigen'}
+            </button>
+          </div>
+        }
+
 
         {/* Stats Cards - Obere Reihe */}
         <div data-ev-id="ev_stats_grid" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -565,6 +647,27 @@ export default function Beschluesse() {
               )}
             </select>
           </div>
+
+          {kategorien.length > 0 &&
+          <div data-ev-id="ev_7d3504a6e3" className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-3">
+              <span data-ev-id="ev_2733f412fa" className="mr-1 flex items-center gap-1 text-xs text-muted-foreground"><Filter className="w-3.5 h-3.5" />Kategorien:</span>
+              {kategorien.map((k) => {
+              const aktiv = !effectiveHidden.has(k.id);
+              return (
+                <button data-ev-id="ev_3ed0c56947"
+                  key={k.id}
+                  onClick={() => toggleKategorieFilter(k.id)}
+                  className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${aktiv ? '' : 'line-through opacity-60'}`}
+                  style={aktiv ? { backgroundColor: k.farbe, borderColor: k.farbe, color: '#fff' } : { borderColor: '#e5e7eb', color: k.farbe }}
+                  title={aktiv ? 'Klicken zum Ausblenden' : 'Ausgeblendet – klicken zum Einblenden'}>
+                    {k.name}
+                  </button>);
+            })}
+              {hiddenKategorien &&
+            <button data-ev-id="ev_6d2f56bc77" onClick={() => setHiddenKategorien(null)} className="ml-1 text-xs text-primary hover:underline">Standard</button>
+            }
+            </div>
+          }
         </div>
 
         {/* Beschlüsse Liste nach Jahr gruppiert */}
@@ -647,6 +750,24 @@ export default function Beschluesse() {
 
                                       {beschluss.titel}
                                     </button>
+                                    <div data-ev-id="ev_3873c4c26e" className="mt-1 flex flex-wrap items-center gap-1">
+                                      {beschluss.pruef_status === 'zu_pruefen' &&
+                              <span data-ev-id="ev_d7d2634417" className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">zu prüfen</span>
+                              }
+                                      {beschluss.original_nummer &&
+                              <span data-ev-id="ev_aaf445f107" className="rounded bg-purple-50 px-1.5 py-0.5 text-[11px] text-purple-700">Alt-Nr. {beschluss.original_nummer}</span>
+                              }
+                                      <KategorieChips kategorien={kategorien} selected={beschluss.kategorie_ids || []} size="xs" />
+                                      {beschluss.hebt_auf_nummer &&
+                              <span data-ev-id="ev_44e861903e" className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] text-blue-700">{beschluss.beziehung_typ === 'aendert' ? 'ändert' : 'ersetzt'} {beschluss.hebt_auf_nummer}</span>
+                              }
+                                      {beschluss.aufgehoben_durch_nummer &&
+                              <span data-ev-id="ev_06f2a17dc1" className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700">ersetzt durch {beschluss.aufgehoben_durch_nummer}</span>
+                              }
+                                      {(beschluss.geaendert_durch || []).map((g) =>
+                              <span data-ev-id="ev_75bc4cb39d" key={g.id} className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] text-sky-700">geändert durch {g.nummer}</span>
+                              )}
+                                    </div>
                                   </td>
                                   <td data-ev-id={`ev_td_ergebnis_${beschluss.id}`} className="px-6 py-4">
                                     {isGenehmigt ?
@@ -675,6 +796,14 @@ export default function Beschluesse() {
                           }
                                   <td data-ev-id={`ev_td_aktion_${beschluss.id}`} className="px-6 py-4">
                                     <div data-ev-id={`ev_actions_${beschluss.id}`} className="flex items-center gap-2">
+                                      {canManage && beschluss.pruef_status === 'zu_pruefen' &&
+                              <button data-ev-id="ev_e34140d5c1"
+                                onClick={() => freigebenBeschluss(beschluss.id)}
+                                className="p-2 hover:bg-emerald-50 rounded-lg transition-colors"
+                                title="Geprüft – freigeben">
+                                        <ClipboardCheck className="w-4 h-4 text-emerald-600" />
+                                      </button>
+                              }
                                       {isKommandomitglied &&
                               <button
                                 data-ev-id={`ev_detail_btn_${beschluss.id}`}
@@ -751,6 +880,17 @@ export default function Beschluesse() {
 
               {/* Modal Content */}
               <div data-ev-id="ev_modal_content" className="flex-1 overflow-y-auto p-6">
+                <BeschlussVerwaltung
+                beschluss={alleBeschluesse.find((x) => x.id === selectedBeschluss.id) || selectedBeschluss}
+                alleBeschluesse={alleBeschluesse}
+                gueltigeBeschluesse={gueltigeBeschluesse}
+                kategorien={kategorien}
+                canManage={canManage}
+                onUpdateKategorien={updateKategorien}
+                onVerknuepfen={(altId, neuId, notiz, typ) => aufhebenBeschluss(altId, neuId, notiz, typ)}
+                onVerknuepfungLoesen={verknuepfungLoesen}
+                onFreigeben={freigebenBeschluss} />
+
                 <div data-ev-id="ev_modal_grid" className="grid grid-cols-2 gap-4 mb-6">
                   <div data-ev-id="ev_detail_typ">
                     <p data-ev-id="ev_detail_typ_label" className="text-sm text-muted-foreground mb-1">Typ</p>
@@ -856,6 +996,12 @@ export default function Beschluesse() {
 
                 {/* Quick Actions */}
                 <div data-ev-id="ev_quick_actions" className="flex flex-wrap gap-2 mb-6">
+                  <button data-ev-id="ev_aec2366b42"
+                  onClick={() => setProtokollBeschluss(alleBeschluesse.find((x) => x.id === selectedBeschluss.id) || selectedBeschluss)}
+                  className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors">
+                    <FileText className="w-4 h-4" />
+                    Als Dokument (A4)
+                  </button>
                   {selectedBeschluss.pdf_url &&
                 <a
                   data-ev-id="ev_action_pdf"
@@ -964,6 +1110,15 @@ export default function Beschluesse() {
                   <label data-ev-id="ev_historisch_nummer_label" className="text-xs text-muted-foreground">Beschlussnummer (automatisch)</label>
                   <p data-ev-id="ev_historisch_nummer_value" className="text-lg font-mono font-bold text-foreground">{previewNummer || '...'}</p>
                 </div>
+                <div data-ev-id="ev_1e966473fd">
+                  <label data-ev-id="ev_f2ac2f2635" className="block text-sm font-medium mb-1">Original-Nr. (optional)</label>
+                  <input data-ev-id="ev_f4a170aa5e"
+                  value={historischOriginalNr}
+                  onChange={(e) => setHistorischOriginalNr(e.target.value)}
+                  placeholder="z. B. K-12/2019 aus dem alten Protokoll"
+                  className="w-full px-3 py-2 border border-border rounded-lg" />
+                </div>
+
 
                 {/* Jahr */}
                 <div data-ev-id="ev_historisch_jahr_field">
@@ -1137,6 +1292,22 @@ export default function Beschluesse() {
                 </div>
 
                 {/* Anmerkungen */}
+                {kategorien.length > 0 &&
+                <div data-ev-id="ev_f3e45a4e8f">
+                    <label data-ev-id="ev_e6904402b7" className="block text-sm font-medium mb-1">Kategorie</label>
+                    <KategorieChips
+                    kategorien={kategorien}
+                    selected={historischKategorien ?? []}
+                    vorschlaege={suggestKategorien(`${historischForm.titel} ${historischForm.beschreibung}`, kategorien)}
+                    onChange={setHistorischKategorien} />
+                  </div>
+                }
+                <AehnlicheBeschluesse
+                text={`${historischForm.titel} ${historischForm.beschreibung}`}
+                kandidaten={gueltigeBeschluesse}
+                value={historischVerknuepfung}
+                onChange={setHistorischVerknuepfung} />
+
                 <div data-ev-id="ev_historisch_anmerkungen_field">
                   <label data-ev-id="ev_historisch_anmerkungen_label" className="block text-sm font-medium mb-1">Anmerkungen zur Erfassung (optional)</label>
                   <input
@@ -1167,7 +1338,10 @@ export default function Beschluesse() {
                     return;
                   }
                   setSavingHistorisch(true);
-                  const { error } = await createHistorischenBeschluss({
+                  const katIds = historischKategorien ?? suggestKategorien(`${historischForm.titel} ${historischForm.beschreibung}`, kategorien);
+                  const { data: neuerHist, error } = await createHistorischenBeschluss({
+                    kategorie_ids: katIds,
+                    original_nummer: historischOriginalNr.trim() || undefined,
                     jahr: historischForm.jahr,
                     typ: historischForm.typ,
                     titel: historischForm.titel.trim(),
@@ -1181,11 +1355,17 @@ export default function Beschluesse() {
                     gueltig_bis: historischForm.gueltig_bis || undefined,
                     anmerkungen: historischForm.anmerkungen.trim() || undefined
                   });
+                  if (!error && neuerHist && historischVerknuepfung) {
+                    await aufhebenBeschluss(historischVerknuepfung.id, neuerHist.id, undefined, historischVerknuepfung.typ);
+                  }
                   setSavingHistorisch(false);
                   if (error) {
                     alert('Fehler: ' + error.message);
                   } else {
                     setShowHistorischModal(false);
+                    setHistorischVerknuepfung(null);
+                    setHistorischKategorien(null);
+                    setHistorischOriginalNr('');
                     setHistorischForm({
                       jahr: new Date().getFullYear(),
                       typ: 'sitzung',
@@ -1221,106 +1401,31 @@ export default function Beschluesse() {
           </div>
         }
 
-        {/* Protokoll-Modal - Einfache protokollarische Ansicht */}
-        {protokollBeschluss && (() => {
-          const jaStimmen = protokollBeschluss.abstimmung_ja || 0;
-          const neinStimmen = protokollBeschluss.abstimmung_nein || 0;
-          const enthaltungen = protokollBeschluss.abstimmung_enthaltung || 0;
-          const istGenehmigt = jaStimmen > neinStimmen;
+        {/* Beschluss als A4-Dokument im FF-Design */}
+        {protokollBeschluss &&
+        <BeschlussDokument
+          beschluss={alleBeschluesse.find((x) => x.id === protokollBeschluss.id) || protokollBeschluss}
+          alleBeschluesse={alleBeschluesse}
+          kategorien={kategorien}
+          showVotes={isKommandomitglied}
+          fallbackSignatureUrl={commanderSignatureUrl}
+          fallbackStampUrl={commanderStampUrl}
+          onClose={closeDokument}
+          onOpenBeschluss={(id) => {
+            const b = alleBeschluesse.find((x) => x.id === id);
+            if (b) setProtokollBeschluss(b);
+          }} />
+        }
 
-          return (
-            <div
-              data-ev-id="ev_protokoll_modal_overlay"
-              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-              onClick={() => setProtokollBeschluss(null)}>
-
-              <div
-                data-ev-id="ev_protokoll_modal"
-                className="bg-white rounded-xl shadow-xl w-full max-w-lg"
-                onClick={(e) => e.stopPropagation()}>
-
-                {/* Header */}
-                <div data-ev-id="ev_protokoll_header" className="flex items-center justify-between p-4 border-b border-gray-200">
-                  <div data-ev-id="ev_protokoll_header_text">
-                    <p data-ev-id="ev_protokoll_nummer" className="text-sm text-muted-foreground font-mono">
-                      {protokollBeschluss.beschluss_nummer}
-                    </p>
-                    <p data-ev-id="ev_protokoll_datum" className="text-xs text-muted-foreground">
-                      {formatDate(protokollBeschluss.erstellt_am)}
-                    </p>
-                  </div>
-                  <button
-                    data-ev-id="ev_protokoll_close"
-                    onClick={() => setProtokollBeschluss(null)}
-                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
-
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Content */}
-                <div data-ev-id="ev_protokoll_content" className="p-6">
-                  <div data-ev-id="ev_protokoll_text" className="text-center mb-6">
-                    {istGenehmigt ?
-                    <p data-ev-id="ev_protokoll_genehmigt" className="text-lg text-foreground">
-                        Das Kommando beschließt, <span data-ev-id="ev_aef6da725e" className="font-semibold">{protokollBeschluss.titel}</span> zuzustimmen.
-                      </p> :
-
-                    <p data-ev-id="ev_protokoll_abgelehnt" className="text-lg text-foreground">
-                        Das Kommando hat <span data-ev-id="ev_1090ed4002" className="font-semibold">{protokollBeschluss.titel}</span> abgelehnt.
-                      </p>
-                    }
-                  </div>
-
-                  {/* Abstimmungsergebnis */}
-                  <div data-ev-id="ev_protokoll_abstimmung" className="bg-gray-50 rounded-lg p-4">
-                    <p data-ev-id="ev_protokoll_abstimmung_label" className="text-sm text-muted-foreground mb-3 text-center">Abstimmungsergebnis</p>
-                    <div data-ev-id="ev_protokoll_votes" className="flex justify-center gap-6">
-                      <div data-ev-id="ev_protokoll_ja" className="text-center">
-                        <p data-ev-id="ev_43fbe4524e" className="text-2xl font-bold text-emerald-600">{jaStimmen}</p>
-                        <p data-ev-id="ev_c59501609f" className="text-xs text-muted-foreground">Ja</p>
-                      </div>
-                      <div data-ev-id="ev_protokoll_nein" className="text-center">
-                        <p data-ev-id="ev_c776408c8f" className="text-2xl font-bold text-red-600">{neinStimmen}</p>
-                        <p data-ev-id="ev_499406820d" className="text-xs text-muted-foreground">Nein</p>
-                      </div>
-                      <div data-ev-id="ev_protokoll_enthaltung" className="text-center">
-                        <p data-ev-id="ev_1e55de9217" className="text-2xl font-bold text-gray-500">{enthaltungen}</p>
-                        <p data-ev-id="ev_fc871a194f" className="text-xs text-muted-foreground">Enthaltung</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Ergebnis Badge */}
-                  <div data-ev-id="ev_protokoll_ergebnis" className="mt-4 text-center">
-                    {istGenehmigt ?
-                    <span data-ev-id="ev_3d96b9123d" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-100 text-emerald-700 font-medium">
-                        <CheckCircle className="w-5 h-5" />
-                        Genehmigt
-                      </span> :
-
-                    <span data-ev-id="ev_3e9260ed4c" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-red-100 text-red-700 font-medium">
-                        <XCircle className="w-5 h-5" />
-                        Abgelehnt
-                      </span>
-                    }
-                  </div>
-                </div>
-
-                {/* Footer */}
-                <div data-ev-id="ev_protokoll_footer" className="flex justify-end p-4 border-t border-gray-200">
-                  <button
-                    data-ev-id="ev_protokoll_schliessen"
-                    onClick={() => setProtokollBeschluss(null)}
-                    className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
-
-                    Schließen
-                  </button>
-                </div>
-              </div>
-            </div>);
-
-        })()}
+        {showImport &&
+        <BeschlussImportModal
+          bestehende={alleBeschluesse}
+          kategorien={kategorien}
+          onCreate={createHistorischenBeschluss}
+          onVerknuepfen={aufhebenBeschluss}
+          onDone={fetchBeschluesse}
+          onClose={() => setShowImport(false)} />
+        }
       </div>
     </Layout>);
 

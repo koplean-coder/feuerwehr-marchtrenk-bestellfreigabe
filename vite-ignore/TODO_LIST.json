@@ -1,31 +1,37 @@
 {
-  "summary": "Aushang, Zusatzrechte für alle Module, Beschlussformel",
+  "summary": "Beschlussregister-Ausbau",
   "todos": [
     {
       "id": 1,
-      "description": "Beschlussformel getrennt vom Inhalt + Bereinigung",
+      "description": "Datenbank: Kategorien, Sichtbarkeit, Verknüpfungen, Dokumente, Altbestand",
       "files": [],
       "status": "complete"
     },
     {
       "id": 2,
-      "description": "Zusatzrechte nach Standard → Funktion → Person",
+      "description": "Register: Kategorien-Filter, Archiv, Stimmen nur Kommando, Dokumente, Kette",
       "files": [],
       "status": "complete"
     },
     {
       "id": 3,
-      "description": "Aushang Anmeldung & App-Einrichtung (Online + Druck)",
+      "description": "Anlegen: Kategorie-Vorschlag, ähnliche Beschlüsse, Dokument-Haken, Text-Fix",
       "files": [],
       "status": "complete"
     },
     {
       "id": 4,
+      "description": "Altbestand-Import mit Prüfung/Freigabe",
+      "files": [],
+      "status": "complete"
+    },
+    {
+      "id": 5,
       "description": "Prüfung auf Fehler",
       "files": [],
       "status": "complete"
     }
   ],
-  "createdAt": "2026-12-28T11:31:23.784Z",
-  "updatedAt": "2026-12-28T11:40:39.176Z"
+  "createdAt": "2026-12-28T11:55:17.347Z",
+  "updatedAt": "2026-12-28T12:11:58.598Z"
 }

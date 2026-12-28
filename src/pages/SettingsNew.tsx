@@ -36,6 +36,7 @@ import { LeihvertraegeSection } from '@/components/settings/sections/Leihvertrae
 import { AufgabenSection } from '@/components/settings/sections/AufgabenSection';
 import { ModulBerechtigungenSection } from '@/components/settings/sections/ModulBerechtigungenSection';
 import { TagesordnungSection } from '@/components/settings/sections/TagesordnungSection';
+import { BeschlussKategorienSection } from '@/components/settings/sections/BeschlussKategorienSection';
 
 function EmailDesignSettings({ design, save }: { design: EmailTemplateDesign; save: (d: EmailTemplateDesign) => Promise<{ error: unknown }> }) {
   const [draft, setDraft] = useState<EmailTemplateDesign>(design);
@@ -321,6 +322,9 @@ export default function SettingsNew() {
 
       case 'tagesordnung':
         return <TagesordnungSection />;
+
+      case 'beschluss-kategorien':
+        return <BeschlussKategorienSection />;
 
       default:
         return <div data-ev-id="ev_d090542645">Bereich nicht gefunden</div>;

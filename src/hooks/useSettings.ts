@@ -1,3 +1,4 @@
+import { resolveAssetUrl } from '@/utils/assetUrl';
 import { useState, useEffect } from 'react';
 import { dedupeTemplates } from '@/utils/decisionText';
 import { supabase } from '@/integrations/supabase/client';
@@ -478,11 +479,11 @@ Grüße, FF Marchtrenk`);
       // Load commander signature and stamp
       const commanderSignatureSetting = data.find(s => s.key === 'commander_signature_url');
       if (commanderSignatureSetting) {
-        setCommanderSignatureUrl(commanderSignatureSetting.value || '');
+        resolveAssetUrl(commanderSignatureSetting.value).then(setCommanderSignatureUrl);
       }
       const commanderStampSetting = data.find(s => s.key === 'commander_stamp_url');
       if (commanderStampSetting) {
-        setCommanderStampUrl(commanderStampSetting.value || '');
+        resolveAssetUrl(commanderStampSetting.value).then(setCommanderStampUrl);
       }
 
       // Load email templates
@@ -985,7 +986,7 @@ Grüße, FF Marchtrenk`);
       .upsert({ key: 'commander_signature_url', value }, { onConflict: 'key' });
     
     if (!error) {
-      setCommanderSignatureUrl(value);
+      setCommanderSignatureUrl(await resolveAssetUrl(value));
     }
     return { error };
   }
@@ -998,7 +999,7 @@ Grüße, FF Marchtrenk`);
       .upsert({ key: 'commander_stamp_url', value }, { onConflict: 'key' });
     
     if (!error) {
-      setCommanderStampUrl(value);
+      setCommanderStampUrl(await resolveAssetUrl(value));
     }
     return { error };
   }

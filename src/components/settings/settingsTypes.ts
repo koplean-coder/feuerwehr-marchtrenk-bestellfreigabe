@@ -16,4 +16,5 @@ export type SettingsSection =
   | 'probleme'
   | 'aufgaben'
   | 'modul-berechtigungen'
-  | 'tagesordnung';
+  | 'tagesordnung'
+  | 'beschluss-kategorien';

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FileText, Upload, Save, Check, Image } from 'lucide-react';
 import { SectionHeader, SectionCard } from '../SettingsContent';
 import { supabase } from '@/integrations/supabase/client';
+import { toPrivateAssetValue } from '@/utils/assetUrl';
 
 interface PdfSectionProps {
   pdfBackgroundUrl: string;
@@ -37,19 +38,22 @@ export function PdfSection({
     try {
       const fileExt = file.name.split('.').pop();
       const fileName = `${type}_${Date.now()}.${fileExt}`;
-      const filePath = `pdf-assets/${fileName}`;
+      let url = '';
 
-      const { error: uploadError } = await supabase.storage.
-      from('uploads').
-      upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: urlData } = supabase.storage.
-      from('uploads').
-      getPublicUrl(filePath);
-
-      const url = urlData?.publicUrl || '';
+      if (type === 'background') {
+        const filePath = `pdf-assets/${fileName}`;
+        const { error: uploadError } = await supabase.storage.from('uploads').upload(filePath, file);
+        if (uploadError) throw uploadError;
+        url = supabase.storage.from('uploads').getPublicUrl(filePath).data?.publicUrl || '';
+      } else {
+        // Unterschrift & Stempel: geschützter Speicher, nur Kommandant/Kdt-Stv./Admin dürfen hochladen
+        const { error: uploadError } = await supabase.storage.from('kommando-assets').upload(fileName, file);
+        if (uploadError) {
+          alert('Hochladen nicht erlaubt: Unterschrift und Stempel können nur Kommandant, Kdt-Stv. oder Admin ändern.');
+          throw uploadError;
+        }
+        url = toPrivateAssetValue(fileName);
+      }
 
       switch (type) {
         case 'background':

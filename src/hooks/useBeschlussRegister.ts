@@ -38,6 +38,17 @@ export interface BeschlussRegister {
   aufhebung_notiz: string | null;
   // Sichtbarkeit
   nur_kommando: boolean;
+  ist_historisch?: boolean | null;
+  // Kategorien, Verknüpfung, Altbestand, Unterzeichnung
+  kategorie_ids: string[];
+  beziehung_typ: 'ersetzt' | 'aendert' | null;
+  original_nummer: string | null;
+  pruef_status: 'zu_pruefen' | 'freigegeben';
+  unterzeichner_name: string | null;
+  unterzeichner_funktion: string | null;
+  unterschrift_url: string | null;
+  stempel_url: string | null;
+  geaendert_durch?: Array<{ id: string; nummer: string }>;
   // Joined fields
   ersteller_name?: string;
   genehmiger_name?: string;
@@ -130,8 +141,20 @@ export function useBeschlussRegister() {
       // Map für Beschlussnummern (für Aufhebungs-Verknüpfungen)
       const beschlussMap = new Map((data || []).map(b => [b.id, b.beschluss_nummer]));
 
+      // Welche Beschlüsse wurden durch spätere geändert (nicht ersetzt)?
+      const geaendertMap = new Map<string, Array<{ id: string; nummer: string }>>();
+      (data || []).forEach((b) => {
+        if (b.hebt_auf_id && b.beziehung_typ === 'aendert') {
+          const list = geaendertMap.get(b.hebt_auf_id) || [];
+          list.push({ id: b.id, nummer: b.beschluss_nummer });
+          geaendertMap.set(b.hebt_auf_id, list);
+        }
+      });
+
       const formattedData: BeschlussRegister[] = (data || []).map((b) => ({
-        ...b,
+        ...(b as unknown as BeschlussRegister),
+        kategorie_ids: b.kategorie_ids || [],
+        geaendert_durch: geaendertMap.get(b.id) || [],
         ersteller_name: profilesMap.get(b.erstellt_von || '') || 'Unbekannt',
         genehmiger_name: b.genehmigt_von ? profilesMap.get(b.genehmigt_von) || undefined : undefined,
         meeting_title: b.meeting_id ? meetingsMap.get(b.meeting_id) || undefined : undefined,
@@ -501,6 +524,10 @@ export function useBeschlussRegister() {
     abstimmung_enthaltung?: number;
     gueltig_bis?: string;
     anmerkungen?: string;
+    kategorie_ids?: string[];
+    original_nummer?: string;
+    pruef_status?: 'zu_pruefen' | 'freigegeben';
+    skipRefresh?: boolean;
   }) => {
     if (!supabase || !user || !canCreate) {
       return { data: null, error: new Error('Keine Berechtigung') };
@@ -528,6 +555,9 @@ export function useBeschlussRegister() {
           abstimmung_enthaltung: data.abstimmung_enthaltung || 0,
           gueltig_bis: data.gueltig_bis || null,
           ist_historisch: true,
+          kategorie_ids: data.kategorie_ids || [],
+          original_nummer: data.original_nummer || null,
+          pruef_status: data.pruef_status || 'freigegeben',
         })
         .select()
         .single();
@@ -540,10 +570,10 @@ export function useBeschlussRegister() {
         aktion: 'erstellt',
         nach_status: data.status,
         durchgefuehrt_von: user.id,
-        notizen: `Historischer Beschluss manuell nachgetragen${data.anmerkungen ? ': ' + data.anmerkungen : ''}`,
+        notizen: `${data.pruef_status === 'zu_pruefen' ? 'Aus Altbestand importiert' : 'Historischer Beschluss manuell nachgetragen'}${data.original_nummer ? ' (Original-Nr. ' + data.original_nummer + ')' : ''}${data.anmerkungen ? ': ' + data.anmerkungen : ''}`,
       });
 
-      await fetchBeschluesse();
+      if (!data.skipRefresh) await fetchBeschluesse();
       return { data: newBeschluss, error: null };
     } catch (err) {
       return { data: null, error: err as Error };
@@ -616,6 +646,7 @@ export function useBeschlussRegister() {
 
     return (data || []).map(h => ({
       ...h,
+      zusatz_daten: (h.zusatz_daten as Record<string, unknown> | null) ?? null,
       durchgefuehrt_von_name: h.durchgefuehrt_von ? profilesMap.get(h.durchgefuehrt_von) || 'Unbekannt' : undefined,
     }));
   }, []);
@@ -649,71 +680,132 @@ export function useBeschlussRegister() {
     }
   }, [user, fetchBeschluesse]);
 
-  // Beschluss aufheben (durch einen neuen Beschluss)
+  // Beschluss verknüpfen: neuer Beschluss ersetzt (hebt auf) oder ändert einen alten
   const aufhebenBeschluss = useCallback(async (
     alterBeschlussId: string,
     neuerBeschlussId: string,
-    notiz?: string
+    notiz?: string,
+    typ: 'ersetzt' | 'aendert' = 'ersetzt',
+    skipRefresh = false
   ) => {
     if (!supabase || !user || !canManage) {
       return { error: new Error('Keine Berechtigung') };
     }
+    if (alterBeschlussId === neuerBeschlussId) {
+      return { error: new Error('Ein Beschluss kann sich nicht selbst ersetzen') };
+    }
 
     try {
-      const aufgehobenAm = new Date().toISOString();
-
-      // Alten Beschluss als aufgehoben markieren
-      const { error: updateAlterError } = await supabase
+      const { data: alt } = await supabase
         .from('beschluss_register')
-        .update({
-          status: 'aufgehoben',
-          aufgehoben_durch_id: neuerBeschlussId,
-          aufgehoben_am: aufgehobenAm,
-          aufhebung_notiz: notiz || null,
-        })
-        .eq('id', alterBeschlussId);
+        .select('id, beschluss_nummer, status')
+        .eq('id', alterBeschlussId)
+        .single();
+      const { data: neu } = await supabase
+        .from('beschluss_register')
+        .select('id, beschluss_nummer')
+        .eq('id', neuerBeschlussId)
+        .single();
 
-      if (updateAlterError) throw updateAlterError;
+      if (typ === 'ersetzt') {
+        const { error: updateAlterError } = await supabase
+          .from('beschluss_register')
+          .update({
+            status: 'aufgehoben',
+            aufgehoben_durch_id: neuerBeschlussId,
+            aufgehoben_am: new Date().toISOString(),
+            aufhebung_notiz: notiz || null,
+          })
+          .eq('id', alterBeschlussId);
+        if (updateAlterError) throw updateAlterError;
+      }
 
-      // Neuen Beschluss mit Referenz zum aufgehobenen verknüpfen
       const { error: updateNeuerError } = await supabase
         .from('beschluss_register')
-        .update({
-          hebt_auf_id: alterBeschlussId,
-        })
+        .update({ hebt_auf_id: alterBeschlussId, beziehung_typ: typ })
         .eq('id', neuerBeschlussId);
-
       if (updateNeuerError) throw updateNeuerError;
 
-      // Historie-Eintrag für alten Beschluss
-      const neuerBeschluss = beschluesse.find(b => b.id === neuerBeschlussId);
       await supabase.from('beschluss_historie').insert({
         beschluss_id: alterBeschlussId,
-        aktion: 'aufgehoben',
-        von_status: 'genehmigt',
-        nach_status: 'aufgehoben',
+        aktion: typ === 'ersetzt' ? 'aufgehoben' : 'geaendert',
+        von_status: alt?.status || null,
+        nach_status: typ === 'ersetzt' ? 'aufgehoben' : alt?.status || null,
         durchgefuehrt_von: user.id,
-        notizen: `Aufgehoben durch ${neuerBeschluss?.beschluss_nummer || 'neuen Beschluss'}${notiz ? ': ' + notiz : ''}`,
+        notizen: `${typ === 'ersetzt' ? 'Ersetzt' : 'Geändert'} durch ${neu?.beschluss_nummer || 'neuen Beschluss'}${notiz ? ': ' + notiz : ''}`,
       });
 
-      await fetchBeschluesse();
+      if (!skipRefresh) await fetchBeschluesse();
       return { error: null };
     } catch (err) {
       return { error: err as Error };
     }
+  }, [user, canManage, fetchBeschluesse]);
+
+  // Verknüpfung wieder lösen
+  const verknuepfungLoesen = useCallback(async (neuerBeschlussId: string) => {
+    if (!supabase || !user || !canManage) return { error: new Error('Keine Berechtigung') };
+    const neu = beschluesse.find((b) => b.id === neuerBeschlussId);
+    if (!neu?.hebt_auf_id) return { error: null };
+    if (neu.beziehung_typ !== 'aendert') {
+      await supabase
+        .from('beschluss_register')
+        .update({ status: 'genehmigt', aufgehoben_durch_id: null, aufgehoben_am: null, aufhebung_notiz: null })
+        .eq('id', neu.hebt_auf_id)
+        .eq('aufgehoben_durch_id', neuerBeschlussId);
+    }
+    const { error } = await supabase
+      .from('beschluss_register')
+      .update({ hebt_auf_id: null, beziehung_typ: null })
+      .eq('id', neuerBeschlussId);
+    await supabase.from('beschluss_historie').insert({
+      beschluss_id: neu.hebt_auf_id,
+      aktion: 'verknuepfung_geloest',
+      durchgefuehrt_von: user.id,
+      notizen: `Verknüpfung mit ${neu.beschluss_nummer} gelöst`,
+    });
+    await fetchBeschluesse();
+    return { error };
   }, [user, canManage, beschluesse, fetchBeschluesse]);
+
+  // Altbestand freigeben
+  const freigebenBeschluss = useCallback(async (id: string) => {
+    if (!supabase || !user || !canManage) return { error: new Error('Keine Berechtigung') };
+    const { error } = await supabase.from('beschluss_register').update({ pruef_status: 'freigegeben' }).eq('id', id);
+    if (!error) {
+      await supabase.from('beschluss_historie').insert({
+        beschluss_id: id,
+        aktion: 'freigegeben',
+        durchgefuehrt_von: user.id,
+        notizen: 'Altbestand geprüft und im Register freigegeben',
+      });
+      setBeschluesse((prev) => prev.map((b) => (b.id === id ? { ...b, pruef_status: 'freigegeben' } : b)));
+    }
+    return { error };
+  }, [user, canManage]);
+
+  // Kategorien eines Beschlusses setzen
+  const updateKategorien = useCallback(async (id: string, kategorieIds: string[]) => {
+    if (!supabase || !user || !canManage) return { error: new Error('Keine Berechtigung') };
+    setBeschluesse((prev) => prev.map((b) => (b.id === id ? { ...b, kategorie_ids: kategorieIds } : b)));
+    const { error } = await supabase.from('beschluss_register').update({ kategorie_ids: kategorieIds }).eq('id', id);
+    if (error) await fetchBeschluesse();
+    return { error };
+  }, [user, canManage, fetchBeschluesse]);
 
   // Liste der gültigen Beschlüsse für Dropdown (zum Aufheben)
   const gueltigeBeschluesse = beschluesse.filter(b => 
     b.status === 'genehmigt' && 
+    b.pruef_status !== 'zu_pruefen' &&
     !b.aufgehoben_durch_id &&
     (!b.gueltig_bis || new Date(b.gueltig_bis) >= new Date())
   );
 
   // Gefilterte Beschlüsse (nur_kommando für Nicht-Kommandomitglieder ausblenden)
-  const sichtbareBeschluesse = istKommandomitglied 
-    ? beschluesse 
-    : beschluesse.filter(b => !b.nur_kommando);
+  const sichtbareBeschluesse = beschluesse.filter(b =>
+    (istKommandomitglied || !b.nur_kommando) &&
+    (b.pruef_status !== 'zu_pruefen' || canManage)
+  );
 
   // Funktion zum Aktualisieren von nur_kommando
   const updateNurKommando = useCallback(async (beschlussId: string, nurKommando: boolean) => {
@@ -771,6 +863,9 @@ export function useBeschlussRegister() {
     fetchHistorie,
     setPdfUrl,
     aufhebenBeschluss,
+    verknuepfungLoesen,
+    freigebenBeschluss,
+    updateKategorien,
     isBeschlussGueltig,
   };
 }

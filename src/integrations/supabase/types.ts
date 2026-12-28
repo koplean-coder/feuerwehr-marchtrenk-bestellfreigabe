@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      beschluss_dokumente: {
+        Row: {
+          beschluss_id: string
+          created_at: string
+          hochgeladen_von: string | null
+          id: string
+          im_register_sichtbar: boolean
+          name: string
+          pfad: string
+        }
+        ComputedFields: never
+        Insert: {
+          beschluss_id: string
+          created_at?: string
+          hochgeladen_von?: string | null
+          id?: string
+          im_register_sichtbar?: boolean
+          name: string
+          pfad: string
+        }
+        Update: {
+          beschluss_id?: string
+          created_at?: string
+          hochgeladen_von?: string | null
+          id?: string
+          im_register_sichtbar?: boolean
+          name?: string
+          pfad?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "beschluss_dokumente_beschluss_id_fkey"
+            columns: ["beschluss_id"]
+            isOneToOne: false
+            referencedRelation: "beschluss_register"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       beschluss_historie: {
         Row: {
           aktion: string
@@ -59,6 +98,37 @@ export type Database = {
           },
         ]
       }
+      beschluss_kategorien: {
+        Row: {
+          created_at: string
+          farbe: string
+          id: string
+          name: string
+          schlagwoerter: string[]
+          sortierung: number
+          standard_ausgeblendet: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          farbe?: string
+          id?: string
+          name: string
+          schlagwoerter?: string[]
+          sortierung?: number
+          standard_ausgeblendet?: boolean
+        }
+        Update: {
+          created_at?: string
+          farbe?: string
+          id?: string
+          name?: string
+          schlagwoerter?: string[]
+          sortierung?: number
+          standard_ausgeblendet?: boolean
+        }
+        Relationships: []
+      }
       beschluss_register: {
         Row: {
           abstimmung_enthaltung: number | null
@@ -71,6 +141,7 @@ export type Database = {
           beschreibung: string | null
           bestaetigt_in_sitzung_am: string | null
           betrag: number | null
+          beziehung_typ: string | null
           command_decision_id: string | null
           command_decision_item_id: string | null
           created_at: string
@@ -83,15 +154,22 @@ export type Database = {
           id: string
           ist_historisch: boolean | null
           jahr: number
+          kategorie_ids: string[]
           meeting_decision_id: string | null
           meeting_id: string | null
           nur_kommando: boolean
           order_id: string | null
+          original_nummer: string | null
           pdf_generated_at: string | null
           pdf_url: string | null
+          pruef_status: string
           status: string
+          stempel_url: string | null
           titel: string
           typ: string
+          unterschrift_url: string | null
+          unterzeichner_funktion: string | null
+          unterzeichner_name: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -106,6 +184,7 @@ export type Database = {
           beschreibung?: string | null
           bestaetigt_in_sitzung_am?: string | null
           betrag?: number | null
+          beziehung_typ?: string | null
           command_decision_id?: string | null
           command_decision_item_id?: string | null
           created_at?: string
@@ -118,15 +197,22 @@ export type Database = {
           id?: string
           ist_historisch?: boolean | null
           jahr?: number
+          kategorie_ids?: string[]
           meeting_decision_id?: string | null
           meeting_id?: string | null
           nur_kommando?: boolean
           order_id?: string | null
+          original_nummer?: string | null
           pdf_generated_at?: string | null
           pdf_url?: string | null
+          pruef_status?: string
           status?: string
+          stempel_url?: string | null
           titel: string
           typ: string
+          unterschrift_url?: string | null
+          unterzeichner_funktion?: string | null
+          unterzeichner_name?: string | null
           updated_at?: string
         }
         Update: {
@@ -140,6 +226,7 @@ export type Database = {
           beschreibung?: string | null
           bestaetigt_in_sitzung_am?: string | null
           betrag?: number | null
+          beziehung_typ?: string | null
           command_decision_id?: string | null
           command_decision_item_id?: string | null
           created_at?: string
@@ -152,15 +239,22 @@ export type Database = {
           id?: string
           ist_historisch?: boolean | null
           jahr?: number
+          kategorie_ids?: string[]
           meeting_decision_id?: string | null
           meeting_id?: string | null
           nur_kommando?: boolean
           order_id?: string | null
+          original_nummer?: string | null
           pdf_generated_at?: string | null
           pdf_url?: string | null
+          pruef_status?: string
           status?: string
+          stempel_url?: string | null
           titel?: string
           typ?: string
+          unterschrift_url?: string | null
+          unterzeichner_funktion?: string | null
+          unterzeichner_name?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -4049,6 +4143,18 @@ export type Database = {
       is_task_member: { Args: { _task_id: string }; Returns: boolean }
       is_task_owner: { Args: { _task_id: string }; Returns: boolean }
       is_training_plan_admin: { Args: { _user_id: string }; Returns: boolean }
+      ist_beschluss_kommando: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      ist_beschluss_verwalter: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      ist_kommandant_oder_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       user_has_meeting_invitations: {
         Args: Record<PropertyKey, never>
         Returns: boolean
