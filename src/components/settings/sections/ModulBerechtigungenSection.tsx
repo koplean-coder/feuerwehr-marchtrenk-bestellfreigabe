@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Shield, Check, X, Info, Loader2, Vote, Eye, LayoutGrid, Plus, Edit2, Trash2, Save, ChevronDown, ChevronUp, Users } from 'lucide-react';
 import { SectionHeader } from '../SettingsContent';
-import { useModulePermissions, MODULE_DEFINITIONS, type ModulePermission } from '@/hooks/useModulePermissions';
+import { ModuleRoleMatrix } from '../ModuleRoleMatrix';
 import { useSettings } from '@/hooks/useSettings';
 
 const AVAILABLE_ROLES = [
@@ -28,7 +28,6 @@ const AVAILABLE_CARDS = [
 
 
 export function ModulBerechtigungenSection() {
-  const { permissions, loading, updatePermission } = useModulePermissions();
   const {
     sitzungenViewRoles,
     updateSitzungenViewRoles,
@@ -44,7 +43,6 @@ export function ModulBerechtigungenSection() {
     updateDecisionTextTemplates
   } = useSettings();
 
-  const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [savingSitzungen, setSavingSitzungen] = useState(false);
   const [sitzungenExpanded, setSitzungenExpanded] = useState(true);
   const [savingBeschluss, setSavingBeschluss] = useState(false);
@@ -77,134 +75,15 @@ export function ModulBerechtigungenSection() {
     setSavingBeschluss(false);
   };
 
-  const getPermissionValue = (moduleKey: string): boolean => {
-    const permission = permissions.find((p) => p.module_key === moduleKey);
-    return permission?.has_access ?? false;
-  };
-
-  const handleToggle = async (moduleKey: string, currentValue: boolean) => {
-    setSaving((prev) => ({ ...prev, [moduleKey]: true }));
-    await updatePermission(moduleKey, !currentValue);
-    setSaving((prev) => ({ ...prev, [moduleKey]: false }));
-  };
-
-  if (loading) {
-    return (
-      <div data-ev-id="ev_2ba9493d6a" className="flex items-center justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-primary" />
-      </div>);
-
-  }
-
   return (
     <div data-ev-id="ev_2fbc541715">
       <SectionHeader
         icon={Shield}
         title="Modul-Berechtigungen"
-        description="Legen Sie fest, welche Module für die Rolle 'Nutzer' (selbstregistrierte Mitglieder) zugänglich sind." />
+        description="Welche Module im Menü für welche Rolle sichtbar sind, plus Einstellungen für Sitzungen und Beschluss-Register." />
 
 
-      {/* Info Box */}
-      <div data-ev-id="ev_cd4757bfb1" className="mb-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <div data-ev-id="ev_678e5023ae" className="flex items-start gap-3">
-          <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-          <div data-ev-id="ev_52c65d522c">
-            <p data-ev-id="ev_0542d04ffc" className="text-sm text-blue-800 font-medium">Hinweis</p>
-            <p data-ev-id="ev_fd52d9b4ae" className="text-xs text-blue-700 mt-1">
-              Diese Matrix gilt nur für Benutzer mit der Rolle <strong data-ev-id="ev_4477b1c42a">Nutzer</strong> (selbstregistrierte Mitglieder).
-              Admin, Kommandant und Bereichsleiter haben automatisch Zugriff auf alle Module.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Navigation Module */}
-      <div data-ev-id="ev_e18bd9197c" className="bg-card border border-border rounded-lg overflow-hidden mb-4">
-        <div data-ev-id="ev_32c5fd8c00" className="p-4 bg-muted/30 border-b border-border">
-          <h3 data-ev-id="ev_77440ee804" className="font-semibold text-foreground">Navigation</h3>
-          <p data-ev-id="ev_8b4f66f2c1" className="text-xs text-muted-foreground mt-1">Hauptmenü-Einträge</p>
-        </div>
-        <div data-ev-id="ev_1b232433a3" className="divide-y divide-border">
-          {MODULE_DEFINITIONS.navigation.map((module) => {
-            const hasAccess = getPermissionValue(module.key);
-            const isSaving = saving[module.key];
-
-            return (
-              <div data-ev-id="ev_fb05ff0d77" key={module.key} className="p-4 flex items-center justify-between hover:bg-muted/20 transition-colors">
-                <div data-ev-id="ev_2718399cc2">
-                  <p data-ev-id="ev_7bbfe36912" className="font-medium text-foreground">{module.label}</p>
-                  <p data-ev-id="ev_4bada22127" className="text-xs text-muted-foreground">{module.description}</p>
-                </div>
-                <button data-ev-id="ev_4c5024f902"
-                onClick={() => handleToggle(module.key, hasAccess)}
-                disabled={isSaving}
-                className={`relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/50 ${
-                hasAccess ? 'bg-green-500' : 'bg-gray-300'} ${
-                isSaving ? 'opacity-50' : ''}`}>
-
-                  <span data-ev-id="ev_49c57829d7"
-                  className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 flex items-center justify-center ${
-                  hasAccess ? 'translate-x-6' : 'translate-x-0.5'}`
-                  }>
-
-                    {isSaving ?
-                    <Loader2 className="w-3 h-3 animate-spin text-gray-400" /> :
-                    hasAccess ?
-                    <Check className="w-3 h-3 text-green-500" /> :
-
-                    <X className="w-3 h-3 text-gray-400" />
-                    }
-                  </span>
-                </button>
-              </div>);
-
-          })}
-        </div>
-      </div>
-
-      {/* Formulare Sub-Modules */}
-      <div data-ev-id="ev_0abd215bdf" className="bg-card border border-border rounded-lg overflow-hidden">
-        <div data-ev-id="ev_25c942de97" className="p-4 bg-muted/30 border-b border-border">
-          <h3 data-ev-id="ev_54c8e7b8a1" className="font-semibold text-foreground">Formulare (Untermodule)</h3>
-          <p data-ev-id="ev_eb162025fa" className="text-xs text-muted-foreground mt-1">Module innerhalb der Formulare-Seite</p>
-        </div>
-        <div data-ev-id="ev_5bfa8b2e4e" className="divide-y divide-border">
-          {MODULE_DEFINITIONS.formulare.map((module) => {
-            const hasAccess = getPermissionValue(module.key);
-            const isSaving = saving[module.key];
-
-            return (
-              <div data-ev-id="ev_a55a0f3efb" key={module.key} className="p-4 flex items-center justify-between hover:bg-muted/20 transition-colors">
-                <div data-ev-id="ev_8ee25bc864">
-                  <p data-ev-id="ev_264f629226" className="font-medium text-foreground">{module.label}</p>
-                  <p data-ev-id="ev_b3c6297079" className="text-xs text-muted-foreground">{module.description}</p>
-                </div>
-                <button data-ev-id="ev_9b8a8b7e76"
-                onClick={() => handleToggle(module.key, hasAccess)}
-                disabled={isSaving}
-                className={`relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/50 ${
-                hasAccess ? 'bg-green-500' : 'bg-gray-300'} ${
-                isSaving ? 'opacity-50' : ''}`}>
-
-                  <span data-ev-id="ev_aa0fc865fa"
-                  className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 flex items-center justify-center ${
-                  hasAccess ? 'translate-x-6' : 'translate-x-0.5'}`
-                  }>
-
-                    {isSaving ?
-                    <Loader2 className="w-3 h-3 animate-spin text-gray-400" /> :
-                    hasAccess ?
-                    <Check className="w-3 h-3 text-green-500" /> :
-
-                    <X className="w-3 h-3 text-gray-400" />
-                    }
-                  </span>
-                </button>
-              </div>);
-
-          })}
-        </div>
-      </div>
+      <ModuleRoleMatrix />
 
       {/* Sitzungen Einstellungen */}
       <div data-ev-id="ev_sitzungen_section" className="mt-6">

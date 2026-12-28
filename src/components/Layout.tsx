@@ -121,7 +121,7 @@ export function Layout({ children }: LayoutProps) {
   const { functions: functionOptions } = useFunctions();
 
   // Kommandant-Stellvertreter prüfen
-  const isKdtStellvertreter = effectiveUserId ? profiles.find((p) => p.id === effectiveUserId)?.functions?.includes('kommandant_stellvertreter') : false;
+  const isKdtStellvertreter = effectiveUserId ? profiles.find((p) => p.id === effectiveUserId)?.functions?.some((f) => ['kommandant_stellvertreter', 'kdt_stellvertreter'].includes(String(f).toLowerCase())) : false;
 
   // Kann ALLE Freigaben sehen (nicht nur eigene)
   const canViewAllFreigaben = isKassier || effectiveIsAdmin || effectiveIsKommandant || isKdtStellvertreter || effectiveUserId && freigabenViewUsers.includes(effectiveUserId);

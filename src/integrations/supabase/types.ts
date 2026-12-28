@@ -2570,6 +2570,7 @@ export type Database = {
       problem_reports: {
         Row: {
           admin_notes: string | null
+          assigned_to: string | null
           browser_info: string | null
           console_logs: string | null
           created_at: string
@@ -2591,6 +2592,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           admin_notes?: string | null
+          assigned_to?: string | null
           browser_info?: string | null
           console_logs?: string | null
           created_at?: string
@@ -2611,6 +2613,7 @@ export type Database = {
         }
         Update: {
           admin_notes?: string | null
+          assigned_to?: string | null
           browser_info?: string | null
           console_logs?: string | null
           created_at?: string
@@ -2629,7 +2632,15 @@ export type Database = {
           title?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "problem_reports_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {

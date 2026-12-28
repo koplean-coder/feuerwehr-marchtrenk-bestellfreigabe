@@ -103,7 +103,7 @@ export default function Antragsformulare() {
   // + Benutzer, die in den Einstellungen explizit für Antragsformulare freigeschaltet sind
   const isExplicitAntragsformulareUser = !!effectiveUserId && (antragsformulareViewUsers ?? []).includes(effectiveUserId);
   const canViewPaymentOrders = isKassier || effectiveIsKommandant || effectiveIsAdmin ||
-  profileFunctionsLower.includes('kommandant_stellvertreter') || isKommandomitglied || isExplicitAntragsformulareUser;
+  profileFunctionsLower.some((f) => ['kommandant_stellvertreter', 'kdt_stellvertreter'].includes(String(f).toLowerCase())) || isKommandomitglied || isExplicitAntragsformulareUser;
   const canMarkPaid = isKassier || effectiveIsKommandant || effectiveIsAdmin;
 
   // Sicherheitscheck: Wenn Benutzer versucht auf payment_orders zuzugreifen ohne Berechtigung

@@ -91,7 +91,7 @@ export default function KassierOverview() {
   const [requestSuccess, setRequestSuccess] = useState(false);
 
   // Berechtigungen prüfen (mit Simulation)
-  const effectiveIsKdtStellvertreter = effectiveProfile?.functions?.includes('kommandant_stellvertreter') ?? false;
+  const effectiveIsKdtStellvertreter = effectiveProfile?.functions?.some((f) => ['kommandant_stellvertreter', 'kdt_stellvertreter'].includes(String(f).toLowerCase())) ?? false;
   const canViewAll = effectiveHasKassierFunction || effectiveIsAdmin || effectiveIsKommandant || effectiveIsKdtStellvertreter;
   const canToggleBelowMinOrder = effectiveHasKassierFunction || effectiveIsAdmin || effectiveIsKommandant;
   const canManageOrders = effectiveHasKassierFunction || effectiveIsAdmin || effectiveIsKommandant || effectiveIsKdtStellvertreter;

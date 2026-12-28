@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ModuleRoleMatrix } from '../ModuleRoleMatrix';
 import {
   Shield,
   Eye,
@@ -16,6 +17,7 @@ import {
   Search,
   Grid3X3,
   User,
+  LayoutGrid,
   Copy,
   Save,
   Undo2,
@@ -86,7 +88,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const fnList = (p: Profile) => (p.functions || []).map((f) => f.toLowerCase());
-const isKassier = (p: Profile) => fnList(p).some((f) => f === 'kassier' || f === 'kassier_stellvertreter');
+const isKassier = (p: Profile) => fnList(p).some((f) => f === 'kassier' || f === 'kassier_stv');
 const viaAdminKdt = (p: Profile) =>
 p.role === 'admin' ? 'durch Rolle Admin' : p.role === 'kommandant' ? 'durch Rolle Kommandant' : null;
 const viaAdminKdtKassier = (p: Profile) => viaAdminKdt(p) ?? (isKassier(p) ? 'durch Funktion Kassier' : null);
@@ -112,7 +114,7 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
   ...(props.updateTrainingPlanAdminUsers ? [{ id: 'uebungsplan', title: 'Übungsplan-Generator', short: 'Übungspl.', description: 'Übungspläne erstellen & verwalten', area: 'Module' as Area, icon: Calendar, selected: props.trainingPlanAdminUsers || [], updateFn: props.updateTrainingPlanAdminUsers, implicit: viaAdminKdt }] : [])],
   [props]);
 
-  const [view, setView] = useState<'matrix' | 'person'>('matrix');
+  const [view, setView] = useState<'matrix' | 'person' | 'module'>('matrix');
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -202,8 +204,13 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
             className={`flex items-center gap-2 px-3 py-1.5 text-sm rounded-md transition-colors ${view === 'person' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
             <User className="w-4 h-4" /> Nach Person
           </button>
+          <button data-ev-id="ev_42ae1b9c6a"
+            onClick={() => setView('module')}
+            className={`flex items-center gap-2 px-3 py-1.5 text-sm rounded-md transition-colors ${view === 'module' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+            <LayoutGrid className="w-4 h-4" /> Module pro Rolle
+          </button>
         </div>
-        <div data-ev-id="ev_ee9e68a929" className="relative flex-1 max-w-sm">
+        <div data-ev-id="ev_ee9e68a929" className={`relative flex-1 max-w-sm ${view === 'module' ? 'hidden' : ''}`}>
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input data-ev-id="ev_562ceea7d1"
             value={query}
@@ -214,15 +221,15 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
         <select data-ev-id="ev_8ff6ea589d"
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="py-2 px-2 text-sm rounded-md border border-border bg-card">
+          className={`py-2 px-2 text-sm rounded-md border border-border bg-card ${view === 'module' ? 'hidden' : ''}`}>
           <option data-ev-id="ev_464ad4bf2c" value="">Alle Rollen</option>
           {Object.entries(ROLE_LABELS).map(([k, v]) => <option data-ev-id="ev_f77fc1bd74" key={k} value={k}>{v}</option>)}
         </select>
       </div>
 
-      <Legend />
+      {view !== 'module' && <Legend />}
 
-      {view === 'matrix' ?
+      {view === 'module' ? <ModuleRoleMatrix /> : view === 'matrix' ?
       <div data-ev-id="ev_d35891af2a" className="bg-card border border-border rounded-xl overflow-auto max-h-[calc(100vh-320px)]">
           <table data-ev-id="ev_f8c1153997" className="text-sm border-separate border-spacing-0 min-w-full">
             <thead data-ev-id="ev_be34aac638" className="sticky top-0 z-20 bg-card">

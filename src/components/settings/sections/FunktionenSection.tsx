@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Briefcase, Plus, Save, Trash2, Check, X } from 'lucide-react';
-import { SectionHeader, SectionCard } from '../SettingsContent';
+import { useMemo, useState } from 'react';
+import { Briefcase, Plus, Pencil, Trash2, Check, X, AlertTriangle, Lock, Search, Loader2 } from 'lucide-react';
+import { SectionHeader } from '../SettingsContent';
+import { FUNCTION_RIGHTS, initials } from '../functionRights';
 
 interface FunctionDef {
   id: string;
@@ -8,191 +9,217 @@ interface FunctionDef {
   label: string;
 }
 
+interface MemberLite {
+  id: string;
+  full_name: string;
+  functions?: string[] | null;
+}
+
 interface FunktionenSectionProps {
   functions: FunctionDef[];
+  profiles: MemberLite[];
   addFunction: (name: string, label: string) => Promise<{error: Error | null;}>;
   updateFunction: (id: string, label: string) => Promise<{error: Error | null;}>;
   deleteFunction: (id: string) => Promise<{error: Error | null;}>;
+  updateProfile: (userId: string, data: {functions?: string[];}) => Promise<{error: unknown;}>;
+  refetchProfiles: () => Promise<void>;
   loading: boolean;
 }
 
 export function FunktionenSection({
   functions,
+  profiles,
   addFunction,
   updateFunction,
   deleteFunction,
+  updateProfile,
+  refetchProfiles,
   loading
 }: FunktionenSectionProps) {
-  const [newFunc, setNewFunc] = useState({ name: '', label: '' });
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editData, setEditData] = useState({ name: '', label: '' });
+  const [newLabel, setNewLabel] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editLabel, setEditLabel] = useState('');
+  const [query, setQuery] = useState('');
+  const [mergeLabel, setMergeLabel] = useState<string | null>(null);
+  const [mergeTarget, setMergeTarget] = useState('');
+  const [merging, setMerging] = useState(false);
 
-  // Show normalized key preview
-  const normalizedPreview = newFunc.name ?
-  newFunc.name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_äöüß]/g, '') : '';
+  const holdersOf = (key: string) => profiles.filter((p) => (p.functions || []).includes(key));
+
+  const duplicates = useMemo(() => {
+    const byLabel = new Map<string, FunctionDef[]>();
+    functions.forEach((f) => {
+      const k = f.label.trim().toLowerCase();
+      byLabel.set(k, [...(byLabel.get(k) || []), f]);
+    });
+    return [...byLabel.values()].filter((list) => list.length > 1);
+  }, [functions]);
+
+  const filtered = functions.filter((f) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return `${f.label} ${f.name} ${holdersOf(f.name).map((h) => h.full_name).join(' ')}`.toLowerCase().includes(q);
+  });
 
   const handleAdd = async () => {
-    if (!newFunc.name || !newFunc.label) return;
+    const label = newLabel.trim();
+    if (!label) return;
     setAddError(null);
     setIsAdding(true);
-    try {
-      const result = await addFunction(newFunc.name, newFunc.label);
-      if (result?.error) {
-        // Check for duplicate key error
-        if (result.error.message?.includes('duplicate') || result.error.message?.includes('unique')) {
-          setAddError(`Schlüssel "${normalizedPreview}" existiert bereits!`);
-        } else {
-          setAddError(result.error.message || 'Fehler beim Anlegen');
-        }
-      } else {
-        setNewFunc({ name: '', label: '' });
-      }
-    } catch (e) {
-      setAddError(e instanceof Error ? e.message : 'Unbekannter Fehler');
-    } finally {
-      setIsAdding(false);
-    }
+    const result = await addFunction(label, label);
+    setIsAdding(false);
+    if (result?.error) setAddError(result.error.message || 'Fehler beim Anlegen');else
+    setNewLabel('');
   };
 
-  const handleEdit = (func: FunctionDef) => {
-    setEditingId(func.id);
-    setEditData({ name: func.name, label: func.label });
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingId) return;
-    await updateFunction(editingId, editData.label);
+  const handleSaveEdit = async (id: string) => {
+    if (!editLabel.trim()) return;
+    await updateFunction(id, editLabel.trim());
     setEditingId(null);
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm('Diese Funktion wirklich löschen?')) {
-      await deleteFunction(id);
+  const handleDelete = async (func: FunctionDef) => {
+    const n = holdersOf(func.name).length;
+    const msg = n > 0 ?
+    `„${func.label}“ ist ${n} ${n === 1 ? 'Person' : 'Personen'} zugewiesen. Trotzdem löschen? Die Zuweisung geht verloren.` :
+    `„${func.label}“ wirklich löschen?`;
+    if (confirm(msg)) await deleteFunction(func.id);
+  };
+
+  const handleMerge = async (group: FunctionDef[]) => {
+    const target = group.find((f) => f.id === mergeTarget);
+    if (!target) return;
+    setMerging(true);
+    for (const src of group.filter((f) => f.id !== target.id)) {
+      for (const p of holdersOf(src.name)) {
+        const next = Array.from(new Set([...(p.functions || []).filter((f) => f !== src.name), target.name]));
+        await updateProfile(p.id, { functions: next });
+      }
+      await deleteFunction(src.id);
     }
+    await refetchProfiles();
+    setMerging(false);
+    setMergeLabel(null);
+    setMergeTarget('');
   };
 
   return (
-    <div data-ev-id="ev_af24c4b0d4">
+    <div data-ev-id="ev_386fde1a41" className="flex flex-col gap-5">
       <SectionHeader
         icon={Briefcase}
         title="Funktionen"
-        description="Funktionen definieren, die Mitgliedern zugewiesen werden können." />
+        description="Funktionen anlegen und sehen, wer sie innehat. Zuweisen erfolgt unter Mitglieder." />
 
+      {duplicates.map((group) => {
+        const label = group[0].label;
+        const open = mergeLabel === label;
+        return (
+          <div data-ev-id="ev_72b9116cb1" key={label} className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col gap-3">
+            <div data-ev-id="ev_b34c3b913d" className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+              <p data-ev-id="ev_045e0455f7" className="flex-1 text-sm text-amber-900">
+                <span data-ev-id="ev_4fbdbc8950" className="font-semibold">Doppelter Eintrag:</span> „{label}“ existiert {group.length}×
+                ({group.map((f) => `${f.name} · ${holdersOf(f.name).length} Pers.`).join(', ')})
+              </p>
+              {!open &&
+              <button data-ev-id="ev_b92120a43b" onClick={() => {setMergeLabel(label);setMergeTarget(group[0].id);}} className="px-3 py-1.5 text-sm rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100">
+                  Zusammenführen
+                </button>
+              }
+            </div>
+            {open &&
+            <div data-ev-id="ev_69e686a5ed" className="flex flex-col sm:flex-row sm:items-center gap-2 pl-8">
+                <span data-ev-id="ev_774be0bcb4" className="text-sm text-amber-900">Behalten:</span>
+                <select data-ev-id="ev_883fe475ec" value={mergeTarget} onChange={(e) => setMergeTarget(e.target.value)} className="px-2 py-1.5 text-sm rounded-md border border-amber-300 bg-white">
+                  {group.map((f) => <option data-ev-id="ev_dde5dc3b93" key={f.id} value={f.id}>{f.name} ({holdersOf(f.name).map((h) => h.full_name).join(', ') || 'niemand'})</option>)}
+                </select>
+                <span data-ev-id="ev_f761af3ca0" className="text-xs text-amber-800">Alle Personen werden auf diesen Eintrag übertragen, die übrigen gelöscht.</span>
+                <div data-ev-id="ev_f7cb4389e8" className="flex gap-2 sm:ml-auto">
+                  <button data-ev-id="ev_0beb1a8810" onClick={() => setMergeLabel(null)} className="px-3 py-1.5 text-sm rounded-lg hover:bg-amber-100">Abbrechen</button>
+                  <button data-ev-id="ev_2fc5c2ec01" onClick={() => handleMerge(group)} disabled={merging} className="px-3 py-1.5 text-sm rounded-lg bg-amber-600 text-white hover:bg-amber-700 flex items-center gap-1.5 disabled:opacity-50">
+                    {merging && <Loader2 className="w-4 h-4 animate-spin" />} Jetzt zusammenführen
+                  </button>
+                </div>
+              </div>
+            }
+          </div>);
+      })}
 
-      {/* Add New Function */}
-      <SectionCard className="mb-4">
-        <h3 data-ev-id="ev_f560158912" className="font-semibold mb-3">Neue Funktion anlegen</h3>
-        <div data-ev-id="ev_c553bbcf77" className="flex flex-col sm:flex-row gap-3">
-          <input data-ev-id="ev_24ea2eb5cf"
-          type="text"
-          value={newFunc.name}
-          onChange={(e) => setNewFunc((prev) => ({ ...prev, name: e.target.value }))}
-          placeholder="Schlüssel (z.B. kassier)"
-          className="flex-1 px-3 py-2 border border-input rounded-lg" />
-
-          <input data-ev-id="ev_a37dc26b47"
-          type="text"
-          value={newFunc.label}
-          onChange={(e) => setNewFunc((prev) => ({ ...prev, label: e.target.value }))}
-          placeholder="Anzeigename (z.B. Kassier)"
-          className="flex-1 px-3 py-2 border border-input rounded-lg" />
-
-          <button data-ev-id="ev_eb44e3a991"
-          onClick={handleAdd}
-          disabled={!newFunc.name || !newFunc.label || isAdding}
-          className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2">
-
-            <Plus className="w-4 h-4" />
-            {isAdding ? 'Speichern...' : 'Anlegen'}
+      <div data-ev-id="ev_1e784ba1cf" className="flex flex-col sm:flex-row gap-3">
+        <div data-ev-id="ev_14a352d217" className="flex-1 flex gap-2">
+          <input data-ev-id="ev_130a0933b4"
+            value={newLabel}
+            onChange={(e) => setNewLabel(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+            placeholder="Neue Funktion, z. B. Gerätewart"
+            className="flex-1 px-3 py-2 border border-input rounded-lg bg-card focus:outline-none focus:ring-2 focus:ring-primary/30" />
+          <button data-ev-id="ev_875bbb9f70"
+            onClick={handleAdd}
+            disabled={!newLabel.trim() || isAdding}
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2">
+            {isAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Anlegen
           </button>
         </div>
-        {normalizedPreview && normalizedPreview !== newFunc.name.toLowerCase() &&
-        <p data-ev-id="ev_cadbb81ddf" className="text-xs text-muted-foreground mt-2">
-            Wird gespeichert als: <code data-ev-id="ev_20e9292a46" className="bg-muted px-1 rounded">{normalizedPreview}</code>
-          </p>
-        }
-        {addError &&
-        <p data-ev-id="ev_488faacb4d" className="text-sm text-red-600 mt-2 flex items-center gap-1">
-            <span data-ev-id="ev_bf35530ea0">⚠️</span> {addError}
-          </p>
-        }
-      </SectionCard>
-
-      {/* Functions List */}
-      <div data-ev-id="ev_49f844b95f" className="bg-card border border-border rounded-lg overflow-hidden">
-        <div data-ev-id="ev_7d3f1e8101" className="grid grid-cols-[1fr,1fr,auto] gap-4 p-3 bg-muted/50 text-sm font-medium text-muted-foreground border-b">
-          <span data-ev-id="ev_e817d59a4f">Schlüssel</span>
-          <span data-ev-id="ev_16bfe1c172">Anzeigename</span>
-          <span data-ev-id="ev_288567d117" className="w-20"></span>
-        </div>
-
-        <div data-ev-id="ev_5f4dc0f66c" className="divide-y divide-border">
-          {loading ?
-          <div data-ev-id="ev_91856395e1" className="p-4 text-center text-muted-foreground">Laden...</div> :
-          functions.length === 0 ?
-          <div data-ev-id="ev_21b2d8c795" className="p-4 text-center text-muted-foreground">Keine Funktionen definiert</div> :
-
-          functions.map((func) =>
-          <div data-ev-id="ev_d45063a9d4"
-          key={func.id}
-          className="grid grid-cols-[1fr,1fr,auto] gap-4 items-center p-3 hover:bg-muted/30">
-
-                {editingId === func.id ?
-            <>
-                    <input data-ev-id="ev_8fb45ff49c"
-              type="text"
-              value={editData.name}
-              onChange={(e) => setEditData((prev) => ({ ...prev, name: e.target.value }))}
-              className="px-2 py-1 border border-input rounded text-sm" />
-
-                    <input data-ev-id="ev_b1a7527d06"
-              type="text"
-              value={editData.label}
-              onChange={(e) => setEditData((prev) => ({ ...prev, label: e.target.value }))}
-              className="px-2 py-1 border border-input rounded text-sm" />
-
-                    <div data-ev-id="ev_f8f425aaa5" className="flex gap-1">
-                      <button data-ev-id="ev_c6ed45837e"
-                onClick={handleSaveEdit}
-                className="p-1.5 text-green-600 hover:bg-green-50 rounded">
-
-                        <Check className="w-4 h-4" />
-                      </button>
-                      <button data-ev-id="ev_71fe40eb6c"
-                onClick={() => setEditingId(null)}
-                className="p-1.5 text-muted-foreground hover:bg-muted rounded">
-
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </> :
-
-            <>
-                    <span data-ev-id="ev_75f2b724b0" className="font-mono text-sm text-muted-foreground">{func.name}</span>
-                    <span data-ev-id="ev_82c8bda5e8" className="font-medium">{func.label}</span>
-                    <div data-ev-id="ev_5ace4fb5b4" className="flex gap-1">
-                      <button data-ev-id="ev_50c7dec7ea"
-                onClick={() => handleEdit(func)}
-                className="p-1.5 text-muted-foreground hover:bg-muted rounded">
-
-                        <Save className="w-4 h-4" />
-                      </button>
-                      <button data-ev-id="ev_3ad234acea"
-                onClick={() => handleDelete(func.id)}
-                className="p-1.5 text-red-600 hover:bg-red-50 rounded">
-
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </>
-            }
-              </div>
-          )
-          }
+        <div data-ev-id="ev_92c430ec97" className="relative sm:w-64">
+          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input data-ev-id="ev_e7a8c69877" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Funktion oder Person…" className="w-full pl-8 pr-2 py-2 text-sm rounded-lg border border-input bg-card" />
         </div>
       </div>
-    </div>);
+      {addError && <p data-ev-id="ev_e8647ce00b" className="text-sm text-red-600 -mt-2">{addError}</p>}
 
+      {loading ?
+      <div data-ev-id="ev_c22c3d73f2" className="p-8 text-center text-muted-foreground">Laden…</div> :
+
+      <div data-ev-id="ev_a597d0b0e2" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {filtered.map((func) => {
+          const holders = holdersOf(func.name);
+          const rights = FUNCTION_RIGHTS[func.name.toLowerCase()];
+          const editing = editingId === func.id;
+          return (
+            <div data-ev-id="ev_dd4c632463" key={func.id} className="bg-card border border-border rounded-xl p-4 flex flex-col gap-3 hover:shadow-sm transition-shadow">
+                <div data-ev-id="ev_fb5a4a500b" className="flex items-start gap-2">
+                  {editing ?
+                <div data-ev-id="ev_8d5d8b16c7" className="flex-1 flex gap-1">
+                      <input data-ev-id="ev_bb3c82c862" autoFocus value={editLabel} onChange={(e) => setEditLabel(e.target.value)} onKeyDown={(e) => {if (e.key === 'Enter') handleSaveEdit(func.id);if (e.key === 'Escape') setEditingId(null);}} className="flex-1 min-w-0 px-2 py-1 border border-input rounded text-sm" />
+                      <button data-ev-id="ev_1e5edd758d" onClick={() => handleSaveEdit(func.id)} className="p-1.5 text-green-600 hover:bg-green-50 rounded" aria-label="Speichern"><Check className="w-4 h-4" /></button>
+                      <button data-ev-id="ev_7b9a5ab6e9" onClick={() => setEditingId(null)} className="p-1.5 text-muted-foreground hover:bg-muted rounded" aria-label="Abbrechen"><X className="w-4 h-4" /></button>
+                    </div> :
+
+                <>
+                      <div data-ev-id="ev_aa31fde646" className="flex-1 min-w-0">
+                        <p data-ev-id="ev_8cfcd1ea9c" className="font-semibold text-foreground truncate">{func.label}</p>
+                        <p data-ev-id="ev_872260ba33" className="text-xs text-muted-foreground">{holders.length} {holders.length === 1 ? 'Person' : 'Personen'}</p>
+                      </div>
+                      <button data-ev-id="ev_3255ad6aa3" onClick={() => {setEditingId(func.id);setEditLabel(func.label);}} className="p-1.5 text-muted-foreground hover:bg-muted rounded" aria-label="Umbenennen" title="Umbenennen"><Pencil className="w-4 h-4" /></button>
+                      <button data-ev-id="ev_4d7155881c" onClick={() => handleDelete(func)} className="p-1.5 text-red-600 hover:bg-red-50 rounded" aria-label="Löschen" title="Löschen"><Trash2 className="w-4 h-4" /></button>
+                    </>
+                }
+                </div>
+
+                <div data-ev-id="ev_3249cf8748" className="flex flex-col gap-1.5">
+                  {holders.length === 0 ?
+                <p data-ev-id="ev_07538a2dbc" className="text-sm text-muted-foreground italic">Niemand zugewiesen</p> :
+                holders.slice(0, 4).map((h) =>
+                <div data-ev-id="ev_9d5198f179" key={h.id} className="flex items-center gap-2 text-sm">
+                        <span data-ev-id="ev_f41a650f7f" className="w-7 h-7 rounded-full bg-primary/10 text-primary text-xs font-semibold flex items-center justify-center">{initials(h.full_name)}</span>
+                        <span data-ev-id="ev_0d7152a493" className="truncate">{h.full_name}</span>
+                      </div>
+                )}
+                  {holders.length > 4 && <p data-ev-id="ev_dab1089895" className="text-xs text-muted-foreground">+ {holders.length - 4} weitere</p>}
+                </div>
+
+                {rights &&
+              <div data-ev-id="ev_12af743dbb" className="mt-auto rounded-lg bg-primary/5 px-3 py-2 text-xs text-primary flex gap-2">
+                    <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span data-ev-id="ev_087f6b6e45"><span data-ev-id="ev_4aceccf085" className="font-medium">gibt Rechte:</span> {rights.join(', ')}</span>
+                  </div>
+              }
+              </div>);
+        })}
+          {filtered.length === 0 && <p data-ev-id="ev_b3b4683f2b" className="text-muted-foreground">Keine Funktion gefunden.</p>}
+        </div>
+      }
+    </div>);
 }

@@ -1,37 +1,37 @@
 {
-  "summary": "Einstellungen & Zugriffsrechte überarbeiten",
+  "summary": "Einstellungen-Bereiche nach Entwürfen umbauen",
   "todos": [
     {
       "id": 1,
-      "description": "Bestehende Einstellungen & Rechte analysieren",
+      "description": "Bestehende Bereiche analysieren",
       "files": [],
       "status": "complete"
     },
     {
       "id": 2,
-      "description": "Rechte-Korrekturen Teilnahmen (Dashboard + Datenbank)",
+      "description": "Funktionen als Kacheln + Doppelte zusammenführen",
       "files": [],
       "status": "complete"
     },
     {
       "id": 3,
-      "description": "Einstellungs-Startseite mit Suche und Kacheln",
+      "description": "Mitglieder: Liste mit Seitenpanel",
       "files": [],
       "status": "complete"
     },
     {
       "id": 4,
-      "description": "Zugriffsrechte: Matrix, Personenansicht, Speichern-Leiste",
+      "description": "Module pro Rolle in Zugriffsrechte, E-Mail-Empfänger",
       "files": [],
       "status": "complete"
     },
     {
       "id": 5,
-      "description": "Prüfen",
+      "description": "Problemberichte: Sortierung, Zuständig, Schnellknöpfe",
       "files": [],
       "status": "complete"
     }
   ],
-  "createdAt": "2026-12-28T10:33:20.290Z",
-  "updatedAt": "2026-12-28T10:38:02.338Z"
+  "createdAt": "2026-12-28T11:01:43.914Z",
+  "updatedAt": "2026-12-28T11:07:55.058Z"
 }

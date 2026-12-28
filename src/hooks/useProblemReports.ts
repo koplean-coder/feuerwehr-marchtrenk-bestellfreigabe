@@ -20,6 +20,7 @@ export interface ProblemReport {
   tester_feedback_at: string | null;
   resolved_by: string | null;
   resolved_at: string | null;
+  assigned_to?: string | null;
   created_at: string;
   updated_at: string;
   // Joined fields
@@ -123,7 +124,7 @@ export function useProblemReports() {
 
   const updateReport = async (
     reportId: string,
-    updates: Partial<Pick<ProblemReport, 'status' | 'admin_notes' | 'priority'>>
+    updates: Partial<Pick<ProblemReport, 'status' | 'admin_notes' | 'priority' | 'assigned_to'>>
   ): Promise<{ success: boolean; error?: string }> => {
     if (!supabase || !user || !canManageReports) {
       return { success: false, error: 'Keine Berechtigung' };

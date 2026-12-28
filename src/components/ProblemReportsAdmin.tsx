@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 import { useProblemReports, type ProblemReport } from '@/hooks/useProblemReports';
 import { useSettings } from '@/hooks/useSettings';
+import { useProfiles } from '@/hooks/useProfiles';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   AlertTriangle,
   CheckCircle,
@@ -39,9 +41,14 @@ const;
 export function ProblemReportsAdmin() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { reports, loading, canManageReports, updateReport } = useProblemReports();
+  const { user } = useAuth();
+  const myId = user?.id;
   const { problemReportEnabled, updateProblemReportEnabled } = useSettings();
   const [expandedReport, setExpandedReport] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<'status' | 'priority' | 'date'>('status');
+  const [onlyMine, setOnlyMine] = useState(false);
+  const { profiles } = useProfiles();
 
   // URL-Parameter für direktes Öffnen eines Problems
   useEffect(() => {
@@ -75,25 +82,30 @@ export function ProblemReportsAdmin() {
   }
 
   // Sortierung: Offene/In Bearbeitung zuerst, dann nach Datum (neueste zuerst)
+  const priorityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+  const statusOrder: Record<string, number> = { open: 0, in_progress: 1, testing: 2, resolved: 3, wont_fix: 4 };
   const sortedReports = [...reports].sort((a, b) => {
-    // Status-Priorität: open > in_progress > resolved > wont_fix
-    const statusOrder: Record<string, number> = {
-      'open': 0,
-      'in_progress': 1,
-      'testing': 2,
-      'resolved': 3,
-      'wont_fix': 4
-    };
-    const statusDiff = (statusOrder[a.status] ?? 99) - (statusOrder[b.status] ?? 99);
-    if (statusDiff !== 0) return statusDiff;
-
-    // Innerhalb gleichen Status: nach Datum (neueste zuerst)
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    const byDate = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    if (sortBy === 'date') return byDate;
+    if (sortBy === 'priority') {
+      const d = (priorityOrder[a.priority] ?? 9) - (priorityOrder[b.priority] ?? 9);
+      return d !== 0 ? d : byDate;
+    }
+    const d = (statusOrder[a.status] ?? 99) - (statusOrder[b.status] ?? 99);
+    if (d !== 0) return d;
+    const pd = (priorityOrder[a.priority] ?? 9) - (priorityOrder[b.priority] ?? 9);
+    return pd !== 0 ? pd : byDate;
   });
 
-  const filteredReports = statusFilter === 'all' ?
-  sortedReports :
-  sortedReports.filter((r) => r.status === statusFilter);
+  const filteredReports = sortedReports.
+  filter((r) => statusFilter === 'all' || r.status === statusFilter).
+  filter((r) => !onlyMine || r.assigned_to === myId);
+  const managers = profiles.filter((p) => p.is_active !== false && (p.role === 'admin' || p.role === 'kommandant'));
+  const nameOf = (id?: string | null) => profiles.find((p) => p.id === id)?.full_name;
+
+  const handleAssign = async (reportId: string, userId: string) => {
+    await updateReport(reportId, { assigned_to: userId || null });
+  };
 
   const handleStatusChange = async (reportId: string, newStatus: ProblemReport['status']) => {
     await updateReport(reportId, { status: newStatus });
@@ -167,19 +179,19 @@ export function ProblemReportsAdmin() {
 
       {/* Stats */}
       <div data-ev-id="ev_8c702ccf78" className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div data-ev-id="ev_f7f38aa3ad" className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+        <div data-ev-id="ev_f7f38aa3ad" role="button" onClick={() => setStatusFilter(statusFilter === 'open' ? 'all' : 'open')} className={`p-4 bg-yellow-50 border border-yellow-200 rounded-lg cursor-pointer transition-shadow hover:shadow-sm ${statusFilter === 'open' ? 'ring-2 ring-primary ring-offset-1' : ''}`}>
           <div data-ev-id="ev_78913580e3" className="text-2xl font-bold text-yellow-700">{openCount}</div>
           <div data-ev-id="ev_39f2f09dac" className="text-sm text-yellow-600">Offen</div>
         </div>
-        <div data-ev-id="ev_30a25147e6" className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+        <div data-ev-id="ev_30a25147e6" role="button" onClick={() => setStatusFilter(statusFilter === 'in_progress' ? 'all' : 'in_progress')} className={`p-4 bg-blue-50 border border-blue-200 rounded-lg cursor-pointer transition-shadow hover:shadow-sm ${statusFilter === 'in_progress' ? 'ring-2 ring-primary ring-offset-1' : ''}`}>
           <div data-ev-id="ev_3ad65f3e1e" className="text-2xl font-bold text-blue-700">{inProgressCount}</div>
           <div data-ev-id="ev_52467e5d67" className="text-sm text-blue-600">In Bearbeitung</div>
         </div>
-        <div data-ev-id="ev_43dd6e7348" className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+        <div data-ev-id="ev_43dd6e7348" role="button" onClick={() => setStatusFilter(statusFilter === 'testing' ? 'all' : 'testing')} className={`p-4 bg-purple-50 border border-purple-200 rounded-lg cursor-pointer transition-shadow hover:shadow-sm ${statusFilter === 'testing' ? 'ring-2 ring-primary ring-offset-1' : ''}`}>
           <div data-ev-id="ev_854b1e1265" className="text-2xl font-bold text-purple-700">{testingCount}</div>
           <div data-ev-id="ev_c41f69b42b" className="text-sm text-purple-600">Im Test (wartet auf Melder)</div>
         </div>
-        <div data-ev-id="ev_564fefe1c1" className="p-4 bg-green-50 border border-green-200 rounded-lg">
+        <div data-ev-id="ev_564fefe1c1" role="button" onClick={() => setStatusFilter(statusFilter === 'resolved' ? 'all' : 'resolved')} className={`p-4 bg-green-50 border border-green-200 rounded-lg cursor-pointer transition-shadow hover:shadow-sm ${statusFilter === 'resolved' ? 'ring-2 ring-primary ring-offset-1' : ''}`}>
           <div data-ev-id="ev_b9ffff9ee4" className="text-2xl font-bold text-green-700">{resolvedCount}</div>
           <div data-ev-id="ev_aeae84d31b" className="text-sm text-green-600">Behoben</div>
         </div>
@@ -214,6 +226,21 @@ export function ProblemReportsAdmin() {
             </button>);
 
         })}
+      </div>
+
+      <div data-ev-id="ev_257cf09b59" className="flex flex-wrap items-center gap-3 -mt-2">
+        <label data-ev-id="ev_9e70d321c8" className="flex items-center gap-2 text-sm text-muted-foreground">
+          Sortieren:
+          <select data-ev-id="ev_783254d5b4" value={sortBy} onChange={(e) => setSortBy(e.target.value as 'status' | 'priority' | 'date')} className="px-2 py-1.5 rounded-lg border border-input bg-card text-sm text-foreground">
+            <option data-ev-id="ev_112f9cc051" value="status">Status, dann Priorität</option>
+            <option data-ev-id="ev_46b32435f5" value="priority">Priorität</option>
+            <option data-ev-id="ev_a9011cbbee" value="date">Neueste zuerst</option>
+          </select>
+        </label>
+        <label data-ev-id="ev_6afd458507" className="flex items-center gap-2 text-sm cursor-pointer">
+          <input data-ev-id="ev_242f342637" type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="w-4 h-4" />
+          Nur mir zugewiesen
+        </label>
       </div>
 
       {/* Reports List */}
@@ -262,6 +289,26 @@ export function ProblemReportsAdmin() {
                       <p data-ev-id="ev_39196d715d" className="text-sm text-muted-foreground mt-1 line-clamp-2">
                         {report.description}
                       </p>
+                      <div data-ev-id="ev_79db60d2b9" className="flex flex-wrap items-center gap-2 mt-3" onClick={(e) => e.stopPropagation()}>
+                        <select data-ev-id="ev_fe00eb4d3a"
+                          value={report.assigned_to || ''}
+                          onChange={(e) => handleAssign(report.id, e.target.value)}
+                          aria-label="Zuständig"
+                          className="px-2 py-1 rounded-md border border-input bg-background text-xs">
+                          <option data-ev-id="ev_7d71b24606" value="">Zuständig: niemand</option>
+                          {managers.map((m) => <option data-ev-id="ev_34ec43ec29" key={m.id} value={m.id}>Zuständig: {m.full_name}</option>)}
+                          {report.assigned_to && !managers.some((m) => m.id === report.assigned_to) && <option data-ev-id="ev_2ec29c5f9a" value={report.assigned_to}>Zuständig: {nameOf(report.assigned_to) || 'Unbekannt'}</option>}
+                        </select>
+                        {report.status !== 'in_progress' && report.status !== 'resolved' &&
+                        <button data-ev-id="ev_8057fe20c8" onClick={() => handleStatusChange(report.id, 'in_progress')} className="px-2 py-1 rounded-md text-xs bg-blue-50 text-blue-700 hover:bg-blue-100">In Bearbeitung</button>
+                        }
+                        {report.status !== 'testing' && report.status !== 'resolved' &&
+                        <button data-ev-id="ev_4f946b04ac" onClick={() => handleStatusChange(report.id, 'testing')} className="px-2 py-1 rounded-md text-xs bg-purple-50 text-purple-700 hover:bg-purple-100">Zum Test</button>
+                        }
+                        {report.status !== 'resolved' &&
+                        <button data-ev-id="ev_2638bffe78" onClick={() => handleStatusChange(report.id, 'resolved')} className="px-2 py-1 rounded-md text-xs bg-green-50 text-green-700 hover:bg-green-100 flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Behoben</button>
+                        }
+                      </div>
                     </div>
                     <div data-ev-id="ev_d18d0dbe07" className="flex items-center gap-3">
                       <div data-ev-id="ev_aef3f91b6d" className="text-right text-xs text-muted-foreground">

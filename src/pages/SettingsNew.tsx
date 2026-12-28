@@ -182,6 +182,8 @@ export default function SettingsNew() {
       case 'email-empfaenger':
         return (
           <EmailEmpfaengerSection
+            key={`${settings.notificationEmail}|${settings.schriftfuehrerEmail}|${settings.kassierEmail}`}
+            profiles={profiles}
             notificationEmail={settings.notificationEmail}
             schriftfuehrerEmail={settings.schriftfuehrerEmail}
             kassierEmail={settings.kassierEmail}
@@ -257,6 +259,9 @@ export default function SettingsNew() {
         return (
           <FunktionenSection
             functions={functions}
+            profiles={profiles}
+            updateProfile={updateProfile}
+            refetchProfiles={refetchProfiles}
             addFunction={addFunction}
             updateFunction={updateFunction}
             deleteFunction={deleteFunction}
