@@ -335,6 +335,11 @@ export function useEventParticipations() {
         .eq('id', id)
         .single();
 
+      if (entryData?.created_by === user.id) {
+        alert('Eigene Anträge können nicht selbst genehmigt werden. Bitte von einer anderen berechtigten Person genehmigen lassen.');
+        return;
+      }
+
       const { error: updateError } = await supabase
         .from('event_participations')
         .update({

@@ -764,7 +764,8 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                       </div>
                     </div>
                     <div data-ev-id="ev_6d03865529" className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      {canApprove && <>
+                      {canApprove && entry.created_by === user?.id && <span data-ev-id="ev_00bce891b7" className="text-xs text-muted-foreground">Eigener Antrag – Freigabe durch andere Person</span>}
+                      {canApprove && entry.created_by !== user?.id && <>
                         <button data-ev-id="ev_03ae764eba" onClick={() => handleApproveEntry(entry.id)} className="p-2 hover:bg-green-100 rounded-lg transition-colors text-green-600" title="Genehmigen"><CheckCircle className="w-4 h-4" /></button>
                         <button data-ev-id="ev_679cb62241" onClick={() => openRejectModal(entry)} className="p-2 hover:bg-red-100 rounded-lg transition-colors text-red-600" title="Ablehnen"><XCircle className="w-4 h-4" /></button>
                       </>}
@@ -1002,7 +1003,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                                 </button>
                               </>
                       }
-                            {entry.status === 'submitted' && canApprove &&
+                            {entry.status === 'submitted' && canApprove && entry.created_by !== user?.id &&
                       <>
                                 <button data-ev-id="ev_5c030b77a1"
                         onClick={() => handleApproveEntry(entry.id)}

@@ -909,6 +909,8 @@ export default function Antragsformulare() {
                               {getProfileName(entry.created_by)} • {formatCurrencyOverview(entry.estimated_costs)}
                             </div>
                           </div>
+                          {entry.created_by === profile?.id ?
+                          <span data-ev-id="ev_1b71d325fd" className="text-xs text-muted-foreground">Eigener Antrag – Freigabe durch andere Person</span> :
                           <div data-ev-id="ev_2a1b636270" className="flex gap-1">
                             <button data-ev-id="ev_ec204c7d8c"
                       onClick={async () => {
@@ -934,6 +936,7 @@ export default function Antragsformulare() {
                               <XCircle className="w-4 h-4" />
                             </button>
                           </div>
+                          }
                         </div>
                       </div>
                 )}
