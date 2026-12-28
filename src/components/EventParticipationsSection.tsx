@@ -36,7 +36,8 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     deleteEventParticipation,
     confirmAmount,
     refetch,
-    createPaymentOrderForApprovedParticipation
+    createPaymentOrderForApprovedParticipation,
+    setPaymentSettledExternally
   } = useEventParticipations();
   const { paymentOrders, refetch: refetchPaymentOrders } = usePaymentOrders();
   const { profiles } = useProfiles();
@@ -1534,7 +1535,19 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
 
                 creating={creatingPaymentOrder}
 
-                onCreate={() => handleCreatePaymentOrderForEntry(selectedEntry)} />
+                onCreate={() => handleCreatePaymentOrderForEntry(selectedEntry)}
+
+                onSetSettled={async (settled) => {
+                  if (settled) {
+                    const note = window.prompt('Als bereits erledigt markieren (keine Auszahlung über das Portal).\nOptionaler Hinweis, z. B. „bar bezahlt am …“:', '');
+                    if (note === null) return;
+                    if (await setPaymentSettledExternally(selectedEntry.id, true, note)) {
+                      setSelectedEntry({ ...selectedEntry, payment_settled_externally: true, payment_settled_note: note.trim() || 'Bereits außerhalb des Portals erledigt', payment_settled_by: user?.id ?? null, payment_settled_at: new Date().toISOString() });
+                    }
+                  } else if (await setPaymentSettledExternally(selectedEntry.id, false)) {
+                    setSelectedEntry({ ...selectedEntry, payment_settled_externally: false, payment_settled_note: null, payment_settled_by: null, payment_settled_at: null });
+                  }
+                }} />
 
 
               <div data-ev-id="ev_bf9c8682a0" className="pt-4 border-t border-border space-y-2">

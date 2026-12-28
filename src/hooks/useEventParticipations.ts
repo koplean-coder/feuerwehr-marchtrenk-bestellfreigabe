@@ -52,6 +52,11 @@ export interface EventParticipation {
   reapproved_at: string | null;
   // Email status tracking
   email_status: 'none' | 'sent' | 'failed' | 'partial';
+  // Auszahlung außerhalb des Portals erledigt
+  payment_settled_externally: boolean;
+  payment_settled_note: string | null;
+  payment_settled_by: string | null;
+  payment_settled_at: string | null;
 }
 
 export interface EventParticipationInsert {
@@ -702,7 +707,28 @@ export function useEventParticipations() {
     }
   };
 
+  const setPaymentSettledExternally = async (id: string, settled: boolean, note?: string) => {
+    if (!supabase || !user) return false;
+    const { error: updError } = await supabase
+      .from('event_participations')
+      .update({
+        payment_settled_externally: settled,
+        payment_settled_note: settled ? (note?.trim() || 'Bereits außerhalb des Portals erledigt') : null,
+        payment_settled_by: settled ? user.id : null,
+        payment_settled_at: settled ? new Date().toISOString() : null,
+      })
+      .eq('id', id);
+    if (updError) {
+      console.error('Error updating settled flag:', updError);
+      alert('Fehler beim Speichern: ' + updError.message);
+      return false;
+    }
+    await fetchEventParticipations();
+    return true;
+  };
+
   return {
+    setPaymentSettledExternally,
     eventParticipations,
     loading,
     error,

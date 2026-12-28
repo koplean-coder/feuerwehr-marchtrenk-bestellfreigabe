@@ -78,7 +78,7 @@ export default function Antragsformulare() {
       paymentOrders.filter((o) => o.status !== 'rejected' && o.linked_event_participation_id).map((o) => o.linked_event_participation_id)
     );
     return eventParticipations
-      .filter((p) => p.status === 'approved' && approvedAmountOf(p) > 0 && !linked.has(p.id))
+      .filter((p) => p.status === 'approved' && !p.payment_settled_externally && approvedAmountOf(p) > 0 && !linked.has(p.id))
       .sort((a, b) => (b.approved_at || '').localeCompare(a.approved_at || ''));
   }, [eventParticipations, paymentOrders]);
   const linkedParticipation = !editingOrderId && formData.linked_event_participation_id

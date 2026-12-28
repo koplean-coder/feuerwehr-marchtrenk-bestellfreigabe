@@ -745,6 +745,10 @@ export type Database = {
           overnight_required: boolean | null
           payment_details_accepted: boolean | null
           payment_method: string | null
+          payment_settled_at: string | null
+          payment_settled_by: string | null
+          payment_settled_externally: boolean
+          payment_settled_note: string | null
           reapproved_at: string | null
           reapproved_by: string | null
           reference_number: string
@@ -785,6 +789,10 @@ export type Database = {
           overnight_required?: boolean | null
           payment_details_accepted?: boolean | null
           payment_method?: string | null
+          payment_settled_at?: string | null
+          payment_settled_by?: string | null
+          payment_settled_externally?: boolean
+          payment_settled_note?: string | null
           reapproved_at?: string | null
           reapproved_by?: string | null
           reference_number: string
@@ -824,6 +832,10 @@ export type Database = {
           overnight_required?: boolean | null
           payment_details_accepted?: boolean | null
           payment_method?: string | null
+          payment_settled_at?: string | null
+          payment_settled_by?: string | null
+          payment_settled_externally?: boolean
+          payment_settled_note?: string | null
           reapproved_at?: string | null
           reapproved_by?: string | null
           reference_number?: string
@@ -836,7 +848,15 @@ export type Database = {
           transport_type?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "event_participations_payment_settled_by_fkey"
+            columns: ["payment_settled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       expense_categories: {
         Row: {
