@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Briefcase, Plus, Pencil, Trash2, Check, X, AlertTriangle, Lock, Search, Loader2 } from 'lucide-react';
+import { Briefcase, Plus, Pencil, Trash2, Check, X, AlertTriangle, Lock, Search, Loader2, UserPlus, SlidersHorizontal } from 'lucide-react';
+import { useModulePermissions, ALL_MODULES } from '@/hooks/useModulePermissions';
+import { ModuleRightsEditor } from '../ModuleRightsEditor';
 import { SectionHeader } from '../SettingsContent';
 import { FUNCTION_RIGHTS, initials } from '../functionRights';
 
@@ -45,6 +47,20 @@ export function FunktionenSection({
   const [mergeLabel, setMergeLabel] = useState<string | null>(null);
   const [mergeTarget, setMergeTarget] = useState('');
   const [merging, setMerging] = useState(false);
+  const [editRights, setEditRights] = useState<'__standard' | FunctionDef | null>(null);
+  const { standardKeys, modulesOfFunction, setFunctionModules, updatePermission } = useModulePermissions();
+  const moduleLabel = (k: string) => ALL_MODULES.find((m) => m.key === k)?.label || k;
+
+  const saveStandard = async (keys: string[]) => {
+    for (const m of ALL_MODULES) {
+      const want = keys.includes(m.key);
+      if (want !== standardKeys.includes(m.key)) {
+        const { error } = await updatePermission(m.key, want);
+        if (error) return { error };
+      }
+    }
+    return { error: null };
+  };
 
   const holdersOf = (key: string) => profiles.filter((p) => (p.functions || []).includes(key));
 
@@ -173,6 +189,22 @@ export function FunktionenSection({
       <div data-ev-id="ev_c22c3d73f2" className="p-8 text-center text-muted-foreground">Laden…</div> :
 
       <div data-ev-id="ev_a597d0b0e2" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div data-ev-id="ev_916544908f" className="bg-primary/5 border-2 border-primary/30 rounded-xl p-4 flex flex-col gap-3">
+            <div data-ev-id="ev_935d5f669c" className="flex items-start gap-3">
+              <span data-ev-id="ev_795cc1a0b2" className="w-9 h-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0"><UserPlus className="w-5 h-5" /></span>
+              <div data-ev-id="ev_b71959d05f" className="flex-1 min-w-0">
+                <p data-ev-id="ev_c583f270c8" className="font-semibold">Neue Mitglieder · Standardrechte</p>
+                <p data-ev-id="ev_eb4ad081a8" className="text-xs text-muted-foreground">Gilt für jede neue Anmeldung und alle Personen mit Rolle Mitglied oder Nutzer</p>
+              </div>
+            </div>
+            <div data-ev-id="ev_6400a8c95f" className="flex flex-wrap gap-1">
+              {standardKeys.length === 0 ? <span data-ev-id="ev_5276f067da" className="text-sm text-muted-foreground italic">Nur Dashboard & Anleitung</span> :
+              standardKeys.map((k) => <span data-ev-id="ev_29fd243f7b" key={k} className="text-xs px-2 py-0.5 rounded bg-card border border-primary/20 text-primary">{moduleLabel(k)}</span>)}
+            </div>
+            <button data-ev-id="ev_f6fc1c9d26" onClick={() => setEditRights('__standard')} className="mt-auto self-start px-3 py-1.5 text-sm rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5">
+              <SlidersHorizontal className="w-4 h-4" /> Standardrechte festlegen
+            </button>
+          </div>
           {filtered.map((func) => {
           const holders = holdersOf(func.name);
           const rights = FUNCTION_RIGHTS[func.name.toLowerCase()];
@@ -209,9 +241,18 @@ export function FunktionenSection({
                 )}
                   {holders.length > 4 && <p data-ev-id="ev_dab1089895" className="text-xs text-muted-foreground">+ {holders.length - 4} weitere</p>}
                 </div>
+                <div data-ev-id="ev_5334b811f7" className="flex flex-col gap-1.5 mt-auto">
+                  <div data-ev-id="ev_e2a5d290e6" className="flex flex-wrap gap-1">
+                    {modulesOfFunction(func.name).filter((k) => !standardKeys.includes(k)).map((k) => <span data-ev-id="ev_32c0472429" key={k} className="text-xs px-1.5 py-0.5 rounded bg-muted text-foreground/80">+ {moduleLabel(k)}</span>)}
+                  </div>
+                  <button data-ev-id="ev_f4e829a9e6" onClick={() => setEditRights(func)} className="self-start text-sm text-primary hover:underline flex items-center gap-1.5">
+                    <SlidersHorizontal className="w-3.5 h-3.5" /> Rechte festlegen
+                  </button>
+                </div>
+
 
                 {rights &&
-              <div data-ev-id="ev_12af743dbb" className="mt-auto rounded-lg bg-primary/5 px-3 py-2 text-xs text-primary flex gap-2">
+              <div data-ev-id="ev_12af743dbb" className="rounded-lg bg-primary/5 px-3 py-2 text-xs text-primary flex gap-2">
                     <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span data-ev-id="ev_087f6b6e45"><span data-ev-id="ev_4aceccf085" className="font-medium">gibt Rechte:</span> {rights.join(', ')}</span>
                   </div>
@@ -220,6 +261,24 @@ export function FunktionenSection({
         })}
           {filtered.length === 0 && <p data-ev-id="ev_b3b4683f2b" className="text-muted-foreground">Keine Funktion gefunden.</p>}
         </div>
+      }
+
+      {editRights === '__standard' &&
+      <ModuleRightsEditor
+        title="Standardrechte für neue Mitglieder"
+        subtitle="Was jede neu angemeldete Person sowie alle Mitglieder und Nutzer ohne weitere Funktion sehen."
+        initial={standardKeys}
+        onSave={saveStandard}
+        onClose={() => setEditRights(null)} />
+      }
+      {editRights && editRights !== '__standard' &&
+      <ModuleRightsEditor
+        title={`Rechte der Funktion „${editRights.label}“`}
+        subtitle="Kommt zu den Standardrechten dazu. Wirkt für Personen mit Rolle Mitglied oder Nutzer – Bereichsleiter, Kommandant und Admin sehen ohnehin alles."
+        initial={Array.from(new Set([...modulesOfFunction(editRights.name), ...standardKeys]))}
+        fixedRights={FUNCTION_RIGHTS[editRights.name.toLowerCase()]}
+        onSave={(keys) => setFunctionModules(editRights.name, keys.filter((k) => !standardKeys.includes(k)))}
+        onClose={() => setEditRights(null)} />
       }
     </div>);
 }

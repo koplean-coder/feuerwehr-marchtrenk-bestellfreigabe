@@ -13,8 +13,8 @@ export const ROLE_RIGHTS: Record<string, string[]> = {
   admin: ['Vollzugriff auf alle Bereiche und Einstellungen'],
   kommandant: ['Vollzugriff auf alle Bereiche und Einstellungen', 'Anträge & Teilnahmen genehmigen'],
   bereichsleiter: ['Alle Module im Menü', 'Bestellungen des Bereichs freigeben'],
-  mitglied: ['Alle Module im Menü'],
-  nutzer: ['Module laut „Module pro Rolle“']
+  mitglied: ['Standardrechte + Module der eigenen Funktionen'],
+  nutzer: ['Standardrechte + Module der eigenen Funktionen']
 };
 
 export function rightsForFunctions(functions: string[] | null | undefined): {fn: string;rights: string[];}[] {

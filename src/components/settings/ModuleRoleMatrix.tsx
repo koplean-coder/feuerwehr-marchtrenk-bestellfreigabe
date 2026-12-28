@@ -5,8 +5,7 @@ import { useModulePermissions, MODULE_DEFINITIONS } from '@/hooks/useModulePermi
 const FIXED_ROLES = [
 { id: 'admin', label: 'Admin' },
 { id: 'kommandant', label: 'Kommandant' },
-{ id: 'bereichsleiter', label: 'Bereichsleiter' },
-{ id: 'mitglied', label: 'Mitglied' }];
+{ id: 'bereichsleiter', label: 'Bereichsleiter' }];
 
 const GROUPS = [
 { key: 'navigation' as const, label: 'Hauptmenü' },
@@ -46,7 +45,7 @@ export function ModuleRoleMatrix() {
     <div data-ev-id="ev_20e659fa08" className="flex flex-col gap-3">
       <div data-ev-id="ev_a1669089f1" className="flex items-start gap-2 text-xs text-muted-foreground">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
-        <p data-ev-id="ev_17bb2c8bc8">Einstellbar ist die Rolle <strong data-ev-id="ev_08c3259036">Nutzer</strong> (selbst registrierte Personen). Bei allen anderen Rollen <Lock className="inline w-3 h-3" /> regelt sich der Zugriff automatisch über Rolle, Funktion bzw. die Zugriffsrechte.</p>
+        <p data-ev-id="ev_17bb2c8bc8">Die Spalte <strong data-ev-id="ev_deb617f1b4">Standard</strong> gilt für jede neue Anmeldung sowie alle Personen mit Rolle Mitglied oder Nutzer. Zusätzliche Module pro Funktion legst du unter Einstellungen → Funktionen fest. Admin, Kommandant und Bereichsleiter <Lock className="inline w-3 h-3" /> sehen automatisch alles.</p>
       </div>
 
       <div data-ev-id="ev_f22ed7e351" className="bg-card border border-border rounded-xl overflow-auto">
@@ -55,7 +54,7 @@ export function ModuleRoleMatrix() {
             <tr data-ev-id="ev_8ef1c7886b" className="bg-muted/40">
               <th data-ev-id="ev_1136a15057" className="text-left px-4 py-2.5 font-semibold border-b border-border min-w-[220px]">Modul</th>
               {FIXED_ROLES.map((r) => <th data-ev-id="ev_8a6cc0bde1" key={r.id} className="px-3 py-2.5 font-medium text-muted-foreground border-b border-border whitespace-nowrap">{r.label}</th>)}
-              <th data-ev-id="ev_e0f5a62f35" className="px-3 py-2.5 font-semibold text-primary border-b border-border bg-primary/5">Nutzer</th>
+              <th data-ev-id="ev_e0f5a62f35" className="px-3 py-2.5 font-semibold text-primary border-b border-border bg-primary/5">Standard<span data-ev-id="ev_3e2bbfb024" className="block text-[10px] font-normal text-muted-foreground">Mitglied & Nutzer</span></th>
             </tr>
           </thead>
           <tbody data-ev-id="ev_cb576b057a">
@@ -82,7 +81,7 @@ export function ModuleRoleMatrix() {
                         <button data-ev-id="ev_f3a117774a"
                       onClick={() => toggle(m.key)}
                       aria-pressed={on}
-                      aria-label={`${m.label} für Nutzer ${on ? 'entziehen' : 'erlauben'}`}
+                      aria-label={`${m.label} als Standard ${on ? 'entziehen' : 'erlauben'}`}
                       className={`inline-flex w-7 h-7 items-center justify-center rounded-md border transition-colors ${on ? 'bg-primary border-primary text-primary-foreground' : 'bg-background border-border hover:border-primary'} ${changed ? 'ring-2 ring-amber-400 ring-offset-1' : ''}`}>
                           {on && <Check className="w-4 h-4" />}
                         </button>
