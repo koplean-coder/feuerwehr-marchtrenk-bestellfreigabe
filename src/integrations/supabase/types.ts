@@ -3997,17 +3997,23 @@ export type Database = {
         Row: {
           id: number
           max_vehicle_images_per_month: number
+          no_duplicate_vehicle_per_page: boolean
+          random_vehicle_images: boolean
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           id?: number
           max_vehicle_images_per_month?: number
+          no_duplicate_vehicle_per_page?: boolean
+          random_vehicle_images?: boolean
           updated_at?: string
         }
         Update: {
           id?: number
           max_vehicle_images_per_month?: number
+          no_duplicate_vehicle_per_page?: boolean
+          random_vehicle_images?: boolean
           updated_at?: string
         }
         Relationships: []

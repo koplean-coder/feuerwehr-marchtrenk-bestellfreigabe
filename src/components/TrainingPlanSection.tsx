@@ -697,6 +697,8 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                 tags: tagApi.tags,
                 vehicles: vehicleApi.vehicles,
                 maxImagesPerMonth: vehicleApi.maxImagesPerMonth,
+                randomImages: vehicleApi.randomImages,
+                noDuplicates: vehicleApi.noDuplicates,
               });
 
               // A3 quer – jede Seite im Plakat-Design (max. 3 Monate pro Seite)
@@ -1559,7 +1561,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
             Druckvorschau (A3 Querformat)
           </h3>
 
-          <TrainingPlanPreview sessions={sessions} tags={tagApi.tags} vehicles={vehicleApi.vehicles} maxImagesPerMonth={vehicleApi.maxImagesPerMonth} />
+          <TrainingPlanPreview sessions={sessions} tags={tagApi.tags} vehicles={vehicleApi.vehicles} maxImagesPerMonth={vehicleApi.maxImagesPerMonth} randomImages={vehicleApi.randomImages} noDuplicates={vehicleApi.noDuplicates} />
           
           <p data-ev-id="ev_6e7f80e8a6" className="text-xs text-muted-foreground mt-2">
             * Vorschau der ersten Seite. Pro A3-Seite werden bis zu 3 Monate gedruckt. Gruppen-Tags oben auf ein Übungsthema ziehen oder eine Zeile mit „[Tag]“ beginnen.
@@ -1570,9 +1572,9 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
 
 }
 
-function TrainingPlanPreview({ sessions, tags, vehicles, maxImagesPerMonth }: { sessions: TrainingSession[]; tags: PlanTag[]; vehicles: PlanVehicle[]; maxImagesPerMonth: number }) {
+function TrainingPlanPreview({ sessions, tags, vehicles, maxImagesPerMonth, randomImages, noDuplicates }: { sessions: TrainingSession[]; tags: PlanTag[]; vehicles: PlanVehicle[]; maxImagesPerMonth: number; randomImages: boolean; noDuplicates: boolean }) {
   const printSessions = sessions.filter((s) => !s.isHoliday).map((s) => ({ date: s.date, topic: s.topic }));
-  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions), tags, vehicles, maxImagesPerMonth })[0] ?? '';
+  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions), tags, vehicles, maxImagesPerMonth, randomImages, noDuplicates })[0] ?? '';
   const scale = 0.55;
   return (
     <div data-ev-id="ev_87e9400c09" className="border border-border rounded-lg bg-muted/40 p-3 overflow-auto">

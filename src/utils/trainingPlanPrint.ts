@@ -26,6 +26,41 @@ export interface PlanPageOptions {
   tags?: PlanTag[];
   vehicles?: PlanVehicle[];
   maxImagesPerMonth?: number;
+  /** Zufällige Auswahl der Fahrzeugbilder (stabil je Zeitraum) */
+  randomImages?: boolean;
+  /** Kein Fahrzeug doppelt auf derselben Seite */
+  noDuplicates?: boolean;
+}
+
+/** Deterministischer Zufallsgenerator (mulberry32) */
+function seededRandom(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function shuffle<T>(list: T[], seed: number): T[] {
+  const rnd = seededRandom(seed);
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 const BUILTIN_VEHICLES: Record<string, string> = {
@@ -132,7 +167,8 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
     .map((v) => ({ ...v, src: resolveVehicleImage(v) }))
     .filter((v): v is PlanVehicle & { src: string } => !!v.src);
   const maxImagesPerMonth = Math.max(0, Math.min(5, opts.maxImagesPerMonth ?? 1));
-  let vehicleIdx = 0;
+  const noDuplicates = opts.noDuplicates ?? true;
+  const seedBase = `${opts.subtitle}|${groups[0]?.first.getFullYear() ?? ''}`;
 
   for (let p = 0; p < groups.length; p += MONTHS_PER_PAGE) {
     const chunk = groups.slice(p, p + MONTHS_PER_PAGE);
@@ -149,6 +185,21 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
     const textSize = 19 * Math.max(0.75, k);
     const tagSize = 12 * Math.max(0.8, k);
     let reminderPlaced = false;
+    // Bildquelle je Seite: zufällig (stabil je Zeitraum) oder feste Reihenfolge
+    const pagePool = opts.randomImages ? shuffle(activeVehicles, hashString(`${seedBase}|${p}`)) : activeVehicles;
+    const usedOnPage = new Set<string>();
+    let pageIdx = 0;
+    const nextVehicle = () => {
+      if (pagePool.length === 0) return null;
+      if (!noDuplicates) return pagePool[pageIdx++ % pagePool.length];
+      let pick = pagePool.find((v) => !usedOnPage.has(v.src));
+      if (!pick) {
+        usedOnPage.clear();
+        pick = pagePool[0];
+      }
+      usedOnPage.add(pick.src);
+      return pick;
+    };
 
     const columns = chunk
       .map((g, colIdx) => {
@@ -181,8 +232,7 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
             // Fahrzeugbild nur in einer wirklich freien Zeile in voller Kartengröße
             imagePlaced = true;
             imagesInColumn += 1;
-            const img = activeVehicles[vehicleIdx % activeVehicles.length].src;
-            vehicleIdx += 1;
+            const img = nextVehicle()?.src ?? '';
             cells.push(`
           <div style="height:${cardH}px;display:flex;align-items:center;justify-content:center;">
             <img src="${img}" alt="" style="display:inline-block;height:${cardH}px;max-width:62%;object-fit:contain;" />

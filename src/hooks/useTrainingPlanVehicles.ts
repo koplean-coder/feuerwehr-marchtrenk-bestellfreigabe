@@ -16,6 +16,8 @@ const BUCKET = 'training-plan-vehicles';
 export function useTrainingPlanVehicles() {
   const [vehicles, setVehicles] = useState<PlanVehicleRow[]>([]);
   const [maxImagesPerMonth, setMaxImagesState] = useState(1);
+  const [randomImages, setRandomState] = useState(false);
+  const [noDuplicates, setNoDuplicatesState] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +29,12 @@ export function useTrainingPlanVehicles() {
     ]);
     if (v.error) setError(v.error.message);
     setVehicles((v.data as PlanVehicleRow[]) || []);
-    if (s.data) setMaxImagesState((s.data as { max_vehicle_images_per_month: number }).max_vehicle_images_per_month);
+    if (s.data) {
+      const row = s.data as { max_vehicle_images_per_month: number; random_vehicle_images: boolean; no_duplicate_vehicle_per_page: boolean };
+      setMaxImagesState(row.max_vehicle_images_per_month);
+      setRandomState(row.random_vehicle_images);
+      setNoDuplicatesState(row.no_duplicate_vehicle_per_page);
+    }
     setLoading(false);
   }, []);
 
@@ -91,5 +98,17 @@ export function useTrainingPlanVehicles() {
     return run(supabase.from('training_plan_display_settings').update({ max_vehicle_images_per_month: n }).eq('id', 1));
   };
 
-  return { vehicles, maxImagesPerMonth, loading, error, addVehicle, updateVehicle, deleteVehicle, moveVehicle, uploadImage, setMaxImagesPerMonth };
+  const setRandomImages = (v: boolean) => {
+    if (!supabase) return Promise.resolve(false);
+    setRandomState(v);
+    return run(supabase.from('training_plan_display_settings').update({ random_vehicle_images: v }).eq('id', 1));
+  };
+
+  const setNoDuplicates = (v: boolean) => {
+    if (!supabase) return Promise.resolve(false);
+    setNoDuplicatesState(v);
+    return run(supabase.from('training_plan_display_settings').update({ no_duplicate_vehicle_per_page: v }).eq('id', 1));
+  };
+
+  return { vehicles, maxImagesPerMonth, randomImages, noDuplicates, loading, error, addVehicle, updateVehicle, deleteVehicle, moveVehicle, uploadImage, setMaxImagesPerMonth, setRandomImages, setNoDuplicates };
 }

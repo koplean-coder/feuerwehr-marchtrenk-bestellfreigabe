@@ -131,6 +131,17 @@ export function TrainingPlanVehicleManager({ api }: { api: VehicleApi }) {
         </div>
       </div>
 
+      <div data-ev-id="ev_cd2ab82510" className="flex flex-col gap-2 p-3 rounded-lg border border-border bg-muted/30">
+        <label data-ev-id="ev_5fdbd68bfa" className="flex items-center gap-2 text-sm cursor-pointer">
+          <input data-ev-id="ev_2cf9e513f5" type="checkbox" checked={api.randomImages} onChange={(e) => void api.setRandomImages(e.target.checked)} className="w-4 h-4 accent-[#C8102E]" />
+          <span data-ev-id="ev_16e99b94de"><strong data-ev-id="ev_91f86b39b6">Zufällige Auswahl</strong> – Bilder werden je Zeitraum zufällig aus den sichtbaren Fahrzeugen gewählt (bleibt beim erneuten Öffnen und im PDF gleich).</span>
+        </label>
+        <label data-ev-id="ev_a1d47af889" className="flex items-center gap-2 text-sm cursor-pointer">
+          <input data-ev-id="ev_2bb079e847" type="checkbox" checked={api.noDuplicates} onChange={(e) => void api.setNoDuplicates(e.target.checked)} className="w-4 h-4 accent-[#C8102E]" />
+          <span data-ev-id="ev_94f61332a6"><strong data-ev-id="ev_c5438ef412">Kein Fahrzeug doppelt</strong> auf derselben Seite.</span>
+        </label>
+      </div>
+
       <label data-ev-id="ev_271e249d4e" className="flex items-center gap-2 text-sm">
         Bilder pro Monat:
         <select data-ev-id="ev_fe225e0e26"
