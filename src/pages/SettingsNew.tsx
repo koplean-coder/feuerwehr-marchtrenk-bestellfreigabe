@@ -12,6 +12,9 @@ import { Settings as SettingsIcon } from 'lucide-react';
 
 import { SettingsSidebar } from '@/components/settings/SettingsSidebar';
 import { ZugriffsrechteSection } from '@/components/settings/sections/ZugriffsrechteSection';
+import { UebersichtSection } from '@/components/settings/sections/UebersichtSection';
+import { settingsNavItems, getVisibleSettingsItems } from '@/components/settings/settingsNav';
+import { ArrowLeft } from 'lucide-react';
 import type { SettingsSection } from '@/components/settings/settingsTypes';
 
 // Import existing components
@@ -70,7 +73,7 @@ export default function SettingsNew() {
   // Default section based on permissions
   const getDefaultSection = (): SettingsSection => {
     if (!canAccessSettings && canAdminRentalItems) return 'leihgeraete';
-    return 'freigaben';
+    return 'uebersicht';
   };
 
   const [activeSection, setActiveSection] = useState<SettingsSection>(getDefaultSection());
@@ -79,7 +82,7 @@ export default function SettingsNew() {
   // Handle URL parameter for direct section navigation (e.g., /einstellungen?section=probleme)
   useEffect(() => {
     const sectionParam = searchParams.get('section');
-    const validSections: SettingsSection[] = ['freigaben', 'eskalation', 'erinnerungen', 'pdf', 'email-empfaenger', 'system', 'zugriffsrechte', 'mitglieder', 'funktionen', 'email-vorlagen', 'email-design', 'leihgeraete', 'leihvertraege', 'probleme', 'aufgaben', 'modul-berechtigungen', 'tagesordnung'];
+    const validSections: SettingsSection[] = ['uebersicht', 'freigaben', 'eskalation', 'erinnerungen', 'pdf', 'email-empfaenger', 'system', 'zugriffsrechte', 'mitglieder', 'funktionen', 'email-vorlagen', 'email-design', 'leihgeraete', 'leihvertraege', 'probleme', 'aufgaben', 'modul-berechtigungen', 'tagesordnung'];
     if (sectionParam && validSections.includes(sectionParam as SettingsSection)) {
       setActiveSection(sectionParam as SettingsSection);
       // Clear only the section param, keep other params (e.g., problemId)
@@ -230,6 +233,9 @@ export default function SettingsNew() {
 
 
 
+      case 'uebersicht':
+        return <UebersichtSection items={getVisibleSettingsItems(canAccessSettings, !!canAdminRentalItems)} onOpen={setActiveSection} />;
+
       case 'mitglieder':
         return (
           <MitgliederSection
@@ -324,14 +330,21 @@ export default function SettingsNew() {
           activeSection={activeSection}
           onSectionChange={setActiveSection}
           canAccessSettings={canAccessSettings}
-          canAdminRentalItems={canAdminRentalItems}
+          canAdminRentalItems={!!canAdminRentalItems}
           isAdmin={isAdmin}
           isKommandant={isKommandant} />
 
         
         {/* Main Content */}
         <main data-ev-id="ev_ff9fe751c9" className="flex-1 overflow-y-auto bg-muted/30">
-          <div data-ev-id="ev_ae0550f6c6" className="p-6">
+          <div data-ev-id="ev_ae0550f6c6" className="p-4 sm:p-6">
+            {canAccessSettings && activeSection !== 'uebersicht' &&
+            <div data-ev-id="ev_d6645342f6" className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+              <button data-ev-id="ev_5e5e4ced0f" onClick={() => setActiveSection('uebersicht')} className="flex items-center gap-1 hover:text-primary"><ArrowLeft className="w-4 h-4" /> Einstellungen</button>
+              <span data-ev-id="ev_76d9d8c80d">/</span>
+              <span data-ev-id="ev_66bbb9ec16" className="text-foreground font-medium">{settingsNavItems.find((i) => i.id === activeSection)?.label}</span>
+            </div>
+            }
             {renderContent()}
           </div>
         </main>

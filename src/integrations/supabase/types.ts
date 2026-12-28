@@ -3983,6 +3983,10 @@ export type Database = {
     }
     Functions: {
       can_access_meeting: { Args: { p_meeting_id: string }; Returns: boolean }
+      can_decide_participations: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
       can_manage_meetings: {
         Args: Record<PropertyKey, never>
         Returns: boolean

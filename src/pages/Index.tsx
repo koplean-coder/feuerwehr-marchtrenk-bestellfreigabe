@@ -1501,8 +1501,8 @@ export default function Index() {
           pendingForMe={pendingForMe}
           waitingForBereichsleiter={waitingForBereichsleiter}
           tasks={todoTasks}
-          pendingPaymentOrders={pendingPaymentOrders}
-          pendingEventParticipations={pendingEventParticipations}
+          pendingPaymentOrders={canApproveApplications ? pendingPaymentOrders : []}
+          pendingEventParticipations={canApproveApplications ? pendingEventParticipations.filter((ep) => ep.created_by !== effectiveUserId) : []}
           kassierDraftOrders={kassierDraftOrders}
           kassierApprovedOrders={kassierApprovedOrders}
           markAsPaid={markAsPaid}

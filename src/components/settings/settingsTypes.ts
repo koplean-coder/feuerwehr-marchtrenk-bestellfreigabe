@@ -1,4 +1,5 @@
 export type SettingsSection =
+  | 'uebersicht'
   | 'freigaben'
   | 'eskalation'
   | 'erinnerungen'

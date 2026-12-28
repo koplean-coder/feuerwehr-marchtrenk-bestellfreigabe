@@ -1,31 +1,37 @@
 {
-  "summary": "Altfehler mit echten Auswirkungen beheben",
+  "summary": "Einstellungen & Zugriffsrechte überarbeiten",
   "todos": [
     {
       "id": 1,
-      "description": "Ursachen prüfen (Code vs. Datenbank)",
+      "description": "Bestehende Einstellungen & Rechte analysieren",
       "files": [],
       "status": "complete"
     },
     {
       "id": 2,
-      "description": "Teilnahmen, Meine Aufgaben, Sitzungen korrigieren",
+      "description": "Rechte-Korrekturen Teilnahmen (Dashboard + Datenbank)",
       "files": [],
       "status": "complete"
     },
     {
       "id": 3,
-      "description": "Lieferanten, Leihverträge, Einstellungen korrigieren",
+      "description": "Einstellungs-Startseite mit Suche und Kacheln",
       "files": [],
       "status": "complete"
     },
     {
       "id": 4,
+      "description": "Zugriffsrechte: Matrix, Personenansicht, Speichern-Leiste",
+      "files": [],
+      "status": "complete"
+    },
+    {
+      "id": 5,
       "description": "Prüfen",
       "files": [],
       "status": "complete"
     }
   ],
-  "createdAt": "2026-12-28T10:13:33.298Z",
-  "updatedAt": "2026-12-28T10:16:12.788Z"
+  "createdAt": "2026-12-28T10:33:20.290Z",
+  "updatedAt": "2026-12-28T10:38:02.338Z"
 }

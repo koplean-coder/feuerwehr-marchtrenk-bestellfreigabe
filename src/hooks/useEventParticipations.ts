@@ -218,8 +218,8 @@ export function useEventParticipations() {
         .eq('id', id)
         .single();
 
-      // Wenn der Kommandant selbst einreicht, direkt genehmigen
-      if (isKommandant) {
+      // Kommandant reicht für andere ein → direkt genehmigen; eigene Anträge brauchen Vier-Augen-Freigabe
+      if (isKommandant && entryData?.created_by !== user.id) {
         const { error: approveError } = await supabase
           .from('event_participations')
           .update({
