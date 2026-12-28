@@ -1151,7 +1151,7 @@ export function useMeetingDetail(meetingId: string | undefined) {
   };
 
   // Decision management
-  const addDecision = async (data: Omit<MeetingDecision, 'id' | 'meeting_id' | 'created_at' | 'decided_at'>) => {
+  const addDecision = async (data: Omit<MeetingDecision, 'id' | 'meeting_id' | 'created_at' | 'decided_at' | 'command_decision_item_id' | 'order_id' | 'is_in_register' | 'recused_members' | 'register_added_at'> & Partial<Pick<MeetingDecision, 'command_decision_item_id' | 'order_id' | 'is_in_register' | 'recused_members' | 'register_added_at'>>) => {
     if (!supabase || !meetingId) {
       return { error: new Error('Verbindung zur Datenbank nicht verfügbar') };
     }

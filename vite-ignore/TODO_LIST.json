@@ -1,37 +1,37 @@
 {
-  "summary": "Beschlussregister-Ausbau",
+  "summary": "Offene Punkte von heute abarbeiten",
   "todos": [
     {
       "id": 1,
-      "description": "Datenbank: Kategorien, Sichtbarkeit, Verknüpfungen, Dokumente, Altbestand",
+      "description": "Vorlage am Tagesordnungspunkt bearbeiten + Vorschau bei Umlaufanträgen",
       "files": [],
       "status": "complete"
     },
     {
       "id": 2,
-      "description": "Register: Kategorien-Filter, Archiv, Stimmen nur Kommando, Dokumente, Kette",
+      "description": "Typfehler SitzungDetail beheben",
       "files": [],
-      "status": "complete"
+      "status": "active"
     },
     {
       "id": 3,
-      "description": "Anlegen: Kategorie-Vorschlag, ähnliche Beschlüsse, Dokument-Haken, Text-Fix",
+      "description": "Register-Rechte, Verlauf-Sicherheitslücke, Rechte-Matrix",
       "files": [],
-      "status": "complete"
+      "status": "pending"
     },
     {
       "id": 4,
-      "description": "Altbestand-Import mit Prüfung/Freigabe",
+      "description": "Genehmigen-Knopf absichern + Badge offene Abstimmungen",
       "files": [],
-      "status": "complete"
+      "status": "pending"
     },
     {
       "id": 5,
-      "description": "Prüfung auf Fehler",
+      "description": "Besatzungsliste-Formular + Übungsplan-Design",
       "files": [],
-      "status": "complete"
+      "status": "pending"
     }
   ],
-  "createdAt": "2026-12-28T11:55:17.347Z",
-  "updatedAt": "2026-12-28T12:11:58.598Z"
+  "createdAt": "2026-12-28T13:03:23.202Z",
+  "updatedAt": "2026-12-28T13:04:48.583Z"
 }

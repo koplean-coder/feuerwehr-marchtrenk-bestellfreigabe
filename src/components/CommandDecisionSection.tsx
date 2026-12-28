@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { suggestTitel } from '@/utils/decisionText';
+import { BeschlussVorschau, VorschauToggle } from '@/components/beschluesse/BeschlussVorschau';
+import { useVorschauAnzeige } from '@/hooks/useVorschauAnzeige';
 import { useCommandDecisions, type CommandDecisionWithCreator } from '@/hooks/useCommandDecisions';
 import { useCommandDecisionItems, type ItemWithVotes } from '@/hooks/useCommandDecisionItems';
 import { useAuth } from '@/contexts/AuthContext';
@@ -63,6 +65,8 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
   const [formTitle, setFormTitle] = useState('');
   const [formItems, setFormItems] = useState<ItemFormData[]>([{ description: '' }]);
   const [submitting, setSubmitting] = useState(false);
+  const [vorschauAn, setVorschauAn] = useVorschauAnzeige();
+  const [vorschauPunkt, setVorschauPunkt] = useState(0);
 
   // Items hook for editing
   const { items: existingItems, addItem, updateItem, deleteItem, refetch: refetchItems } =
@@ -688,11 +692,14 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
 
       {/* New/Edit Tab */}
       {activeTab === 'new' &&
-      <div data-ev-id="ev_4e1d1e7108" className="max-w-2xl">
+      <div data-ev-id="ev_4e1d1e7108" className={vorschauAn ? 'grid max-w-6xl gap-6 lg:grid-cols-2' : 'max-w-2xl'}>
           <div data-ev-id="ev_3551c5a30f" className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6">
-            <h2 data-ev-id="ev_600a4a098b" className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-6">
-              {editingDecision ? 'Antrag bearbeiten' : 'Neuen Antrag erstellen'}
-            </h2>
+            <div data-ev-id="ev_umlauf_head" className="mb-6 flex items-center justify-between gap-2">
+              <h2 data-ev-id="ev_600a4a098b" className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+                {editingDecision ? 'Antrag bearbeiten' : 'Neuen Antrag erstellen'}
+              </h2>
+              <VorschauToggle an={vorschauAn} onChange={setVorschauAn} />
+            </div>
 
             <div data-ev-id="ev_6edb02bdd4" className="flex flex-col gap-4">
               <div data-ev-id="ev_e3cb4f5b80">
@@ -813,6 +820,30 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
               </div>
             </div>
           </div>
+          {vorschauAn && (() => {
+          const idx = Math.min(vorschauPunkt, formItems.length - 1);
+          const punkt = formItems[idx];
+          return (
+            <div data-ev-id="ev_umlauf_vorschau" className="flex flex-col gap-2 lg:sticky lg:top-4 lg:self-start">
+                {formItems.length > 1 &&
+              <div data-ev-id="ev_umlauf_vorschau_tabs" className="flex flex-wrap gap-1">
+                    {formItems.map((_, i) =>
+                <button data-ev-id="ev_umlauf_vorschau_tab"
+                key={i}
+                type="button"
+                onClick={() => setVorschauPunkt(i)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium ${i === idx ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300'}`}>
+                        Punkt {i + 1}
+                      </button>
+                )}
+                  </div>
+              }
+                <BeschlussVorschau
+                typ="umlauf"
+                titel={itemTitel(formItems, idx) || formTitle}
+                text={punkt?.description.trim() ? `Das Kommando möge beschließen, ${punkt.description.trim()}` : ''} />
+              </div>);
+        })()}
         </div>
       }
 

@@ -57,7 +57,8 @@ import {
   UserPlus,
   Link2,
   CalendarX,
-  GripVertical } from
+  GripVertical,
+  Pencil } from
 'lucide-react';
 
 type Tab = 'uebersicht' | 'eintraege' | 'beschluesse' | 'register' | 'abschluss';
@@ -278,6 +279,7 @@ export default function SitzungDetail() {
   const [showBanfDetailModal, setShowBanfDetailModal] = useState<typeof pendingBanfDecisions[0] | null>(null);
   const leeresEintragForm = { title: '', description: '', category: '', requires_decision: false, vorlage_titel: '', vorlage_formel: '', vorlage_text: '' };
   const [newItemForm, setNewItemForm] = useState(leeresEintragForm);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [newItemError, setNewItemError] = useState<string | null>(null);
   const [banfAttachments, setBanfAttachments] = useState<Array<{id: string;file_name: string;file_path: string;file_size: number;mime_type: string;}>>([]);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
@@ -769,12 +771,12 @@ export default function SitzungDetail() {
 
   // Set default category when opening new item modal
   useEffect(() => {
-    if (showNewItemModal) {
+    if (showNewItemModal && !editingItemId) {
       const defaultCategory = getUserDefaultCategory();
       setNewItemForm((prev) => ({ ...prev, category: defaultCategory }));
       setNewItemError(null);
     }
-  }, [showNewItemModal, getUserDefaultCategory]);
+  }, [showNewItemModal, getUserDefaultCategory, editingItemId]);
 
   // Helper: Check if profile is Kommandomitglied (case-insensitive)
   // NUR Funktion 'kommandomitglied' = stimmberechtigt
@@ -2191,6 +2193,10 @@ export default function SitzungDetail() {
               <div data-ev-id="ev_41d578b040" key={item.id} className="bg-white border border-blue-200 rounded-lg p-3 flex items-center justify-between">
                       <div data-ev-id="ev_3f53835c07" className="flex-1">
                         <p data-ev-id="ev_72bd3bb062" className="font-medium text-sm">{item.title}</p>
+                        {item.vorlage_text ?
+                  <p data-ev-id="ev_vorlage_hinweis" className="text-xs text-blue-700 mt-0.5">Vorlage: {item.vorlage_titel || item.title}</p> :
+                  <p data-ev-id="ev_vorlage_fehlt" className="text-xs text-amber-700 mt-0.5">Noch keine Beschlussvorlage</p>
+                  }
                         {item.description &&
                   <p data-ev-id="ev_cd16eb4d14" className="text-xs text-muted-foreground mt-1">{item.description}</p>
                   }
@@ -2204,6 +2210,28 @@ export default function SitzungDetail() {
                     }
                         </div>
                       </div>
+                      <div data-ev-id="ev_vorlage_actions" className="flex items-center gap-2">
+                      {canEditAgendaItems && item.traffic_light !== 'gruen' &&
+                <button data-ev-id="ev_vorlage_edit_btn"
+                onClick={() => {
+                  setEditingItemId(item.id);
+                  setNewItemForm({
+                    title: item.title,
+                    description: item.description || '',
+                    category: item.category || '',
+                    requires_decision: true,
+                    vorlage_titel: item.vorlage_titel || '',
+                    vorlage_formel: item.vorlage_formel || '',
+                    vorlage_text: item.vorlage_text || ''
+                  });
+                  setNewItemError(null);
+                  setShowNewItemModal(true);
+                }}
+                title="Beschlussvorlage bearbeiten"
+                className="flex items-center gap-1 px-3 py-1.5 border border-blue-300 text-blue-700 text-xs rounded-lg hover:bg-blue-100">
+                          <Pencil className="w-3.5 h-3.5" /> Vorlage
+                        </button>
+                }
                       {canManage && item.traffic_light !== 'gruen' &&
                 <button data-ev-id="ev_f1d031b3cd"
                 onClick={() => {
@@ -2229,6 +2257,7 @@ export default function SitzungDetail() {
                           Beschluss anlegen
                         </button>
                 }
+                      </div>
                     </div>
               )}
                 </div>
@@ -3160,7 +3189,7 @@ export default function SitzungDetail() {
           <div data-ev-id="ev_15914b0263" className={`bg-card rounded-xl shadow-xl w-full p-6 max-h-[92vh] overflow-y-auto ${newItemForm.requires_decision && vorschauAn ? 'max-w-6xl' : 'max-w-lg'}`}>
             <div data-ev-id="ev_38db7f78ec" className="mb-4 flex items-center justify-between gap-2">
               <h3 data-ev-id="ev_9607d2ed37" className="text-lg font-semibold flex items-center gap-2">
-                <Plus className="w-5 h-5" /> Neuen Eintrag erstellen
+                {editingItemId ? <><Pencil className="w-5 h-5" /> Eintrag / Beschlussvorlage bearbeiten</> : <><Plus className="w-5 h-5" /> Neuen Eintrag erstellen</>}
               </h3>
               {newItemForm.requires_decision && <VorschauToggle an={vorschauAn} onChange={setVorschauAn} />}
             </div>
@@ -3262,6 +3291,7 @@ export default function SitzungDetail() {
             onClick={() => {
               setShowNewItemModal(false);
               setNewItemForm(leeresEintragForm);
+              setEditingItemId(null);
               setNewItemError(null);
             }}
             className="px-4 py-2 border border-border rounded-lg">
@@ -3275,7 +3305,16 @@ export default function SitzungDetail() {
                 return;
               }
               setNewItemError(null);
-              const result = await addAgendaItem({
+              const felder = {
+                title: newItemForm.title.trim(),
+                description: newItemForm.description.trim() || null,
+                category: newItemForm.category || null,
+                requires_decision: newItemForm.requires_decision,
+                vorlage_titel: newItemForm.requires_decision ? (newItemForm.vorlage_titel.trim() || newItemForm.title.trim()) : null,
+                vorlage_formel: newItemForm.requires_decision ? (newItemForm.vorlage_formel || null) : null,
+                vorlage_text: newItemForm.requires_decision ? (newItemForm.vorlage_text.trim() || null) : null
+              };
+              const result = editingItemId ? await updateAgendaItem(editingItemId, felder) : await addAgendaItem({
                 title: newItemForm.title.trim(),
                 description: newItemForm.description.trim() || null,
                 category: newItemForm.category || null,
@@ -3290,12 +3329,13 @@ export default function SitzungDetail() {
                 setNewItemError(result.error.message || 'Fehler beim Speichern des Eintrags.');
               } else {
                 setNewItemForm(leeresEintragForm);
+                setEditingItemId(null);
                 setShowNewItemModal(false);
               }
             }}
             className="px-4 py-2 bg-primary text-primary-foreground rounded-lg">
 
-                Eintrag erstellen
+                {editingItemId ? 'Änderungen speichern' : 'Eintrag erstellen'}
               </button>
             </div>
           </div>
