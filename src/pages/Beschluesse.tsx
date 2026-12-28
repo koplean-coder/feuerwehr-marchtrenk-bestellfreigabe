@@ -43,7 +43,7 @@ import { KategorieChips } from '@/components/beschluesse/KategorieChips';
 import { AehnlicheBeschluesse, type VerknuepfungAuswahl } from '@/components/beschluesse/AehnlicheBeschluesse';
 import { suggestKategorien } from '@/utils/beschlussMatching';
 
-type FilterStatus = 'alle' | 'gueltig' | 'genehmigt' | 'abgelehnt' | 'offen' | 'ausstehend' | 'aufgehoben' | 'abgelaufen';
+type FilterStatus = 'alle' | 'gueltig' | 'genehmigt' | 'abgelehnt' | 'offen' | 'ausstehend' | 'aufgehoben' | 'abgelaufen' | 'storniert';
 type FilterTyp = 'alle' | 'umlauf' | 'sitzung' | 'banf';
 
 const STATUS_CONFIG: Record<string, {label: string;color: string;bgColor: string;icon: typeof CheckCircle;}> = {
@@ -53,7 +53,9 @@ const STATUS_CONFIG: Record<string, {label: string;color: string;bgColor: string
   in_abstimmung: { label: 'In Abstimmung', color: 'text-purple-700', bgColor: 'bg-purple-100', icon: Vote },
   ausstehend: { label: 'Ausstehend', color: 'text-amber-700', bgColor: 'bg-amber-100', icon: Clock },
   aufgehoben: { label: 'Aufgehoben', color: 'text-gray-700', bgColor: 'bg-gray-200', icon: Ban },
-  abgelaufen: { label: 'Abgelaufen', color: 'text-orange-700', bgColor: 'bg-orange-100', icon: CalendarOff }
+  abgelaufen: { label: 'Abgelaufen', color: 'text-orange-700', bgColor: 'bg-orange-100', icon: CalendarOff },
+  storniert: { label: 'Storniert', color: 'text-gray-600', bgColor: 'bg-gray-100', icon: Ban },
+  gegenstandslos: { label: 'Gegenstandslos', color: 'text-gray-600', bgColor: 'bg-gray-100', icon: Ban }
 };
 
 const TYP_CONFIG: Record<string, {label: string;color: string;}> = {
@@ -63,7 +65,7 @@ const TYP_CONFIG: Record<string, {label: string;color: string;}> = {
 };
 
 export default function Beschluesse() {
-  const { beschluesse, alleBeschluesse, loading, stats, fetchHistorie, gueltigeBeschluesse, createHistorischenBeschluss, generateBeschlussNummerForYear, canCreate, canManage, updateNurKommando, isAdmin, isKommandant, aufhebenBeschluss, verknuepfungLoesen, freigebenBeschluss, updateKategorien, fetchBeschluesse } = useBeschlussRegister();
+  const { beschluesse, alleBeschluesse, loading, stats, fetchHistorie, gueltigeBeschluesse, createHistorischenBeschluss, generateBeschlussNummerForYear, canCreate, canManage, updateNurKommando, isAdmin, isKommandant, aufhebenBeschluss, verknuepfungLoesen, abschliessenOhneBeschluss, freigebenBeschluss, updateKategorien, fetchBeschluesse } = useBeschlussRegister();
   const { beschlussRegisterViewRoles, beschlussRegisterCardsByRole, commanderSignatureUrl, commanderStampUrl } = useSettings();
   const { kategorien } = useBeschlussKategorien();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -197,13 +199,15 @@ export default function Beschluesse() {
       }
     }
 
+    if (canManage) options.push({ value: 'storniert', label: 'Storniert / gegenstandslos' });
+
     // Sortieren: "Alle Status" immer zuerst, dann alphabetisch
     return options.sort((a, b) => {
       if (a.value === 'alle') return -1;
       if (b.value === 'alle') return 1;
       return a.label.localeCompare(b.label);
     });
-  }, [beschlussRegisterCardsByRole, profile]);
+  }, [beschlussRegisterCardsByRole, profile, canManage]);
 
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('alle');
   const [typFilter, setTypFilter] = useState<FilterTyp>('alle');
@@ -224,6 +228,8 @@ export default function Beschluesse() {
   const [selectedBeschluss, setSelectedBeschluss] = useState<BeschlussRegister | null>(null);
   const [historie, setHistorie] = useState<BeschlussHistorie[]>([]);
   const [loadingHistorie, setLoadingHistorie] = useState(false);
+  const [abschlussForm, setAbschlussForm] = useState<{art: 'storniert' | 'gegenstandslos';grund: string;ersetztDurch: string;} | null>(null);
+  const [abschlussSaving, setAbschlussSaving] = useState(false);
 
   // Verfügbare Jahre ermitteln
   const availableYears = useMemo(() => {
@@ -269,7 +275,12 @@ export default function Beschluesse() {
         if (effektiverStatus !== 'genehmigt') return false;
       }
 
-      if (statusFilter !== 'alle') {
+      // Stornierte Doppelerfassungen nur im eigenen Filter zeigen
+      if (statusFilter === 'storniert') {
+        if (b.status !== 'storniert' && b.status !== 'gegenstandslos') return false;
+      } else if (statusFilter === 'alle') {
+        if (b.status === 'storniert') return false;
+      } else {
         if (statusFilter === 'gueltig') {
           if (effektiverStatus !== 'genehmigt') return false;
         } else if (statusFilter === 'offen') {
@@ -394,6 +405,8 @@ export default function Beschluesse() {
       freigegeben: 'Altbestand freigegeben',
       verknuepfung_geloest: 'Verknüpfung gelöst',
       abgelaufen: 'Abgelaufen',
+      storniert: 'Storniert (Doppelerfassung)',
+      gegenstandslos: 'Als gegenstandslos abgeschlossen',
       erinnerung_gesendet: 'Erinnerung gesendet'
     };
     return labels[aktion] || aktion;
@@ -734,7 +747,7 @@ export default function Beschluesse() {
                           key={beschluss.id}
                           className={`border-t border-gray-100 hover:bg-gray-50 transition-colors ${
                           baldAblaufend ? 'bg-yellow-50' : ''} ${
-                          effStatus === 'aufgehoben' ? 'opacity-60' : ''}`}>
+                          effStatus === 'aufgehoben' || effStatus === 'storniert' || effStatus === 'gegenstandslos' ? 'opacity-60' : ''}`}>
 
                                   <td data-ev-id={`ev_td_nr_${beschluss.id}`} className="px-6 py-4">
                                     <span data-ev-id={`ev_nr_${beschluss.id}`} className="font-mono text-sm text-muted-foreground">
@@ -969,7 +982,7 @@ export default function Beschluesse() {
                     </p>
                     {selectedBeschluss.aufgehoben_durch_nummer &&
                 <p data-ev-id="ev_aufgehoben_durch" className="text-sm text-blue-600">
-                        → Aufgehoben durch: <span data-ev-id="ev_fb04b4e5b0" className="font-mono font-medium">{selectedBeschluss.aufgehoben_durch_nummer}</span>
+                        → {selectedBeschluss.status === 'gegenstandslos' ? 'Ersetzt durch' : 'Aufgehoben durch'}: <span data-ev-id="ev_fb04b4e5b0" className="font-mono font-medium">{selectedBeschluss.aufgehoben_durch_nummer}</span>
                       </p>
                 }
                     {selectedBeschluss.hebt_auf_nummer &&
@@ -1032,6 +1045,50 @@ export default function Beschluesse() {
                     </Link>
                 }
                 </div>
+
+                {/* Ohne Beschluss abschließen (Doppelerfassung / gegenstandslos) */}
+                {canManage && ['offen', 'in_abstimmung', 'ausstehend'].includes(selectedBeschluss.status) &&
+              <div data-ev-id="ev_42a96032e2" className="mb-6 rounded-lg border border-gray-200 p-4">
+                    {!abschlussForm ?
+                <div data-ev-id="ev_7a1c3ed0c2" className="flex flex-wrap items-center gap-2">
+                        <span data-ev-id="ev_a0415eeb59" className="text-sm text-muted-foreground mr-1">Ohne Beschluss abschließen:</span>
+                        <button data-ev-id="ev_712d3ac1db" onClick={() => setAbschlussForm({ art: 'storniert', grund: 'Doppelerfassung', ersetztDurch: '' })} className="rounded-lg bg-gray-100 px-3 py-1.5 text-sm hover:bg-gray-200">Doppelerfassung stornieren</button>
+                        <button data-ev-id="ev_c5d5f465d0" onClick={() => setAbschlussForm({ art: 'gegenstandslos', grund: '', ersetztDurch: '' })} className="rounded-lg bg-gray-100 px-3 py-1.5 text-sm hover:bg-gray-200">Gegenstandslos</button>
+                      </div> :
+                <div data-ev-id="ev_7b4358a3e2" className="flex flex-col gap-3">
+                        <p data-ev-id="ev_b5b969ddd7" className="text-sm font-medium">{abschlussForm.art === 'storniert' ? 'Als Doppelerfassung stornieren' : 'Als gegenstandslos abschließen'}</p>
+                        <p data-ev-id="ev_95dedf1248" className="text-xs text-muted-foreground">
+                          {abschlussForm.art === 'storniert' ?
+                    'Der Eintrag bleibt mit seiner Nummer erhalten, ist aber nur noch für Kommando und Admin sichtbar.' :
+                    'Der Eintrag bleibt im Register sichtbar und wird als nicht weiterverfolgt gekennzeichnet.'}
+                        </p>
+                        <input data-ev-id="ev_32073a939c" value={abschlussForm.grund} onChange={(e) => setAbschlussForm({ ...abschlussForm, grund: e.target.value })} placeholder="Grund" className="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                        <select data-ev-id="ev_37e1d61d39" value={abschlussForm.ersetztDurch} onChange={(e) => setAbschlussForm({ ...abschlussForm, ersetztDurch: e.target.value })} className="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                          <option data-ev-id="ev_efe65a9685" value="">{abschlussForm.art === 'storniert' ? 'Doppelt zu … (optional)' : 'Ersetzt durch … (optional)'}</option>
+                          {alleBeschluesse.filter((x) => x.id !== selectedBeschluss.id && x.status !== 'storniert').map((x) =>
+                    <option data-ev-id="ev_3189fb2f0e" key={x.id} value={x.id}>{x.beschluss_nummer} – {x.titel.slice(0, 70)}</option>
+                    )}
+                        </select>
+                        <div data-ev-id="ev_5c3c8aa6e3" className="flex gap-2">
+                          <button data-ev-id="ev_7fe7480840"
+                      disabled={abschlussSaving || !abschlussForm.grund.trim()}
+                      onClick={async () => {
+                        setAbschlussSaving(true);
+                        const { error } = await abschliessenOhneBeschluss(selectedBeschluss.id, abschlussForm.art, abschlussForm.grund.trim(), abschlussForm.ersetztDurch || null);
+                        setAbschlussSaving(false);
+                        if (error) { alert(`Speichern fehlgeschlagen: ${error.message}`); return; }
+                        setAbschlussForm(null);
+                        setSelectedBeschluss(null);
+                      }}
+                      className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50">
+                            {abschlussSaving ? 'Speichert …' : 'Bestätigen'}
+                          </button>
+                          <button data-ev-id="ev_bc2771aad1" onClick={() => setAbschlussForm(null)} className="rounded-lg bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200">Abbrechen</button>
+                        </div>
+                      </div>
+                }
+                  </div>
+              }
 
                 {/* Historie */}
                 <div data-ev-id="ev_historie_section">

@@ -12,7 +12,7 @@ export interface BeschlussRegister {
   titel: string;
   beschreibung: string | null;
   betrag: number | null;
-  status: 'offen' | 'in_abstimmung' | 'genehmigt' | 'abgelehnt' | 'ausstehend' | 'aufgehoben' | 'abgelaufen';
+  status: 'offen' | 'in_abstimmung' | 'genehmigt' | 'abgelehnt' | 'ausstehend' | 'aufgehoben' | 'abgelaufen' | 'storniert' | 'gegenstandslos';
   abstimmung_ja: number | null;
   abstimmung_nein: number | null;
   abstimmung_enthaltung: number | null;
@@ -742,6 +742,37 @@ export function useBeschlussRegister() {
     }
   }, [user, canManage, fetchBeschluesse]);
 
+  // Ohne Beschlussfassung abschließen: Doppelerfassung stornieren oder als gegenstandslos markieren
+  const abschliessenOhneBeschluss = useCallback(async (
+    id: string,
+    art: 'storniert' | 'gegenstandslos',
+    grund: string,
+    ersetztDurchId?: string | null
+  ) => {
+    if (!supabase || !user || !canManage) return { error: new Error('Keine Berechtigung') };
+    const alt = beschluesse.find((b) => b.id === id);
+    const { error } = await supabase
+      .from('beschluss_register')
+      .update({
+        status: art,
+        aufgehoben_am: new Date().toISOString(),
+        aufgehoben_durch_id: ersetztDurchId || null,
+        aufhebung_notiz: grund || null,
+      })
+      .eq('id', id);
+    if (error) return { error };
+    await supabase.from('beschluss_historie').insert({
+      beschluss_id: id,
+      aktion: art,
+      von_status: alt?.status || null,
+      nach_status: art,
+      durchgefuehrt_von: user.id,
+      notizen: grund || null,
+    });
+    await fetchBeschluesse();
+    return { error: null };
+  }, [user, canManage, beschluesse, fetchBeschluesse]);
+
   // Verknüpfung wieder lösen
   const verknuepfungLoesen = useCallback(async (neuerBeschlussId: string) => {
     if (!supabase || !user || !canManage) return { error: new Error('Keine Berechtigung') };
@@ -864,6 +895,7 @@ export function useBeschlussRegister() {
     setPdfUrl,
     aufhebenBeschluss,
     verknuepfungLoesen,
+    abschliessenOhneBeschluss,
     freigebenBeschluss,
     updateKategorien,
     isBeschlussGueltig,
