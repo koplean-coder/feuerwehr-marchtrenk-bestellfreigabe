@@ -21,6 +21,7 @@ export interface EventParticipation {
   organizer: string | null;
   event_date: string;
   max_participants: number;
+  min_participants: number | null;
   description: string | null;
   estimated_costs: number;
   transport_type: string | null;
@@ -65,6 +66,7 @@ export interface EventParticipationInsert {
   organizer?: string | null;
   event_date: string;
   max_participants: number;
+  min_participants?: number | null;
   description?: string | null;
   estimated_costs: number;
   transport_type?: string | null;

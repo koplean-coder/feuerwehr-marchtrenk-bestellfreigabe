@@ -66,6 +66,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     organizer: '',
     event_date: '',
     max_participants: 1,
+    min_participants: 1,
     description: '',
     estimated_costs: 0,
     transport_type: '',
@@ -173,6 +174,10 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
       alert('Bitte füllen Sie alle Pflichtfelder aus.');
       return false;
     }
+    if (formData.min_participants && formData.min_participants > formData.max_participants) {
+      alert('Die Anzahl Mindestteilnehmer darf die Max. Anzahl Teilnehmer nicht überschreiten.');
+      return false;
+    }
     return true;
   };
 
@@ -183,6 +188,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
       organizer: '',
       event_date: '',
       max_participants: 1,
+      min_participants: 1,
       description: '',
       estimated_costs: 0,
       transport_type: '',
@@ -204,6 +210,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
       organizer: entry.organizer || '',
       event_date: entry.event_date || '',
       max_participants: entry.max_participants || 1,
+      min_participants: entry.min_participants ?? 1,
       description: entry.description || '',
       estimated_costs: entry.estimated_costs || 0,
       transport_type: entry.transport_type || '',
@@ -971,7 +978,9 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                         <td data-ev-id="ev_b1a69b7d26" className="px-4 py-3">
                           <div data-ev-id="ev_664afb2160" className="flex items-center gap-1">
                             <Users className="w-4 h-4 text-muted-foreground" />
-                            {entry.max_participants}
+                            {entry.min_participants && entry.min_participants !== entry.max_participants
+                              ? `${entry.min_participants}–${entry.max_participants}`
+                              : entry.max_participants}
                           </div>
                         </td>
                         <td data-ev-id="ev_f54d84d2ce" className="px-4 py-3 text-right">{renderAmount(entry)}</td>
@@ -1153,6 +1162,22 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
             className="w-full px-4 py-2 border border-input rounded-lg bg-background"
             placeholder="Name des Veranstalters" />
 
+            </div>
+
+            {/* Min Participants */}
+            <div data-ev-id="ev_b634fc603a">
+              <label data-ev-id="ev_c1eec9cfe8" className="block text-sm font-medium mb-1">Anzahl Mindestteilnehmer</label>
+              <div data-ev-id="ev_720b3746a6" className="relative">
+                <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <input data-ev-id="ev_10bcfec2e2"
+              type="number"
+              min="1"
+              value={formData.min_participants ?? ''}
+              onChange={(e) => setFormData({ ...formData, min_participants: e.target.value === '' ? null : parseInt(e.target.value) || 1 })}
+              className="w-full pl-10 pr-4 py-2 border border-input rounded-lg bg-background"
+              placeholder="1" />
+
+              </div>
             </div>
 
             {/* Participants */}
@@ -1497,7 +1522,11 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
               }
                 <div data-ev-id="ev_f71e7a28d7">
                   <p data-ev-id="ev_6a2e910a6d" className="text-sm text-muted-foreground">Teilnehmer</p>
-                  <p data-ev-id="ev_8749b489cc" className="font-medium">{selectedEntry.max_participants}</p>
+                  <p data-ev-id="ev_8749b489cc" className="font-medium">
+                    {selectedEntry.min_participants && selectedEntry.min_participants !== selectedEntry.max_participants
+                      ? `${selectedEntry.min_participants} – ${selectedEntry.max_participants}`
+                      : selectedEntry.max_participants}
+                  </p>
                 </div>
                 <div data-ev-id="ev_b85255db69">
                   <p data-ev-id="ev_4c1ff08eb7" className="text-sm text-muted-foreground">

@@ -1,6 +1,13 @@
 import { loadImageAsBase64, loadStampWithTransparency, loadOptimizedBackground, createCompressedPdf } from './pdfBackground';
 import type { EventParticipation } from '@/hooks/useEventParticipations';
 
+function formatParticipants(entry: { min_participants?: number | null; max_participants: number }): string {
+  const min = entry.min_participants;
+  if (min && min !== entry.max_participants) return `${min} - ${entry.max_participants}`;
+  return String(entry.max_participants);
+}
+
+
 // Helper function to fix German umlauts for jsPDF
 function fixUmlauts(text: string): string {
   if (!text) return text;
@@ -146,7 +153,7 @@ export async function generateEventParticipationPdf(data: PdfData): Promise<void
   if (entry.organizer) {
     drawFieldCompact('Veranstalter:', entry.organizer, margin, yPos, colWidth);
   }
-  drawFieldCompact('Teilnehmer:', String(entry.max_participants), margin + colWidth + 10, yPos, colWidth);
+  drawFieldCompact('Teilnehmer:', formatParticipants(entry), margin + colWidth + 10, yPos, colWidth);
   yPos += fieldHeight + 2;
 
   // Row 4: Costs | Transport

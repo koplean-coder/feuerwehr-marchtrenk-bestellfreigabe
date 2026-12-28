@@ -903,6 +903,7 @@ export type Database = {
           event_name: string
           id: string
           max_participants: number
+          min_participants: number | null
           notes: string | null
           organizer: string | null
           organizer_bank_name: string | null
@@ -947,6 +948,7 @@ export type Database = {
           event_name: string
           id?: string
           max_participants?: number
+          min_participants?: number | null
           notes?: string | null
           organizer?: string | null
           organizer_bank_name?: string | null
@@ -990,6 +992,7 @@ export type Database = {
           event_name?: string
           id?: string
           max_participants?: number
+          min_participants?: number | null
           notes?: string | null
           organizer?: string | null
           organizer_bank_name?: string | null
