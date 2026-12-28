@@ -322,8 +322,8 @@ export function usePaymentOrders() {
   };
 
   // Berechtigungsprüfung: Nur Kommandant oder Kommandant-Stellvertreter dürfen genehmigen (mit Simulation)
-  const profileFunctionsLower = profile?.functions?.map(f => f.toLowerCase()) || [];
-  const canApprovePaymentOrders = effectiveIsKommandant || 
+  const profileFunctionsLower = (effectiveProfile?.functions || []).map(f => f.toLowerCase());
+  const canApprovePaymentOrders = effectiveIsKommandant || effectiveProfile?.role === 'admin' ||
     profileFunctionsLower.some((f) => ['kommandant_stellvertreter', 'kdt_stellvertreter'].includes(String(f).toLowerCase()));
 
   const approvePaymentOrder = async (id: string): Promise<void> => {

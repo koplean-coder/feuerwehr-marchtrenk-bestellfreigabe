@@ -488,12 +488,14 @@ export function CompactDashboard({
                     </div>
                   </div>
                   <div data-ev-id="ev_1b39fd6acb" className="flex items-center gap-2">
+                    {canApprovePaymentOrders && ep.created_by !== effectiveUserId &&
                     <button data-ev-id="ev_627ab28ba9"
                   onClick={() => approveEventParticipation(ep.id)}
                   className="px-3 py-1.5 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 transition-colors font-medium">
 
                       Genehmigen
                     </button>
+                    }
                     <Link data-ev-id="ev_36cf62f961"
                   to="/antragsformulare"
                   className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors">

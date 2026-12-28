@@ -11,7 +11,9 @@ import { useMenuFavorites } from '@/hooks/useMenuFavorites';
 import { useMeetings } from '@/hooks/useMeetings';
 import { supabase } from '@/integrations/supabase/client';
 import { SandboxSwitcher } from '@/components/SandboxSwitcher';
-import { MegaMenu, type MenuCategory } from '@/components/MegaMenu';
+import { MegaMenu, MenuBadge, type MenuItem } from '@/components/MegaMenu';
+import { useCommandDecisions } from '@/hooks/useCommandDecisions';
+import { usePendingCommandDecisionsForUser } from '@/hooks/usePendingCommandDecisionsForUser';
 import logoImage from '@/assets/uploads/logo.png';
 import {
   ShoppingCart,
@@ -166,6 +168,11 @@ export function Layout({ children }: LayoutProps) {
   // Check if user has 'nutzer' role - module permissions apply to them (mit Simulation)
   const isNutzerRole = effectiveProfile?.role === 'nutzer';
 
+  // Offene Abstimmungen (Umlaufbeschlüsse), bei denen die Person noch nicht gestimmt hat
+  const { decisions: alleUmlaufbeschluesse } = useCommandDecisions();
+  const { pendingDecisions: offeneUmlaufbeschluesse } = usePendingCommandDecisionsForUser(alleUmlaufbeschluesse);
+  const offeneAbstimmungen = offeneUmlaufbeschluesse.length;
+
   // For nutzer role users, show only modules they have permission for
   // navItems now include category for MegaMenu grouping
   const navItems: MenuItem[] = [];
@@ -191,7 +198,7 @@ export function Layout({ children }: LayoutProps) {
       navItems.push({ path: '/aufgaben', label: 'Aufgaben', icon: ListTodo, category: 'arbeit' });
     }
     if (hasModuleAccess('beschluesse')) {
-      navItems.push({ path: '/kommandobeschluesse', label: 'Beschlüsse', icon: Vote, category: 'verwaltung' });
+      navItems.push({ path: '/kommandobeschluesse', label: 'Beschlüsse', icon: Vote, category: 'verwaltung', badge: offeneAbstimmungen });
     }
     // Beschluss-Register für Nutzer wenn in Settings freigeschaltet
     if (darfRegisterSehen(effectiveProfile, beschlussRegisterViewRoles)) {
@@ -210,7 +217,7 @@ export function Layout({ children }: LayoutProps) {
     navItems.push({ path: '/bestellungen', label: 'Bestellungen', icon: ShoppingCart, category: 'arbeit' });
 
     // Antragsformulare für genehmigte Benutzer (approved), Kassier-Funktion, Kommandant, Admin, oder konfigurierte Benutzer (use effective values)
-    const effectiveApproved = isSimulationActive ? profiles.find((p) => p.id === effectiveUserId)?.approved ?? false : profile?.approved;
+    const effectiveApproved = isSimulationActive ? (profiles.find((p) => p.id === effectiveUserId) as { approved?: boolean } | undefined)?.approved ?? false : (profile as { approved?: boolean } | null)?.approved;
     const canAccessForms = effectiveApproved || isKassier || effectiveIsKommandant || effectiveIsAdmin || hasModuleAccess('extra_antraege') || effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId);
     if (canAccessForms) {
       navItems.push({ path: '/antragsformulare', label: 'Formulare', icon: FileText, category: 'arbeit' });
@@ -231,7 +238,7 @@ export function Layout({ children }: LayoutProps) {
     const effectiveFunctionsLower = withFunctionAliases(effectiveProfile?.functions);
     const canViewKommandobeschluesse = effectiveIsAdmin || effectiveIsKommandant || effectiveFunctionsLower.includes('kommandomitglied');
     if (canViewKommandobeschluesse) {
-      navItems.push({ path: '/kommandobeschluesse', label: 'Umlaufbeschlüsse', icon: Vote, category: 'verwaltung' });
+      navItems.push({ path: '/kommandobeschluesse', label: 'Umlaufbeschlüsse', icon: Vote, category: 'verwaltung', badge: offeneAbstimmungen });
     }
 
     // Sitzungen basierend auf Settings und Rollen/Funktionen ODER Einladungen
@@ -429,6 +436,7 @@ export function Layout({ children }: LayoutProps) {
                       }} />
 
                     {item.label}
+                    <MenuBadge count={item.badge} />
                   </Link>);
               })}
               
@@ -439,6 +447,7 @@ export function Layout({ children }: LayoutProps) {
 
                 <Grid3X3 className="w-4 h-4" />
                 Alle Module
+                <MenuBadge count={offeneAbstimmungen} />
               </button>
             </nav>
 
@@ -615,6 +624,7 @@ export function Layout({ children }: LayoutProps) {
 
                 <item.icon className="w-4 h-4" />
                 {item.label}
+                <MenuBadge count={item.badge} />
               </Link>);
           })}
           
@@ -626,6 +636,7 @@ export function Layout({ children }: LayoutProps) {
 
             <Grid3X3 className="w-4 h-4" />
             Alle
+            <MenuBadge count={offeneAbstimmungen} />
           </button>
         </nav>
       </header>

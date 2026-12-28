@@ -23,15 +23,15 @@
       "id": 4,
       "description": "Genehmigen-Knopf absichern + Badge offene Abstimmungen",
       "files": [],
-      "status": "active"
+      "status": "complete"
     },
     {
       "id": 5,
       "description": "Besatzungsliste-Formular + Übungsplan-Design",
       "files": [],
-      "status": "pending"
+      "status": "active"
     }
   ],
   "createdAt": "2026-12-28T13:03:23.202Z",
-  "updatedAt": "2026-12-28T13:09:09.454Z"
+  "updatedAt": "2026-12-28T13:38:20.408Z"
 }

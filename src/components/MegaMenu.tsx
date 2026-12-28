@@ -8,6 +8,16 @@ export interface MenuItem {
   label: string;
   icon: LucideIcon;
   category?: string;
+  /** Zähler, z. B. offene Abstimmungen */
+  badge?: number;
+}
+
+export function MenuBadge({ count, className = '' }: {count?: number;className?: string;}) {
+  if (!count) return null;
+  return (
+    <span data-ev-id="ev_menu_badge" title={`${count} offen`} className={`inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white tabular-nums ${className}`}>
+      {count > 99 ? '99+' : count}
+    </span>);
 }
 
 // Kategorie-Labels für die Anzeige
@@ -215,6 +225,7 @@ export function MegaMenu({
                               <Icon className="w-3.5 h-3.5 text-primary" />
                             </div>
                             <span data-ev-id="ev_fav_label" className="text-sm font-medium truncate">{item.label}</span>
+                            <MenuBadge count={item.badge} />
                           </Link>
                           
                           {/* Remove from favorites */}
@@ -277,6 +288,7 @@ export function MegaMenu({
 
                             </div>
                             <span data-ev-id="ev_4a1ccf71d5" className="font-medium flex-1">{item.label}</span>
+                            <MenuBadge count={item.badge} />
 
                             {/* Favorite Star - Always visible on mobile */}
                             <button data-ev-id="ev_dd4b8113d0"

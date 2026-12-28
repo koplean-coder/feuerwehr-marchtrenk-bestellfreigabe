@@ -4158,6 +4158,10 @@ export type Database = {
       is_task_member: { Args: { _task_id: string }; Returns: boolean }
       is_task_owner: { Args: { _task_id: string }; Returns: boolean }
       is_training_plan_admin: { Args: { _user_id: string }; Returns: boolean }
+      ist_antrag_genehmiger: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       ist_beschluss_kommando: {
         Args: Record<PropertyKey, never>
         Returns: boolean

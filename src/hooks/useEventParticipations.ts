@@ -100,6 +100,8 @@ export function useEventParticipations() {
   const { effectiveProfile, effectiveIsKommandant } = useSimulation();
   const profile = effectiveProfile;
   const isKommandant = effectiveIsKommandant;
+  const canApproveParticipations = isKommandant || effectiveProfile?.role === 'admin' ||
+    (effectiveProfile?.functions || []).some((f) => ['kdt_stellvertreter', 'kommandant_stv', 'kommandant_stellvertreter'].includes(String(f).toLowerCase()));
 
   const fetchEventParticipations = useCallback(async (): Promise<EventParticipation[]> => {
     if (!supabase || !user) return [];
@@ -335,6 +337,10 @@ export function useEventParticipations() {
         .eq('id', id)
         .single();
 
+      if (!canApproveParticipations) {
+        alert('Keine Berechtigung: Nur Kommandant oder Kdt-Stellvertreter dürfen Teilnahmen genehmigen.');
+        return;
+      }
       if (entryData?.created_by === user.id) {
         alert('Eigene Anträge können nicht selbst genehmigt werden. Bitte von einer anderen berechtigten Person genehmigen lassen.');
         return;
