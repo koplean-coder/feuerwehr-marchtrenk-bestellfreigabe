@@ -123,7 +123,8 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
             <div style="font-size:26px;font-weight:800;color:${RED};">Termine vormerken!</div>
             <div style="font-size:17px;font-weight:400;">Schau gleich, an welchen Tagen du kannst.</div>
           </div>`);
-          } else if (!imagePlaced) {
+          } else if (!imagePlaced && k >= 1) {
+            // Fahrzeugbild nur in einer wirklich freien Zeile in voller Kartengröße
             imagePlaced = true;
             const img = VEHICLE_IMAGES[(p + colIdx) % VEHICLE_IMAGES.length];
             cells.push(`
