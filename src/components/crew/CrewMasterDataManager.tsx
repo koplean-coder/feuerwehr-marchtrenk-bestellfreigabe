@@ -38,17 +38,34 @@ export function CrewMasterDataManager({ master, onClose }: { master: Master; onC
                   onBlur={(e) => { if (e.target.value.trim() && toBlock(e.target.value.trim()) !== v.name) void updateVehicle(v, { name: e.target.value }); }}
                   className="w-28 px-2 py-1 text-sm font-semibold border border-border rounded bg-background"
                 />
-                <label data-ev-id="ev_963e3f2363" className="flex items-center gap-1 text-xs text-muted-foreground" title="Anzahl Rollcontainer-Stellplätze">
+                <label data-ev-id="ev_963e3f2363" className="flex items-center gap-1 text-xs text-muted-foreground" title="Standard-Stellplätze für Rollcontainer">
                   <Package className="w-3.5 h-3.5" />
-                  <input data-ev-id="ev_5fcdce115c"
+                  RoCo
+                  <input data-ev-id="ev_9598b73884"
                     type="number"
                     min={0}
                     max={10}
                     value={v.roco_slots}
-                    onChange={(e) => void updateVehicle(v, { roco_slots: Math.max(0, Math.min(10, Number(e.target.value) || 0)) })}
-                    className="w-12 px-1 py-0.5 border border-border rounded bg-background"
+                    onChange={(e) => {
+                      const n = Math.max(0, Math.min(10, Number(e.target.value) || 0));
+                      void updateVehicle(v, { roco_slots: n, roco_max: Math.max(n, v.roco_max) });
+                    }}
+                    className="w-11 px-1 py-0.5 border border-border rounded bg-background"
                   />
-                  RoCo
+                </label>
+                <label data-ev-id="ev_d8ed8eaf82" className="flex items-center gap-1 text-xs text-muted-foreground" title="Maximal transportierbare Rollcontainer">
+                  max.
+                  <input data-ev-id="ev_77d9a1b00d"
+                    type="number"
+                    min={0}
+                    max={10}
+                    value={v.roco_max}
+                    onChange={(e) => {
+                      const n = Math.max(0, Math.min(10, Number(e.target.value) || 0));
+                      void updateVehicle(v, { roco_max: n, roco_slots: Math.min(v.roco_slots, n) });
+                    }}
+                    className="w-11 px-1 py-0.5 border border-border rounded bg-background"
+                  />
                 </label>
                 <label data-ev-id="ev_c436a1d484" className="flex items-center gap-1 text-xs text-muted-foreground">
                   <input data-ev-id="ev_31d305bc75" type="checkbox" checked={v.active} onChange={(e) => void updateVehicle(v, { active: e.target.checked })} className="accent-primary" />

@@ -6,6 +6,7 @@ export interface CrewVehicleRow {
   name: string;
   positions: string[];
   roco_slots: number;
+  roco_max: number;
   sort_order: number;
   active: boolean;
 }
@@ -65,8 +66,8 @@ export function useCrewMasterData() {
     reload: load,
     saveVehicle: (v: Partial<CrewVehicleRow> & { name: string }) =>
       v.id
-        ? run(supabase!.from('crew_vehicles').update({ name: toBlock(v.name.trim()), positions: v.positions, roco_slots: v.roco_slots, active: v.active }).eq('id', v.id))
-        : run(supabase!.from('crew_vehicles').insert({ name: toBlock(v.name.trim()), positions: v.positions ?? ['Maschinist (MA)', 'Fahrzeugkommandant (FK)'], roco_slots: v.roco_slots ?? 0, sort_order: nextOrder(vehicles) })),
+        ? run(supabase!.from('crew_vehicles').update({ name: toBlock(v.name.trim()), positions: v.positions, roco_slots: v.roco_slots, roco_max: v.roco_max, active: v.active }).eq('id', v.id))
+        : run(supabase!.from('crew_vehicles').insert({ name: toBlock(v.name.trim()), positions: v.positions ?? ['Maschinist (MA)', 'Fahrzeugkommandant (FK)'], roco_slots: v.roco_slots ?? 0, roco_max: v.roco_max ?? v.roco_slots ?? 0, sort_order: nextOrder(vehicles) })),
     deleteVehicle: (id: string) => run(supabase!.from('crew_vehicles').delete().eq('id', id)),
     moveVehicle: async (id: string, dir: -1 | 1) => {
       const i = vehicles.findIndex((x) => x.id === id);

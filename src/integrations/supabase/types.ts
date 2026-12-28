@@ -746,6 +746,7 @@ export type Database = {
           id: string
           name: string
           positions: string[]
+          roco_max: number
           roco_slots: number
           sort_order: number
           updated_at: string
@@ -757,6 +758,7 @@ export type Database = {
           id?: string
           name: string
           positions?: string[]
+          roco_max?: number
           roco_slots?: number
           sort_order?: number
           updated_at?: string
@@ -767,6 +769,7 @@ export type Database = {
           id?: string
           name?: string
           positions?: string[]
+          roco_max?: number
           roco_slots?: number
           sort_order?: number
           updated_at?: string

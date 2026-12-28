@@ -20,6 +20,7 @@ interface Vehicle {
   selected: boolean;
   isStandby: boolean; // NEU: Bereitschaftsfahrzeug
   rocoSlots?: number; // Standard-Stellplätze aus der Verwaltung
+  rocoMax?: number; // maximal transportierbare Rollcontainer
   loads?: { id: string; name: string }[]; // Rollcontainer-Beladung
 }
 
@@ -34,6 +35,7 @@ const mapVehicle = (v: CrewVehicleRow): Vehicle => ({
   selected: false,
   isStandby: false,
   rocoSlots: v.roco_slots,
+  rocoMax: v.roco_max,
   loads: Array.from({ length: v.roco_slots }, (_, i) => ({ id: `${v.id}-roco-${i}`, name: '' }))
 });
 
@@ -67,7 +69,7 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
         const positions = fresh.positions.map((p) => ({ ...p, prefillName: old.positions.find((o) => o.label === p.label)?.prefillName }));
         const oldLoads = old.loads || [];
         const freshLoads = fresh.loads || [];
-        const loads = oldLoads.length >= freshLoads.length ? oldLoads : [...oldLoads, ...freshLoads.slice(oldLoads.length)];
+        const loads = (oldLoads.length >= freshLoads.length ? oldLoads : [...oldLoads, ...freshLoads.slice(oldLoads.length)]).slice(0, Math.max(row.roco_max, row.roco_slots));
         return { ...fresh, positions, loads, selected: old.selected, isStandby: old.isStandby };
       });
       const custom = prev.filter((p) => p.id.startsWith('custom-'));
@@ -528,7 +530,7 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
                 <div data-ev-id="ev_31bf2378a5" className="border-t border-border px-3 py-2 pl-10 flex flex-col gap-1.5">
                       {vehicle.loads.map((load, li) =>
                   <div data-ev-id="ev_5fae3ac95b" key={load.id} className="flex items-center gap-2 text-sm">
-                          <span data-ev-id="ev_6fb5060c10" className="w-28 text-xs text-muted-foreground">Beladung {li + 1} (RoCo)</span>
+                          <span data-ev-id="ev_6fb5060c10" className="w-28 text-xs text-muted-foreground">{(vehicle.rocoMax ?? 0) === 1 ? 'Wechselmodul (RoCo)' : `Beladung ${li + 1} (RoCo)`}</span>
                           <select data-ev-id="ev_a21666b45d"
                       value={load.name}
                       onChange={(e) => updateLoad(vehicle.id, load.id, e.target.value)}
@@ -548,9 +550,11 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
                     }
                         </div>
                   )}
+                      {(vehicle.loads?.length ?? 0) < (vehicle.rocoMax ?? 0) &&
                       <button data-ev-id="ev_5f8ce96818" onClick={() => addLoad(vehicle.id)} className="self-start text-xs flex items-center gap-1 px-2 py-1 rounded text-primary hover:bg-primary/10">
                         <Plus className="w-3.5 h-3.5" /> Weiterer RoCo
                       </button>
+                      }
                     </div>
                 }
 

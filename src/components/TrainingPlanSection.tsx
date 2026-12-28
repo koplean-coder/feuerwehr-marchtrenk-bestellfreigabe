@@ -693,6 +693,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                 host.style.cssText = 'position: absolute; left: -99999px; top: 0;';
                 host.innerHTML = pages[i];
                 document.body.appendChild(host);
+                await document.fonts.ready;
                 await Promise.all(Array.from(host.querySelectorAll('img')).map((img) =>
                   img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; })
                 ));
