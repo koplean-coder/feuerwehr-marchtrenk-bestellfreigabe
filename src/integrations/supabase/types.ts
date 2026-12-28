@@ -1032,6 +1032,28 @@ export type Database = {
           },
         ]
       }
+      function_module_permissions: {
+        Row: {
+          created_at: string
+          function_name: string
+          id: string
+          module_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          function_name: string
+          id?: string
+          module_key: string
+        }
+        Update: {
+          created_at?: string
+          function_name?: string
+          id?: string
+          module_key?: string
+        }
+        Relationships: []
+      }
       functions: {
         Row: {
           created_at: string

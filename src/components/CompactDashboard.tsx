@@ -38,7 +38,7 @@ import { useOrderVotesSummary } from '@/hooks/useOrderVotesSummary';
 import { usePendingVotesForUser } from '@/hooks/usePendingVotesForUser';
 import { useCommandDecisions } from '@/hooks/useCommandDecisions';
 import { usePendingCommandDecisionsForUser } from '@/hooks/usePendingCommandDecisionsForUser';
-import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { useModulePermissions, isStandardGatedRole } from '@/hooks/useModulePermissions';
 import { InviteMemberModal } from '@/components/dashboard/InviteMemberModal';
 import { useIdeas } from '@/hooks/useIdeas';
 import { useProblemReports, type ProblemReport } from '@/hooks/useProblemReports';
@@ -170,7 +170,7 @@ export function CompactDashboard({
   const [selectedRentalContract, setSelectedRentalContract] = useState<PendingRentalInvoice | null>(null);
 
   // Prüfen ob Nutzer-Rolle (dann Matrix-Berechtigungen anwenden)
-  const isNutzerRole = profile?.role === 'nutzer';
+  const isNutzerRole = isStandardGatedRole(profile?.role);
 
   // Modul-Zugriff prüfen (nur für Nutzer-Rolle relevant)
   const canAccessBestellungen = !isNutzerRole || hasModuleAccess('bestellungen');

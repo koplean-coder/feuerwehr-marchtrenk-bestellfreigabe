@@ -8,7 +8,7 @@ import { useProfiles } from '@/hooks/useProfiles';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useSettings } from '@/hooks/useSettings';
-import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { useModulePermissions, isStandardGatedRole } from '@/hooks/useModulePermissions';
 import { generatePaymentOrderPdf } from '@/utils/generatePaymentOrderPdf';
 import { Layout } from '@/components/Layout';
 import { EventParticipationsSection } from '@/components/EventParticipationsSection';
@@ -42,7 +42,7 @@ export default function Antragsformulare() {
   const { hasModuleAccess } = useModulePermissions();
 
   // Check if user has 'nutzer' role - module permissions apply to them
-  const shouldCheckPermissions = profile?.role === 'nutzer';
+  const shouldCheckPermissions = isStandardGatedRole(profile?.role);
 
   const [selectedModule, setSelectedModule] = useState<ModuleType>('none');
   const [activeTab, setActiveTab] = useState<TabType>('overview');

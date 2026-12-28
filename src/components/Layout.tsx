@@ -282,6 +282,25 @@ export function Layout({ children }: LayoutProps) {
     }
   }
 
+  // Mitglieder: Standardrechte + Rechte ihrer Funktionen (individuell vergebene Rechte bleiben erhalten)
+  if (effectiveProfile?.role === 'mitglied') {
+    const individual: Record<string, boolean> = {
+      '/antragsformulare': !!effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId),
+      '/kassier': isKassier || !!effectiveUserId && freigabenViewUsers.includes(effectiveUserId)
+    };
+    const gated: Record<string, string> = { '/bestellungen': 'bestellungen', '/lieferanten': 'lieferanten', '/antragsformulare': 'formulare', '/kassier': 'freigaben' };
+    for (let i = navItems.length - 1; i >= 0; i--) {
+      const key = gated[navItems[i].path];
+      if (key && !individual[navItems[i].path] && !hasModuleAccess(key)) navItems.splice(i, 1);
+    }
+    if (!navItems.some((n) => n.path === '/antragsformulare') && hasModuleAccess('formulare')) {
+      navItems.push({ path: '/antragsformulare', label: 'Formulare', icon: FileText, category: 'arbeit' });
+    }
+    if (!navItems.some((n) => n.path === '/ideen') && hasModuleAccess('ideen_pool')) {
+      navItems.push({ path: '/ideen', label: 'Ideen-Pool', icon: Lightbulb, category: 'system' });
+    }
+  }
+
   // Favoriten-Items in der vom User definierten Reihenfolge (nur Items die der User auch sehen darf)
   const favoriteItems = menuFavorites.
   map((path) => navItems.find((item) => item.path === path)).

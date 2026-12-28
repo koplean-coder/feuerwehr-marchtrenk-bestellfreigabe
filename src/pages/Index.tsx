@@ -16,7 +16,7 @@ import { useOrderVotesSummary } from '@/hooks/useOrderVotesSummary';
 import { usePendingVotesForUser } from '@/hooks/usePendingVotesForUser';
 import { useCommandDecisions } from '@/hooks/useCommandDecisions';
 import { usePendingCommandDecisionsForUser } from '@/hooks/usePendingCommandDecisionsForUser';
-import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { useModulePermissions, isStandardGatedRole } from '@/hooks/useModulePermissions';
 import { useRentalContracts, type RentalContract } from '@/hooks/useRentalContracts';
 import { usePendingRentalInvoices } from '@/hooks/usePendingRentalInvoices';
 import { useProblemReports, type ProblemReport } from '@/hooks/useProblemReports';
@@ -152,7 +152,7 @@ export default function Index() {
 
   // Modul-Berechtigungen für Nutzer-Rolle
   const { hasModuleAccess } = useModulePermissions();
-  const isNutzerRole = profile?.role === 'nutzer';
+  const isNutzerRole = isStandardGatedRole(profile?.role);
   const canAccessBestellungen = !isNutzerRole || hasModuleAccess('bestellungen');
 
   // Gefilterte Bestellungen basierend auf Berechtigungen (Kommandomitglieder sehen nur relevante)
