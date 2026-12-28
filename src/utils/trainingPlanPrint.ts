@@ -184,6 +184,8 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
     const monSize = 14 * s1;
     const textSize = 19 * Math.max(0.75, k);
     const tagSize = 12 * Math.max(0.8, k);
+    // „Termine vormerken!“: immer zuerst in der linken Spalte, sonst in der nächsten Spalte mit freiem Platz
+    const reminderCol = chunk.findIndex((g) => slots - g.sessions.length >= 1);
     let reminderPlaced = false;
     // Bildquelle je Seite: zufällig (stabil je Zeitraum) oder feste Reihenfolge
     const pagePool = opts.randomImages ? shuffle(activeVehicles, hashString(`${seedBase}|${p}`)) : activeVehicles;
@@ -221,7 +223,7 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
         let imagePlaced = false;
         let imagesInColumn = 0;
         for (let i = 0; i < free; i++) {
-          if (!reminderPlaced && free >= 2) {
+          if (!reminderPlaced && colIdx === reminderCol) {
             reminderPlaced = true;
             cells.push(`
           <div style="box-sizing:border-box;height:${cardH}px;padding:8px;border:3px dashed ${RED};border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:${DARK};">
