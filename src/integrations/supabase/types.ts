@@ -3999,6 +3999,7 @@ export type Database = {
           max_vehicle_images_per_month: number
           no_duplicate_vehicle_per_page: boolean
           random_vehicle_images: boolean
+          show_qr_codes: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -4007,6 +4008,7 @@ export type Database = {
           max_vehicle_images_per_month?: number
           no_duplicate_vehicle_per_page?: boolean
           random_vehicle_images?: boolean
+          show_qr_codes?: boolean
           updated_at?: string
         }
         Update: {
@@ -4014,6 +4016,7 @@ export type Database = {
           max_vehicle_images_per_month?: number
           no_duplicate_vehicle_per_page?: boolean
           random_vehicle_images?: boolean
+          show_qr_codes?: boolean
           updated_at?: string
         }
         Relationships: []

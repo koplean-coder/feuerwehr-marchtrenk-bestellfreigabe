@@ -140,6 +140,10 @@ export function TrainingPlanVehicleManager({ api }: { api: VehicleApi }) {
           <input data-ev-id="ev_2bb079e847" type="checkbox" checked={api.noDuplicates} onChange={(e) => void api.setNoDuplicates(e.target.checked)} className="w-4 h-4 accent-[#C8102E]" />
           <span data-ev-id="ev_94f61332a6"><strong data-ev-id="ev_c5438ef412">Kein Fahrzeug doppelt</strong> auf derselben Seite.</span>
         </label>
+        <label data-ev-id="ev_d8df502195" className="flex items-center gap-2 text-sm cursor-pointer">
+          <input data-ev-id="ev_9b89c7301a" type="checkbox" checked={api.showQr} onChange={(e) => void api.setShowQr(e.target.checked)} className="w-4 h-4 accent-[#C8102E]" />
+          <span data-ev-id="ev_a590e4cf95"><strong data-ev-id="ev_3d0afc32f9">QR-Codes anzeigen</strong> – je Monat ein QR-Code (ganz unten in der Monatsspalte) zum Scannen der Termine in den Kalender.</span>
+        </label>
       </div>
 
       <label data-ev-id="ev_271e249d4e" className="flex items-center gap-2 text-sm">

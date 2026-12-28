@@ -67,7 +67,7 @@ const MAX_QR_BYTES = 2800;
 /** Erzeugt eine Kalenderdatei (.ics) mit allen Terminen; Texte werden bei Bedarf gekürzt, damit sie in einen QR-Code passen. */
 export function buildCalendarIcs(sessions: CalendarSession[], title = 'Mittwochsübung'): string {
   const enc = new TextEncoder();
-  let limit = 600;
+  let limit = 2000;
   let ics = buildIcs(sessions, limit, title);
   while (enc.encode(ics).length > MAX_QR_BYTES && limit > 10) {
     limit = Math.floor(limit * 0.7);
@@ -87,4 +87,23 @@ export async function buildCalendarQrDataUrl(sessions: CalendarSession[], title 
     console.error('QR-Code konnte nicht erstellt werden:', e);
     return null;
   }
+}
+
+/** QR-Codes je Monat (Schlüssel: JJJJ-M), damit alle Termintexte vollständig hineinpassen */
+export async function buildMonthlyQrMap(sessions: CalendarSession[], title = 'Mittwochsübung'): Promise<Record<string, string>> {
+  const groups = new Map<string, CalendarSession[]>();
+  sessions
+    .filter((s) => s.topic.trim().length > 0)
+    .forEach((s) => {
+      const key = `${s.date.getFullYear()}-${s.date.getMonth()}`;
+      const arr = groups.get(key) ?? [];
+      arr.push(s);
+      groups.set(key, arr);
+    });
+  const map: Record<string, string> = {};
+  for (const [key, list] of groups) {
+    const url = await buildCalendarQrDataUrl(list, title);
+    if (url) map[key] = url;
+  }
+  return map;
 }

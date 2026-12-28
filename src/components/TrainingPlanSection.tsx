@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { ArrowLeft, Plus, X, Download, Calendar, FileText, ChevronLeft, ChevronRight, ChevronDown, Settings, Save, Trash2, Copy, RotateCcw, Users, FolderOpen, Check, Truck } from 'lucide-react';
 import { buildTrainingPlanPages, planSubtitle, PLAN_PAGE_WIDTH, PLAN_PAGE_HEIGHT } from '@/utils/trainingPlanPrint';
-import { buildCalendarQrDataUrl } from '@/utils/trainingPlanCalendar';
+import { buildMonthlyQrMap } from '@/utils/trainingPlanCalendar';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { toJpeg } from 'html-to-image';
@@ -213,13 +213,13 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
   const [newRuleTemplateId, setNewRuleTemplateId] = useState('');
 
   // QR-Code für Kalender-Termine (aktuelles Quartal)
-  const [qrPreviewUrl, setQrPreviewUrl] = useState<string | null>(null);
+  const [qrPreviewMap, setQrPreviewMap] = useState<Record<string, string>>({});
   const qrPreviewKey = sessions.filter((s) => !s.isHoliday).map((s) => `${s.date.toISOString()}|${s.topic}|${s.time}`).join('~');
   useEffect(() => {
     let cancelled = false;
     const list = sessions.filter((s) => !s.isHoliday).map((s) => ({ date: s.date, topic: s.topic, time: s.time }));
-    buildCalendarQrDataUrl(list).then((url) => {
-      if (!cancelled) setQrPreviewUrl(url);
+    buildMonthlyQrMap(list).then((map) => {
+      if (!cancelled) setQrPreviewMap(map);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -638,7 +638,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
               const printSessions = filteredSessions
                 .filter((s) => !s.isHoliday)
                 .map((s) => ({ date: s.date, topic: s.topic, time: s.time }));
-              const qrDataUrl = await buildCalendarQrDataUrl(printSessions);
+              const qrByMonth = vehicleApi.showQr ? await buildMonthlyQrMap(printSessions) : null;
               const pages = buildTrainingPlanPages(printSessions, {
                 subtitle: planSubtitle(pdfPeriod, printSessions),
                 tags: tagApi.tags,
@@ -646,7 +646,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                 maxImagesPerMonth: vehicleApi.maxImagesPerMonth,
                 randomImages: vehicleApi.randomImages,
                 noDuplicates: vehicleApi.noDuplicates,
-                qrDataUrl,
+                qrByMonth,
               });
 
               // A3 quer – jede Seite im Plakat-Design (max. 3 Monate pro Seite)
@@ -1432,18 +1432,29 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
             Druckvorschau (A3 Querformat)
           </h3>
 
-          {qrPreviewUrl &&
-          <div data-ev-id="ev_5701c742c4" className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
-              <img data-ev-id="ev_bde4723ba0" src={qrPreviewUrl} alt="QR-Code Kalender" className="w-36 h-36 object-contain bg-white rounded-lg border border-border p-1" />
-              <div data-ev-id="ev_ab2b4422a1" className="text-sm">
-                <div data-ev-id="ev_f3ae61fa24" className="font-semibold text-foreground mb-1">Termine in den Kalender scannen</div>
-                <p data-ev-id="ev_86f22679ef" className="text-muted-foreground">
-                  Mit der Handy-Kamera scannen: Alle Termine ({selectedYear}_{selectedPeriod}) werden als „Mittwochsübung“ mit Uhrzeit und Termintext in den Kalender übernommen. Der QR-Code erscheint auch im PDF/Druck.
+          {vehicleApi.showQr && Object.keys(qrPreviewMap).length > 0 &&
+          <div data-ev-id="ev_5701c742c4" className="bg-card border border-border rounded-xl p-4 flex flex-col gap-3">
+              <div data-ev-id="ev_17c0636810" className="text-sm">
+                <div data-ev-id="ev_088644c7c8" className="font-semibold text-foreground mb-1">Termine in den Kalender scannen</div>
+                <p data-ev-id="ev_4e3d114c24" className="text-muted-foreground">
+                  Je Monat ein QR-Code: Mit der Handy-Kamera scannen, dann werden alle Termine des Monats als „Mittwochsübung“ mit Uhrzeit und vollständigem Termintext in den Kalender übernommen. Die Codes erscheinen auch im PDF/Druck.
                 </p>
+              </div>
+              <div data-ev-id="ev_35c75adc82" className="flex flex-wrap gap-4">
+                {Object.entries(qrPreviewMap).map(([key, url]) => {
+                  const [y, m] = key.split('-').map(Number);
+                  const label = new Date(y, m, 1).toLocaleDateString('de-AT', { month: 'long', year: 'numeric' });
+                  return (
+                    <div data-ev-id="ev_5ad6e0fad8" key={key} className="flex flex-col items-center gap-1">
+                      <img data-ev-id="ev_eb79e19f55" src={url} alt={`QR-Code ${label}`} className="w-32 h-32 object-contain bg-white rounded-lg border border-border p-1" />
+                      <span data-ev-id="ev_682c9eccf2" className="text-xs font-semibold text-foreground">{label}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           }
-          <TrainingPlanPreview sessions={sessions} tags={tagApi.tags} vehicles={vehicleApi.vehicles} maxImagesPerMonth={vehicleApi.maxImagesPerMonth} randomImages={vehicleApi.randomImages} noDuplicates={vehicleApi.noDuplicates} />
+          <TrainingPlanPreview sessions={sessions} tags={tagApi.tags} vehicles={vehicleApi.vehicles} maxImagesPerMonth={vehicleApi.maxImagesPerMonth} randomImages={vehicleApi.randomImages} noDuplicates={vehicleApi.noDuplicates} showQr={vehicleApi.showQr} />
           
           <p data-ev-id="ev_6e7f80e8a6" className="text-xs text-muted-foreground mt-2">
             * Vorschau der ersten Seite. Pro A3-Seite werden bis zu 3 Monate gedruckt. Gruppen-Tags oben auf ein Übungsthema ziehen oder eine Zeile mit „[Tag]“ beginnen.
@@ -1454,19 +1465,23 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
 
 }
 
-function TrainingPlanPreview({ sessions, tags, vehicles, maxImagesPerMonth, randomImages, noDuplicates }: { sessions: TrainingSession[]; tags: PlanTag[]; vehicles: PlanVehicle[]; maxImagesPerMonth: number; randomImages: boolean; noDuplicates: boolean }) {
+function TrainingPlanPreview({ sessions, tags, vehicles, maxImagesPerMonth, randomImages, noDuplicates, showQr }: { sessions: TrainingSession[]; tags: PlanTag[]; vehicles: PlanVehicle[]; maxImagesPerMonth: number; randomImages: boolean; noDuplicates: boolean; showQr: boolean }) {
   const printSessions = sessions.filter((s) => !s.isHoliday).map((s) => ({ date: s.date, topic: s.topic, time: s.time }));
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [qrByMonth, setQrByMonth] = useState<Record<string, string> | null>(null);
   const qrKey = printSessions.map((s) => `${s.date.toISOString()}|${s.topic}`).join('~');
   useEffect(() => {
     let cancelled = false;
-    buildCalendarQrDataUrl(printSessions).then((url) => {
-      if (!cancelled) setQrDataUrl(url);
+    if (!showQr) {
+      setQrByMonth(null);
+      return;
+    }
+    buildMonthlyQrMap(printSessions).then((map) => {
+      if (!cancelled) setQrByMonth(map);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qrKey]);
-  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions), tags, vehicles, maxImagesPerMonth, randomImages, noDuplicates, qrDataUrl })[0] ?? '';
+  }, [qrKey, showQr]);
+  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions), tags, vehicles, maxImagesPerMonth, randomImages, noDuplicates, qrByMonth })[0] ?? '';
   const scale = 0.55;
   return (
     <div data-ev-id="ev_87e9400c09" className="border border-border rounded-lg bg-muted/40 p-3 overflow-auto">

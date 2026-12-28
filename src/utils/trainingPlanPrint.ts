@@ -31,8 +31,8 @@ export interface PlanPageOptions {
   randomImages?: boolean;
   /** Kein Fahrzeug doppelt auf derselben Seite */
   noDuplicates?: boolean;
-  /** QR-Code (Data-URL) für die Kalender-Termine */
-  qrDataUrl?: string | null;
+  /** QR-Codes je Monat (Schlüssel JJJJ-M, Data-URL) für die Kalender-Termine */
+  qrByMonth?: Record<string, string> | null;
 }
 
 /** Deterministischer Zufallsgenerator (mulberry32) */
@@ -191,17 +191,31 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
     const freePerCol = chunk.map((g) => slots - g.sessions.length);
     const reminderCol = freePerCol.findIndex((f) => f >= 1);
     let reminderPlaced = false;
-    // QR-Code: ganz rechte Spalte mit freiem Platz, sonst eine Spalte nach links usw.
-    const freeAfterReminder = freePerCol.map((f, i) => f - (i === reminderCol ? 1 : 0));
-    let qrCol = -1;
-    for (let i = freeAfterReminder.length - 1; i >= 0; i--) {
-      if (freeAfterReminder[i] >= 1) {
-        qrCol = i;
-        break;
-      }
+    // QR-Codes: je Monat einer, immer ganz unten in der eigenen Monatsspalte;
+    // ist die Spalte voll, rückt er in eine Spalte mit freiem Platz unten.
+    const remaining = freePerCol.map((f, i) => f - (i === reminderCol ? 1 : 0));
+    const qrForCol: ({ url: string; label: string } | null)[] = chunk.map(() => null);
+    if (opts.qrByMonth) {
+      chunk.forEach((g, colIdx) => {
+        const url = opts.qrByMonth?.[monthKey(g.first)];
+        if (!url) return;
+        let target = -1;
+        if (remaining[colIdx] >= 1 && qrForCol[colIdx] === null) target = colIdx;
+        else {
+          for (let step = 1; step < chunk.length; step++) {
+            const j = (colIdx + step) % chunk.length;
+            if (remaining[j] >= 1 && qrForCol[j] === null) { target = j; break; }
+          }
+        }
+        if (target >= 0) {
+          remaining[target] -= 1;
+          qrForCol[target] = {
+            url,
+            label: `${g.first.toLocaleDateString('de-AT', { month: 'long' })} ${g.first.getFullYear()}`,
+          };
+        }
+      });
     }
-    if (!opts.qrDataUrl) qrCol = -1;
-    let qrPlaced = false;
     // Bildquelle je Seite: zufällig (stabil je Zeitraum) oder feste Reihenfolge
     const pagePool = opts.randomImages ? shuffle(activeVehicles, hashString(`${seedBase}|${p}`)) : activeVehicles;
     const usedOnPage = new Set<string>();
@@ -245,12 +259,13 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
             <div style="font-size:26px;font-weight:800;color:${RED};">Termine vormerken!</div>
             <div style="font-size:17px;font-weight:400;">Schau gleich, an welchen Tagen du kannst.</div>
           </div>`);
-          } else if (!qrPlaced && colIdx === qrCol) {
-            qrPlaced = true;
+          } else if (qrForCol[colIdx] && i === free - 1) {
+            const qr = qrForCol[colIdx]!;
             cells.push(`
-          <div style="box-sizing:border-box;height:${cardH}px;padding:6px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
-            <img src="${opts.qrDataUrl}" alt="QR-Code Kalender" style="display:block;height:${Math.max(60, cardH - 26)}px;width:${Math.max(60, cardH - 26)}px;object-fit:contain;" />
-            <div style="font-size:${Math.max(9, 11 * s1)}px;line-height:1.1;font-weight:800;letter-spacing:0.6px;color:${DARK};text-transform:uppercase;">Termine scannen</div>
+          <div style="box-sizing:border-box;height:${cardH}px;padding:4px 6px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;">
+            <img src="${qr.url}" alt="QR-Code Kalender" style="display:block;height:${Math.max(56, cardH - 40)}px;width:${Math.max(56, cardH - 40)}px;object-fit:contain;" />
+            <div style="font-size:${Math.max(9, 11 * s1)}px;line-height:1.15;font-weight:800;letter-spacing:0.5px;color:${DARK};text-transform:uppercase;text-align:center;">Termine scannen</div>
+            <div style="font-size:${Math.max(8, 10 * s1)}px;line-height:1.1;font-weight:600;color:${DARK};text-align:center;">${esc(qr.label)}</div>
           </div>`);
           } else if (!imagePlaced && k >= 1 && imagesInColumn < maxImagesPerMonth && activeVehicles.length > 0) {
             // Fahrzeugbild nur in einer wirklich freien Zeile in voller Kartengröße

@@ -18,6 +18,7 @@ export function useTrainingPlanVehicles() {
   const [maxImagesPerMonth, setMaxImagesState] = useState(1);
   const [randomImages, setRandomState] = useState(false);
   const [noDuplicates, setNoDuplicatesState] = useState(true);
+  const [showQr, setShowQrState] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,10 +31,11 @@ export function useTrainingPlanVehicles() {
     if (v.error) setError(v.error.message);
     setVehicles((v.data as PlanVehicleRow[]) || []);
     if (s.data) {
-      const row = s.data as { max_vehicle_images_per_month: number; random_vehicle_images: boolean; no_duplicate_vehicle_per_page: boolean };
+      const row = s.data as { max_vehicle_images_per_month: number; random_vehicle_images: boolean; no_duplicate_vehicle_per_page: boolean; show_qr_codes?: boolean };
       setMaxImagesState(row.max_vehicle_images_per_month);
       setRandomState(row.random_vehicle_images);
       setNoDuplicatesState(row.no_duplicate_vehicle_per_page);
+      setShowQrState(row.show_qr_codes !== false);
     }
     setLoading(false);
   }, []);
@@ -110,5 +112,11 @@ export function useTrainingPlanVehicles() {
     return run(supabase.from('training_plan_display_settings').update({ no_duplicate_vehicle_per_page: v }).eq('id', 1));
   };
 
-  return { vehicles, maxImagesPerMonth, randomImages, noDuplicates, loading, error, addVehicle, updateVehicle, deleteVehicle, moveVehicle, uploadImage, setMaxImagesPerMonth, setRandomImages, setNoDuplicates };
+  const setShowQr = (v: boolean) => {
+    if (!supabase) return Promise.resolve(false);
+    setShowQrState(v);
+    return run(supabase.from('training_plan_display_settings').update({ show_qr_codes: v }).eq('id', 1));
+  };
+
+  return { vehicles, maxImagesPerMonth, randomImages, noDuplicates, showQr, loading, error, addVehicle, updateVehicle, deleteVehicle, moveVehicle, uploadImage, setMaxImagesPerMonth, setRandomImages, setNoDuplicates, setShowQr };
 }
