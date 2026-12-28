@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { ArrowLeft, Plus, X, Download, Calendar, FileText, ChevronLeft, ChevronRight, ChevronDown, Settings, Save, Trash2, Copy, RotateCcw, Users, FolderOpen, Check } from 'lucide-react';
-import ffmLogo from '@/assets/uploads/ffm-logo-header.png';
+import { buildTrainingPlanPages, planSubtitle, PLAN_PAGE_WIDTH, PLAN_PAGE_HEIGHT } from '@/utils/trainingPlanPrint';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import {
@@ -676,148 +676,30 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                 return;
               }
 
-              // Helper function to get category color from DB
-              const getCatColor = (catId: string) => {
-                const cat = dbCategories.find((c) => c.id === catId);
-                if (!cat) return { bg: '#f3f4f6', text: '#374151', border: '#d1d5db' };
-                // Parse hex color and create lighter background
-                const hex = cat.color.replace('#', '');
-                const r = parseInt(hex.substr(0, 2), 16);
-                const g = parseInt(hex.substr(2, 2), 16);
-                const b = parseInt(hex.substr(4, 2), 16);
-                return {
-                  bg: `rgba(${r}, ${g}, ${b}, 0.15)`,
-                  text: cat.color,
-                  border: cat.color
-                };
-              };
-
-              // Group sessions by month
-              const grouped: {month: string;sessions: typeof filteredSessions;}[] = [];
-              filteredSessions.forEach((s) => {
-                const monthName = s.date.toLocaleDateString('de-AT', { month: 'long', year: 'numeric' });
-                const existing = grouped.find((g) => g.month === monthName);
-                if (existing) existing.sessions.push(s);else
-                grouped.push({ month: monthName, sessions: [s] });
+              const printSessions = filteredSessions
+                .filter((s) => !s.isHoliday)
+                .map((s) => ({ date: s.date, topic: s.topic }));
+              const pages = buildTrainingPlanPages(printSessions, {
+                subtitle: planSubtitle(pdfPeriod, printSessions),
               });
 
-              // Date range for header
-              const startDate = filteredSessions[0].date.toLocaleDateString('de-AT', { day: '2-digit', month: 'long' });
-              const endDate = filteredSessions[filteredSessions.length - 1].date.toLocaleDateString('de-AT', { day: '2-digit', month: 'long', year: 'numeric' });
-
-              // Helper to render category tags with real colors
-              const renderCategories = (categoryIds: string[]) => {
-                if (categoryIds.length === 0) return '<span style="color: #c1c5cb; font-size: 13px; font-style: italic; vertical-align: middle;">–</span>';
-                return categoryIds.map((catId) => {
-                  const cat = dbCategories.find((c) => c.id === catId);
-                  if (!cat) return '';
-                  const colors = getCatColor(catId);
-                  return `<span style="display: inline-block; box-sizing: border-box; height: 22px; line-height: 22px; padding: 0 10px; margin: 2px 3px 2px 0; border-radius: 999px; font-size: 11.5px; font-weight: 600; vertical-align: middle; background: ${colors.bg}; color: ${colors.text}; border: 1px solid ${colors.border};">${cat.name}</span>`;
-                }).join('');
-              };
-
-              // A3 landscape: 420mm x 297mm
+              // A3 quer – jede Seite im Plakat-Design (max. 3 Monate pro Seite)
               const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
               const pdfWidth = pdf.internal.pageSize.getWidth();
               const pdfHeight = pdf.internal.pageSize.getHeight();
-              const margin = 12;
-              const contentWidth = pdfWidth - (margin * 2);
-              const contentHeight = pdfHeight - (margin * 2);
-              
-              // Container width in pixels (scale 2 = 2x resolution)
-              const containerWidthPx = Math.round(contentWidth * 3.78 * 2); // ~3.78 px per mm at 96dpi, x2 for scale
-              
-              let currentPage = 0;
-              let yPosition = margin;
 
-              // Render header on first page
-              const headerContainer = document.createElement('div');
-              headerContainer.style.cssText = `position: absolute; left: -9999px; width: ${containerWidthPx}px; padding: 40px 50px; background: white; font-family: "Segoe UI", Arial, sans-serif;`;
-              headerContainer.innerHTML = `
-                <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 22px; border-bottom: 3px solid #C8102E;">
-                  <div>
-                    <h1 style="font-size: 52px; font-weight: 800; color: #1f2937; margin: 0; letter-spacing: -1px;">Übungsplan</h1>
-                    <p style="font-size: 19px; color: #6b7280; margin-top: 10px; font-weight: 500;">${startDate} – ${endDate}</p>
-                  </div>
-                  <img src="${ffmLogo}" alt="Logo" style="height: 90px; width: auto;" />
-                </div>
-              `;
-              document.body.appendChild(headerContainer);
-              
-              const headerCanvas = await html2canvas(headerContainer, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
-              const headerImgData = headerCanvas.toDataURL('image/jpeg', 0.95);
-              const headerHeight = (headerCanvas.height / headerCanvas.width) * contentWidth;
-              
-              pdf.addImage(headerImgData, 'JPEG', margin, yPosition, contentWidth, headerHeight);
-              yPosition += headerHeight + 8;
-              document.body.removeChild(headerContainer);
-
-              // Render each month table separately
-              for (const { month, sessions: monthSessions } of grouped) {
-                const monthContainer = document.createElement('div');
-                monthContainer.style.cssText = `position: absolute; left: -9999px; width: ${containerWidthPx}px; padding: 0 50px; background: white; font-family: "Segoe UI", Arial, sans-serif;`;
-                monthContainer.innerHTML = `
-                  <div style="margin-bottom: 0;">
-                    <div style="background: linear-gradient(135deg, #C8102E 0%, #8f0c22 100%); color: white; padding: 12px 24px; font-weight: 700; font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 8px 8px 0 0;">
-                      ${month}
-                    </div>
-                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-                      <thead>
-                        <tr style="background: rgba(200,16,46,0.06);">
-                          <th style="border-bottom: 2px solid #C8102E; padding: 10px 18px; text-align: left; width: 120px; font-weight: 700; color: #7a0f1f; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;">Datum</th>
-                          <th style="border-bottom: 2px solid #C8102E; padding: 10px 18px; text-align: left; width: 80px; font-weight: 700; color: #7a0f1f; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;">Zeit</th>
-                          <th style="border-bottom: 2px solid #C8102E; padding: 10px 18px; text-align: left; font-weight: 700; color: #7a0f1f; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;">Thema / Szenario</th>
-                          <th style="border-bottom: 2px solid #C8102E; padding: 10px 18px; text-align: left; width: 340px; font-weight: 700; color: #7a0f1f; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;">Kategorien</th>
-                          <th style="border-bottom: 2px solid #C8102E; padding: 10px 18px; text-align: left; width: 190px; font-weight: 700; color: #7a0f1f; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;">Übungsleiter</th>
-                          <th style="border-bottom: 2px solid #C8102E; padding: 10px 18px; text-align: left; width: 200px; font-weight: 700; color: #7a0f1f; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;">Anmerkungen</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        ${monthSessions.map((s, idx) => `
-                          <tr style="background: ${idx % 2 === 0 ? '#ffffff' : '#f9fafb'};">
-                            <td style="border-bottom: 1px solid #e5e7eb; padding: 12px 18px; vertical-align: middle; font-weight: 600; font-size: 14px; color: #1f2937;">${s.date.toLocaleDateString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>
-                            <td style="border-bottom: 1px solid #e5e7eb; padding: 12px 18px; vertical-align: middle; font-weight: 600; font-size: 14px; color: #1f2937;">${s.time}</td>
-                            <td style="border-bottom: 1px solid #e5e7eb; padding: 12px 18px; vertical-align: middle; white-space: pre-line; line-height: 1.35; font-size: 17px; font-weight: 700; color: #111827; word-break: break-word; overflow-wrap: break-word;">${s.topic || '<span style="color: #c1c5cb; font-style: italic;">–</span>'}</td>
-                            <td style="border-bottom: 1px solid #e5e7eb; padding: 10px 14px; vertical-align: middle; text-align: left;">${renderCategories(s.categoryIds)}</td>
-                            <td style="border-bottom: 1px solid #e5e7eb; padding: 12px 18px; vertical-align: middle; font-weight: 500; font-size: 14px; color: #374151;">${s.instructor || '<span style="color: #c1c5cb; font-style: italic;">–</span>'}</td>
-                            <td style="border-bottom: 1px solid #e5e7eb; padding: 12px 18px; vertical-align: middle; color: #6b7280; font-size: 14px; font-style: italic; word-break: break-word; overflow-wrap: break-word;">${s.notes || '<span style="color: #c1c5cb;">–</span>'}</td>
-                          </tr>
-                        `).join('')}
-                      </tbody>
-                    </table>
-                  </div>
-                `;
-                document.body.appendChild(monthContainer);
-                
-                const monthCanvas = await html2canvas(monthContainer, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
-                const monthImgData = monthCanvas.toDataURL('image/jpeg', 0.95);
-                const monthHeight = (monthCanvas.height / monthCanvas.width) * contentWidth;
-                
-                // Check if we need a new page
-                if (yPosition + monthHeight > contentHeight) {
-                  pdf.addPage();
-                  currentPage++;
-                  yPosition = margin;
-                }
-                
-                pdf.addImage(monthImgData, 'JPEG', margin, yPosition, contentWidth, monthHeight);
-                yPosition += monthHeight + 10;
-                document.body.removeChild(monthContainer);
-              }
-
-              // Add footer with divider + page numbers to every page
-              const totalPages = pdf.getNumberOfPages();
-              const footerY = pdfHeight - margin - 6;
-              for (let p = 1; p <= totalPages; p++) {
-              pdf.setPage(p);
-              pdf.setDrawColor(229, 231, 235);
-              pdf.setLineWidth(0.3);
-              pdf.line(margin, footerY - 7, pdfWidth - margin, footerY - 7);
-              pdf.setFontSize(9);
-              pdf.setTextColor(130, 130, 130);
-              pdf.text('Freiwillige Feuerwehr Marchtrenk · Linzerstraße 43 · 4614 Marchtrenk', margin, footerY);
-              pdf.text(`Stand: ${new Date().toLocaleDateString('de-AT')}`, pdfWidth / 2, footerY, { align: 'center' });
-              pdf.text(`Seite ${p} / ${totalPages}`, pdfWidth - margin, footerY, { align: 'right' });
+              for (let i = 0; i < pages.length; i++) {
+                const host = document.createElement('div');
+                host.style.cssText = 'position: absolute; left: -99999px; top: 0;';
+                host.innerHTML = pages[i];
+                document.body.appendChild(host);
+                await Promise.all(Array.from(host.querySelectorAll('img')).map((img) =>
+                  img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; })
+                ));
+                const canvas = await html2canvas(host.firstElementChild as HTMLElement, { scale: 2, useCORS: true, backgroundColor: '#eef0f3' });
+                if (i > 0) pdf.addPage();
+                pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pdfWidth, pdfHeight);
+                document.body.removeChild(host);
               }
 
               // Generate filename
@@ -1624,77 +1506,32 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
       <div data-ev-id="ev_3784ad4190" className="bg-card border border-border rounded-xl p-6">
           <h3 data-ev-id="ev_d48bea41ff" className="text-lg font-semibold mb-4 flex items-center gap-2">
             <FileText className="w-5 h-5" />
-            PDF Vorschau (A3 Querformat)
+            Druckvorschau (A3 Querformat)
           </h3>
 
-          <div data-ev-id="ev_e92066105c" className="border-2 border-dashed border-border rounded-lg p-4 bg-white overflow-auto">
-            <div data-ev-id="ev_a7f7a3e6c6" className="min-w-[900px]" style={{ aspectRatio: '1.414/1' }}>
-              {/* Header with Title and Logo */}
-              <div data-ev-id="ev_e8fb3659a5" className="flex items-center justify-between mb-4 pb-4 border-b-4 border-[#C8102E]">
-                <div data-ev-id="ev_pdf_title_wrapper">
-                  <h1 data-ev-id="ev_pdf_title" className="text-5xl font-bold text-[#C8102E]">
-                    Übungsplan
-                  </h1>
-                  <p data-ev-id="ev_pdf_date_range" className="text-lg text-gray-700 mt-3 font-medium">
-                    {sessions.length > 0 ? `${sessions[0].date.toLocaleDateString('de-AT', { day: '2-digit', month: 'long' })} – ${sessions[sessions.length - 1].date.toLocaleDateString('de-AT', { day: '2-digit', month: 'long', year: 'numeric' })}` : ''}
-                  </p>
-                </div>
-                <img data-ev-id="ev_37ea19c2e6" src={ffmLogo} alt="FF Marchtrenk Logo" className="h-28 w-auto" />
-              </div>
-
-              {/* Mini Table Preview */}
-              {sessionsByMonth.slice(0, 3).map(({ month, sessions: monthSessions }) =>
-            <div data-ev-id="ev_a65944ab8a" key={month} className="mb-3">
-                  <div data-ev-id="ev_baf3499184" className="bg-[#C8102E] text-white px-2 py-1 text-xs font-bold rounded-t">
-                    {month}
-                  </div>
-                  <table data-ev-id="ev_365036f164" className="w-full text-[10px] border-collapse">
-                    <tbody data-ev-id="ev_9478bf45b5">
-                      {monthSessions.slice(0, 2).map((session, idx) =>
-                  <tr data-ev-id="ev_5f894b6b8b" key={session.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                          <td data-ev-id="ev_6ebfeeb7c0" className="border border-gray-200 px-2 py-2 w-[60px]" style={{ height: '36px' }}>
-                            {session.date.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' })}
-                          </td>
-                          <td data-ev-id="ev_66bd05d01a" className="border border-gray-200 px-2 py-2 w-[40px]">{session.time}</td>
-                          <td data-ev-id="ev_11d8a53d86" className="border border-gray-200 px-2 py-2">{session.topic || '-'}</td>
-                          <td data-ev-id="ev_0ecaf32930" className="border border-gray-200 px-2 py-2 w-[120px]">
-                            <div data-ev-id="ev_56ec5cc9b8" className="flex flex-col gap-0.5">
-                              {session.categoryIds.map((catId) => {
-                          const cat = getCategoryById(catId);
-                          return cat ?
-                          <span data-ev-id="ev_a70cf4fd26" key={catId} className={`px-1 rounded text-[8px] ${cat.color}`}>
-                                    {cat.name}
-                                  </span> :
-                          null;
-                        })}
-                            </div>
-                          </td>
-                          <td data-ev-id="ev_eb59d07417" className="border border-gray-200 px-2 py-2 w-[80px]">{session.instructor || '-'}</td>
-                          <td data-ev-id="ev_1014692e81" className="border border-gray-200 px-2 py-2 w-[80px]">{session.notes || '-'}</td>
-                        </tr>
-                  )}
-                    </tbody>
-                  </table>
-                </div>
-            )}
-              
-              <p data-ev-id="ev_be77a0cffd" className="text-center text-gray-400 text-xs">
-                ... Vorschau gekürzt ({sessions.length} Termine gesamt)
-              </p>
-
-              {/* Footer */}
-              <div data-ev-id="ev_c7c3b80389" className="mt-4 pt-2 border-t border-gray-200 flex justify-between text-[10px] text-gray-500">
-                <span data-ev-id="ev_8a101b5b45">Freiwillige Feuerwehr Marchtrenk · Linzerstraße 43 · 4614 Marchtrenk</span>
-                <span data-ev-id="ev_b98ab8880e">Stand: {new Date().toLocaleDateString('de-AT')}</span>
-              </div>
-            </div>
-          </div>
+          <TrainingPlanPreview sessions={sessions} />
           
           <p data-ev-id="ev_6e7f80e8a6" className="text-xs text-muted-foreground mt-2">
-            * Schriftgröße wird im PDF automatisch angepasst, damit alle Termine auf eine A3-Seite passen.
+            * Vorschau der ersten Seite. Pro A3-Seite werden bis zu 3 Monate gedruckt. Gruppen-Tags: Zeile mit „Restliche Mannschaft“, „Mannschaft“, „FKG und Co.“ oder „[Gruppe]“ beginnen.
           </p>
         </div>
       }
     </div>);
 
+}
+
+function TrainingPlanPreview({ sessions }: { sessions: TrainingSession[] }) {
+  const printSessions = sessions.filter((s) => !s.isHoliday).map((s) => ({ date: s.date, topic: s.topic }));
+  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions) })[0] ?? '';
+  const scale = 0.55;
+  return (
+    <div data-ev-id="ev_87e9400c09" className="border border-border rounded-lg bg-muted/40 p-3 overflow-auto">
+      <div data-ev-id="ev_32611c4f2f" style={{ width: PLAN_PAGE_WIDTH * scale, height: PLAN_PAGE_HEIGHT * scale }} className="shadow-md">
+        <div data-ev-id="ev_c52dfaf645"
+          style={{ width: PLAN_PAGE_WIDTH, height: PLAN_PAGE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left' }}
+          dangerouslySetInnerHTML={{ __html: firstPage }}
+        />
+      </div>
+    </div>
+  );
 }

@@ -15,94 +15,121 @@ interface Vehicle {
   positions: Position[];
   selected: boolean;
   isStandby: boolean; // NEU: Bereitschaftsfahrzeug
+  loads?: { id: string; name: string }[]; // Rollcontainer-Beladung
 }
 
 interface CrewListSectionProps {
   onBack: () => void;
 }
 
-// Standard-Fahrzeuge - standardmäßig NICHT ausgewählt (Benutzer wählt selbst)
+// Standard-Fahrzeuge – Namen immer in BLOCKBUCHSTABEN mit Nummer (z. B. KDOF 1)
+// LAST 1 und RÜST 2 haben je 2 Stellplätze für Rollcontainer (RoCo) als Beladung
 const DEFAULT_VEHICLES: Vehicle[] = [
 {
   id: 'kdo',
-  name: 'KDO',
+  name: 'KDOF 1',
   positions: [
-  { id: 'kdo-ma', label: 'Maschinist (MA)' },
-  { id: 'kdo-el', label: 'Einsatzleiter (EL)' },
-  { id: 'kdo-mann', label: 'Mann' }],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'tank2',
-  name: 'Tank 2',
-  positions: [
-  { id: 't2-ma', label: 'Maschinist (MA)' },
-  { id: 't2-fk', label: 'Fahrzeugkommandant (FK)' },
-  { id: 't2-as1', label: 'AS-Mann 1 (AS)' },
-  { id: 't2-as2', label: 'AS-Mann 2 (AS)' },
-  { id: 't2-as3', label: 'AS-Mann 3 (AS)' },
-  { id: 't2-m1', label: 'Mann 1' },
-  { id: 't2-m2', label: 'Mann 2' }],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'tank3',
-  name: 'Tank 3',
-  positions: [
-  { id: 't3-ma', label: 'Maschinist (MA)' },
-  { id: 't3-fk', label: 'Fahrzeugkommandant (FK)' },
-  { id: 't3-as1', label: 'AS-Mann 1 (AS)' },
-  { id: 't3-as2', label: 'AS-Mann 2 (AS)' },
-  { id: 't3-as3', label: 'AS-Mann 3 (AS)' },
-  { id: 't3-m1', label: 'Mann 1' },
-  { id: 't3-m2', label: 'Mann 2' }],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'dlk',
-  name: 'DLK',
-  positions: [
-  { id: 'dlk-ma', label: 'Maschinist (MA)' },
-  { id: 'dlk-fk', label: 'Fahrzeugkommandant (FK)' },
-  { id: 'dlk-as1', label: 'AS-Mann 1 (AS)' }],
+    { id: 'kdo-0', label: 'Maschinist (MA)' },
+    { id: 'kdo-1', label: 'Einsatzleiter (EL)' },
+    { id: 'kdo-2', label: 'Mann' }
+  ],
   selected: false,
   isStandby: false
 },
 {
   id: 'tank1',
-  name: 'Tank 1',
+  name: 'TANK 1',
   positions: [
-  { id: 't1-ma', label: 'Maschinist (MA)' },
-  { id: 't1-fk', label: 'Fahrzeugkommandant (FK)' },
-  { id: 't1-as1', label: 'AS-Mann 1 (AS)' }],
+    { id: 'tank1-0', label: 'Maschinist (MA)' },
+    { id: 'tank1-1', label: 'Fahrzeugkommandant (FK)' },
+    { id: 'tank1-2', label: 'AS-Träger 1' }
+  ],
+  selected: false,
+  isStandby: false
+},
+{
+  id: 'tank2',
+  name: 'TANK 2',
+  positions: [
+    { id: 'tank2-0', label: 'Maschinist (MA)' },
+    { id: 'tank2-1', label: 'Fahrzeugkommandant (FK)' },
+    { id: 'tank2-2', label: 'AS-Träger 1' },
+    { id: 'tank2-3', label: 'AS-Träger 2' },
+    { id: 'tank2-4', label: 'AS-Träger 3' },
+    { id: 'tank2-5', label: 'Mann 1' },
+    { id: 'tank2-6', label: 'Mann 2' }
+  ],
+  selected: false,
+  isStandby: false
+},
+{
+  id: 'tank3',
+  name: 'TANK 3',
+  positions: [
+    { id: 'tank3-0', label: 'Maschinist (MA)' },
+    { id: 'tank3-1', label: 'Fahrzeugkommandant (FK)' },
+    { id: 'tank3-2', label: 'AS-Träger 1' },
+    { id: 'tank3-3', label: 'AS-Träger 2' },
+    { id: 'tank3-4', label: 'AS-Träger 3' },
+    { id: 'tank3-5', label: 'Mann 1' },
+    { id: 'tank3-6', label: 'Mann 2' }
+  ],
+  selected: false,
+  isStandby: false
+},
+{
+  id: 'dlk',
+  name: 'DLK 1',
+  positions: [
+    { id: 'dlk-0', label: 'Maschinist (MA)' },
+    { id: 'dlk-1', label: 'Korb (MA/AS-Träger)' },
+    { id: 'dlk-2', label: 'Fahrzeugkommandant (FK)' }
+  ],
   selected: false,
   isStandby: false
 },
 {
   id: 'ruest1',
-  name: 'Rüst 1',
+  name: 'RÜST 1',
   positions: [
-  { id: 'r1-ma', label: 'Maschinist (MA)' },
-  { id: 'r1-fk', label: 'Fahrzeugkommandant (FK)' },
-  { id: 'r1-m1', label: 'Mann 1' }],
+    { id: 'ruest1-0', label: 'Maschinist (MA)' },
+    { id: 'ruest1-1', label: 'Fahrzeugkommandant (FK)' },
+    { id: 'ruest1-2', label: 'Mann 1' }
+  ],
   selected: false,
   isStandby: false
 },
 {
   id: 'ruest2',
-  name: 'Rüst 2',
+  name: 'RÜST 2',
   positions: [
-  { id: 'r2-ma', label: 'Maschinist (MA)' },
-  { id: 'r2-fk', label: 'Fahrzeugkommandant (FK)' },
-  { id: 'r2-m1', label: 'Mann 1' },
-  { id: 'r2-m2', label: 'Mann 2' },
-  { id: 'r2-m3', label: 'Mann 3' }],
+    { id: 'ruest2-0', label: 'Maschinist (MA)' },
+    { id: 'ruest2-1', label: 'Fahrzeugkommandant (FK)' },
+    { id: 'ruest2-2', label: 'Mann 1' },
+    { id: 'ruest2-3', label: 'Mann 2' },
+    { id: 'ruest2-4', label: 'Mann 3' }
+  ],
   selected: false,
-  isStandby: false
+  isStandby: false,
+  loads: [{ id: 'ruest2-roco1', name: '' }, { id: 'ruest2-roco2', name: '' }]
+},
+{
+  id: 'last',
+  name: 'LAST 1',
+  positions: [
+    { id: 'last-0', label: 'Maschinist (MA)' },
+    { id: 'last-1', label: 'Fahrzeugkommandant (FK)' },
+    { id: 'last-2', label: 'Mann 1' }
+  ],
+  selected: false,
+  isStandby: false,
+  loads: [{ id: 'last-roco1', name: '' }, { id: 'last-roco2', name: '' }]
 }];
+
+/** Bekannte Rollcontainer – Vorschläge in der Auswahl, freie Eingabe möglich */
+const ROCO_SUGGESTIONS = ['ROCO 1', 'ROCO 2', 'ROCO 3', 'ROCO 4', 'ROCO 5', 'ROCO 6'];
+
+const toBlock = (v: string) => v.toLocaleUpperCase('de-AT');
 
 
 export function CrewListSection({ onBack }: CrewListSectionProps) {
@@ -112,6 +139,9 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
   const [eventName, setEventName] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [eventTime, setEventTime] = useState('');
+  const [eventEndTime, setEventEndTime] = useState('');
+  const [responsibleName, setResponsibleName] = useState('');
+  const [responsiblePhone, setResponsiblePhone] = useState('');
   const [eventDescription, setEventDescription] = useState(''); // NEU: Beschreibung
 
   // Fahrzeuge
@@ -186,7 +216,7 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
     const id = `custom-${Date.now()}`;
     setVehicles((prev) => [...prev, {
       id,
-      name: newVehicleName.trim(),
+      name: toBlock(newVehicleName.trim()),
       positions: [
       { id: `${id}-ma`, label: 'Maschinist (MA)' },
       { id: `${id}-fk`, label: 'Fahrzeugkommandant (FK)' }],
@@ -239,6 +269,13 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
     }));
   };
 
+  const updateLoad = (vehicleId: string, loadId: string, name: string) => {
+    setVehicles((prev) => prev.map((v) => v.id !== vehicleId ? v : {
+      ...v,
+      loads: (v.loads || []).map((l) => l.id === loadId ? { ...l, name: toBlock(name) } : l)
+    }));
+  };
+
   const handleGeneratePdf = async () => {
     // Validierung: Veranstaltungsname und Datum sind Pflichtfelder
     if (!eventName.trim()) {
@@ -261,13 +298,17 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
       const vehiclesForPdf = selectedVehicles.map((v) => ({
         name: v.name,
         positions: v.positions.map((p) => ({ label: p.label, prefillName: p.prefillName })),
-        isStandby: v.isStandby // NEU: Bereitschaftsstatus übergeben
+        isStandby: v.isStandby, // NEU: Bereitschaftsstatus übergeben
+        loads: v.loads?.map((l) => l.name)
       }));
 
       await generateCrewListPdfTwoColumn({
         eventName: eventName,
         eventDate: eventDate,
         eventTime: eventTime,
+        eventEndTime,
+        responsibleName,
+        responsiblePhone,
         description: eventDescription, // NEU
         vehicles: vehiclesForPdf,
         pdfBackgroundUrl
@@ -332,13 +373,41 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
                 required />
               </div>
               
-              <div data-ev-id="ev_316abc1f2e">
-                <label data-ev-id="ev_2b6081eb28" className="block text-sm text-muted-foreground mb-1">Uhrzeit</label>
-                <input data-ev-id="ev_acc772ef87"
-                type="time"
-                value={eventTime}
-                onChange={(e) => setEventTime(e.target.value)}
+              <div data-ev-id="ev_924800fc54" className="grid grid-cols-2 gap-3">
+                <div data-ev-id="ev_11306b2877">
+                  <label data-ev-id="ev_945fbb2d0f" className="block text-sm text-muted-foreground mb-1">Beginn</label>
+                  <input data-ev-id="ev_5b0a85e659"
+                  type="time"
+                  value={eventTime}
+                  onChange={(e) => setEventTime(e.target.value)}
+                  className="w-full px-3 py-2 border border-border rounded-lg bg-background" />
+                </div>
+                <div data-ev-id="ev_c6296c5899">
+                  <label data-ev-id="ev_90a6e539d7" className="block text-sm text-muted-foreground mb-1">Ende</label>
+                  <input data-ev-id="ev_b73f36fa6c"
+                  type="time"
+                  value={eventEndTime}
+                  min={eventTime || undefined}
+                  onChange={(e) => setEventEndTime(e.target.value)}
+                  className="w-full px-3 py-2 border border-border rounded-lg bg-background" />
+                </div>
+              </div>
+
+              <div data-ev-id="ev_eab624126d">
+                <label data-ev-id="ev_1f5d09dd35" className="block text-sm text-muted-foreground mb-1">Übungsverantwortlicher</label>
+                <input data-ev-id="ev_7414f4e777"
+                type="text"
+                value={responsibleName}
+                onChange={(e) => setResponsibleName(e.target.value)}
+                placeholder="z.B. OBI Max Mustermann"
                 className="w-full px-3 py-2 border border-border rounded-lg bg-background" />
+                <input data-ev-id="ev_1548692acc"
+                type="tel"
+                value={responsiblePhone}
+                onChange={(e) => setResponsiblePhone(e.target.value)}
+                placeholder="Telefon für Rückfragen (optional)"
+                className="w-full mt-2 px-3 py-2 border border-border rounded-lg bg-background" />
+                <p data-ev-id="ev_4fa673a997" className="text-xs text-muted-foreground mt-1">Wird auf der Liste als Ansprechperson für Rückfragen der Mannschaft gedruckt.</p>
               </div>
 
               {/* NEU: Beschreibung/Treffpunkt */}
@@ -386,8 +455,8 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
                 <input data-ev-id="ev_a7c60416f2"
               type="text"
               value={newVehicleName}
-              onChange={(e) => setNewVehicleName(e.target.value)}
-              placeholder="Fahrzeugname"
+              onChange={(e) => setNewVehicleName(toBlock(e.target.value))}
+              placeholder="z.B. MTF 1"
               className="flex-1 px-3 py-2 border border-border rounded-lg bg-background text-sm"
               onKeyDown={(e) => e.key === 'Enter' && addVehicle()} />
                 <button data-ev-id="ev_85d31104a2"
@@ -403,6 +472,10 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
                 </button>
               </div>
             }
+
+            <datalist data-ev-id="ev_4866cbdfba" id="roco-suggestions">
+              {ROCO_SUGGESTIONS.map((r) => <option data-ev-id="ev_646c94ff4a" key={r} value={r} />)}
+            </datalist>
 
             {/* Fahrzeugliste */}
             <div data-ev-id="ev_c1d480d0d0" className="flex flex-col gap-2">
@@ -502,6 +575,24 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
                   }
                   </div>
                   
+                  {/* Rollcontainer-Beladung */}
+                  {vehicle.loads && vehicle.loads.length > 0 &&
+                <div data-ev-id="ev_31bf2378a5" className="border-t border-border px-3 py-2 pl-10 flex flex-col gap-1.5">
+                      {vehicle.loads.map((load, li) =>
+                  <div data-ev-id="ev_5fae3ac95b" key={load.id} className="flex items-center gap-2 text-sm">
+                          <span data-ev-id="ev_6fb5060c10" className="w-28 text-xs text-muted-foreground">Beladung {li + 1} (RoCo)</span>
+                          <input data-ev-id="ev_5d936a564a"
+                      type="text"
+                      list="roco-suggestions"
+                      value={load.name}
+                      onChange={(e) => updateLoad(vehicle.id, load.id, e.target.value)}
+                      placeholder="z.B. ROCO 1 – leer = handschriftlich"
+                      className="flex-1 px-2 py-1 text-sm uppercase border border-border rounded bg-background" />
+                        </div>
+                  )}
+                    </div>
+                }
+
                   {/* Positionen bearbeiten */}
                   {editingVehicleId === vehicle.id &&
                 <div data-ev-id="ev_7e32d5b1ce" className="border-t border-border p-3 bg-muted/50">

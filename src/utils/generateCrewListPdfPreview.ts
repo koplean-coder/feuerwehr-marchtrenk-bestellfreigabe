@@ -8,17 +8,21 @@ export interface CrewListData {
   eventName: string;
   eventDate?: string;
   eventTime?: string;
+  eventEndTime?: string;
+  responsibleName?: string;
+  responsiblePhone?: string;
   description?: string; // NEU: Beschreibung/Treffpunkt
   vehicles: { 
     name: string; 
     positions: { label: string; prefillName?: string }[];
     isStandby?: boolean; // NEU: Bereitschaftsfahrzeug
+    loads?: string[]; // Rollcontainer-Beladung
   }[];
   pdfBackgroundUrl?: string;
 }
 
 export async function generateCrewListPdfTwoColumn(data: CrewListData): Promise<void> {
-  const { eventName, eventDate, eventTime, description, vehicles: inputVehicles, pdfBackgroundUrl } = data;
+  const { eventName, eventDate, eventTime, eventEndTime, responsibleName, responsiblePhone, description, vehicles: inputVehicles, pdfBackgroundUrl } = data;
   
   const doc = createCompressedPdf();
   await loadRobotoFonts(doc);
@@ -131,16 +135,36 @@ export async function generateCrewListPdfTwoColumn(data: CrewListData): Promise<
     doc.text(dateStr, col1X, infoY + 5);
   }
   
-  // Uhrzeit
-  if (eventTime) {
+  // Uhrzeit (Beginn – Ende)
+  const col3X = margin + (pageWidth - margin * 2) * 0.62;
+  const col2Xt = margin + (pageWidth - margin * 2) * 0.3;
+  if (eventTime || eventEndTime) {
     setFont(doc, 'bold');
     doc.setTextColor(100, 100, 100);
-    doc.text('UHRZEIT', col2X, infoY);
+    doc.text('UHRZEIT', col2Xt, infoY);
     setFont(doc, 'normal');
     doc.setTextColor(40, 40, 40);
-    doc.text(eventTime + ' Uhr', col2X, infoY + 5);
+    const timeStr = eventTime && eventEndTime ? `${eventTime} – ${eventEndTime} Uhr` : eventTime ? `ab ${eventTime} Uhr` : `bis ${eventEndTime} Uhr`;
+    doc.text(timeStr, col2Xt, infoY + 5);
   }
-  
+
+  // Übungsverantwortlicher für Rückfragen
+  if (responsibleName && responsibleName.trim()) {
+    setFont(doc, 'bold');
+    doc.setTextColor(100, 100, 100);
+    doc.text('ÜBUNGSVERANTWORTLICHER', col3X, infoY);
+    setFont(doc, 'normal');
+    doc.setTextColor(40, 40, 40);
+    doc.text(responsibleName.trim(), col3X, infoY + 5);
+    if (responsiblePhone && responsiblePhone.trim()) {
+      doc.setFontSize(8);
+      doc.setTextColor(accentRed.r, accentRed.g, accentRed.b);
+      doc.text(`Rückfragen: ${responsiblePhone.trim()}`, col3X, infoY + 10);
+      doc.setFontSize(9);
+    }
+  }
+  void col2X;
+
   yPos = infoBoxY + infoBoxHeight + 6;
   
   // Fahrzeuge sortieren: Normale zuerst, Bereitschaft zuletzt
@@ -164,7 +188,8 @@ export async function generateCrewListPdfTwoColumn(data: CrewListData): Promise<
     const cellPadding = 2;
     const cellGap = 2;
     
-    const contentHeight = positions.length * (cellHeight + cellGap) + cellPadding;
+    const loads = vehicle.loads || [];
+    const contentHeight = (positions.length + loads.length) * (cellHeight + cellGap) + cellPadding;
     const totalHeight = headerHeight + contentHeight;
     
     // Bereitschafts-Streifen (links, 3px)
@@ -208,9 +233,9 @@ export async function generateCrewListPdfTwoColumn(data: CrewListData): Promise<
       // Fahrzeugname links
       doc.setFontSize(9);
       doc.setTextColor(255, 255, 255);
-      doc.text(vehicle.name.toUpperCase(), headerX + 4, startY + 6.5);
+      doc.text(vehicle.name.toLocaleUpperCase('de-AT'), headerX + 4, startY + 6.5);
     } else {
-      doc.text(vehicle.name.toUpperCase(), headerX + headerWidth / 2, startY + 6.5, { align: 'center' });
+      doc.text(vehicle.name.toLocaleUpperCase('de-AT'), headerX + headerWidth / 2, startY + 6.5, { align: 'center' });
     }
     
     // Content area - weiß mit Rahmen
@@ -237,6 +262,12 @@ export async function generateCrewListPdfTwoColumn(data: CrewListData): Promise<
       drawCompactPositionCell(contentX + cellPadding, cellY, cellWidth, cellHeight, position.label, position.prefillName);
       cellY += cellHeight + cellGap;
     }
+
+    // Rollcontainer-Beladung als eigene Zeilen
+    loads.forEach((load, i) => {
+      drawCompactPositionCell(contentX + cellPadding, cellY, cellWidth, cellHeight, `BELADUNG ${i + 1} – ROLLCONTAINER`, load ? load.toUpperCase() : undefined);
+      cellY += cellHeight + cellGap;
+    });
     
     return totalHeight + 1;
   };
@@ -278,7 +309,7 @@ export async function generateCrewListPdfTwoColumn(data: CrewListData): Promise<
   // Fahrzeuge verteilen (bereits sortiert: normale zuerst, Bereitschaft zuletzt)
   for (let i = 0; i < sortedVehicles.length; i++) {
     const vehicle = sortedVehicles[i];
-    const estimatedHeight = 8 + vehicle.positions.length * 12 + 3;
+    const estimatedHeight = 8 + (vehicle.positions.length + (vehicle.loads?.length || 0)) * 12 + 3;
     
     const useLeftColumn = leftY <= rightY;
     const startX = useLeftColumn ? leftX : rightX;
