@@ -157,7 +157,7 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
 
         return `
         <section style="min-width:0;display:flex;flex-direction:column;gap:12px;">
-          <div style="height:45px;box-sizing:border-box;background:${RED};color:#fff;border-radius:8px;padding:0 16px 0 20px;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;font-weight:700;letter-spacing:4px;">${monthLong(g.first)}</div>
+          <div style="display:block;height:45px;box-sizing:border-box;background:${RED};color:#fff;border-radius:8px;padding:0 12px 0 16px;text-align:center;white-space:nowrap;font-size:24px;line-height:45px;font-weight:700;letter-spacing:4px;">${monthLong(g.first)}</div>
           <div style="display:grid;grid-template-rows:repeat(${slots}, ${cardH}px);gap:${gap}px;">${cells.join('')}</div>
         </section>`;
       })
