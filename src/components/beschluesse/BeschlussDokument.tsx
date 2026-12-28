@@ -93,6 +93,20 @@ export function BeschlussDokument({
 
   const beschlussDatum = b.genehmigt_am || b.erstellt_am;
   const signerName = b.unterzeichner_name || fallbackSignerName || '';
+  // Beschlusstext aufbereiten: Bezug „KA-2026-0002 Pkt. 1:“ abtrennen, Text nur einmal zeigen
+  const rawText = (b.beschreibung || '').trim();
+  const refMatch = rawText.match(/^\s*([A-Z]{2,}-\d{4}-\d+)\s*(?:Pkt\.?|Punkt)\s*(\d+)\s*:\s*/);
+  const grundlage = refMatch ? `${refMatch[1]}, Punkt ${refMatch[2]}` : null;
+  const bodyText = refMatch ? rawText.slice(refMatch[0].length).trim() : rawText;
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim();
+  const kernText = bodyText || b.titel;
+  const beschlussSatz = abgelehnt
+    ? `Das Kommando hat den Antrag „${kernText}“ abgelehnt.`
+    : /^[a-zäöü]/.test(kernText)
+      ? `Das Kommando beschließt, ${kernText}`
+      : kernText;
+  const titelDoppelt = !!bodyText && (norm(bodyText).startsWith(norm(b.titel)) || norm(b.titel).startsWith(norm(bodyText)));
+
   const verifyUrl = `${window.location.origin}/beschluesse?beschluss=${b.id}`;
 
   useEffect(() => {
@@ -162,7 +176,7 @@ export function BeschlussDokument({
         offset += pageHeightPx;
         page++;
       }
-      pdf.save(`Beschluss_${b.beschluss_nummer}.pdf`);
+      pdf.save(`Kommandobeschluss_${b.beschluss_nummer}.pdf`);
     } catch (err) {
       console.error('PDF-Export fehlgeschlagen:', err);
       alert('PDF konnte nicht erstellt werden. Bitte „Drucken“ → „Als PDF speichern“ verwenden.');
@@ -191,7 +205,7 @@ export function BeschlussDokument({
       {/* Werkzeugleiste */}
       <div data-ev-id="ev_990c3b827c" className="a4-toolbar flex items-center justify-between gap-2 bg-neutral-900 px-3 py-2 text-white">
         <div data-ev-id="ev_8478051305" className="min-w-0">
-          <p data-ev-id="ev_ca90bdee7e" className="truncate text-sm font-semibold">Beschluss {b.beschluss_nummer}</p>
+          <p data-ev-id="ev_ca90bdee7e" className="truncate text-sm font-semibold">Kommandobeschluss {b.beschluss_nummer}</p>
           <p data-ev-id="ev_a4c6105d49" className="truncate text-xs text-neutral-400">{b.titel}</p>
         </div>
         <div data-ev-id="ev_f0bf57f685" className="flex shrink-0 items-center gap-1">
@@ -236,14 +250,15 @@ export function BeschlussDokument({
               <div data-ev-id="ev_1f9f947406" className="mt-[3mm] h-[0.3mm]" style={{ backgroundColor: RED }} />
 
               <h1 data-ev-id="ev_103e938fb6" className="mt-[9mm] inline-block self-start border-b-[0.5mm] text-[16pt] font-bold uppercase leading-none" style={{ color: RED, borderColor: RED }}>
-                Beschluss
+                Kommandobeschluss
               </h1>
-              <p data-ev-id="ev_2f4a51feb7" className="mt-[5mm] text-[13pt] font-bold leading-snug">{b.titel}</p>
+              {!titelDoppelt && <p data-ev-id="ev_2f4a51feb7" className="mt-[5mm] text-[13pt] font-bold leading-snug">{b.titel}</p>}
 
               <div data-ev-id="ev_71d06f881c" className="mt-[6mm] flex flex-col gap-[2.5mm]">
-                <Field label="Beschluss-Nr." value={b.beschluss_nummer} />
+                <Field label="Kommandobeschluss-Nr." value={b.beschluss_nummer} />
                 <Field label="Beschlussdatum" value={fmtDate(beschlussDatum)} />
                 <Field label="Art" value={TYP_LABEL[b.typ] || b.typ} />
+                {grundlage && <Field label="Grundlage" value={grundlage} />}
                 {kats.length > 0 && <Field label="Kategorie" value={kats.map((k) => k.name).join(', ')} />}
                 <Field
                   label="Gültigkeit"
@@ -255,9 +270,7 @@ export function BeschlussDokument({
 
               <Heading>Beschlusstext</Heading>
               <div data-ev-id="ev_68b51f35b2" className="whitespace-pre-wrap text-[10.5pt] leading-relaxed text-[#1e1e1e]">
-                {b.beschreibung?.trim() ||
-                  (abgelehnt ? `Das Kommando hat „${b.titel}“ abgelehnt.` : `Das Kommando beschließt, „${b.titel}“ zuzustimmen.`)}
-              </div>
+                {beschlussSatz}</div>
 
               <Heading>Ergebnis</Heading>
               {showVotes ? (
@@ -350,12 +363,12 @@ export function BeschlussDokument({
                 ) : (
                   <p data-ev-id="ev_a2e450d2b5" className="border-l-[1mm] pl-[3mm] text-[9.5pt] font-bold" style={{ borderColor: RED, color: RED }}>
                     {aufgehoben
-                      ? `Dieser Beschluss ist nicht mehr gültig${aufgehobenDurch ? ` – ersetzt durch ${aufgehobenDurch.beschluss_nummer}` : ''}.`
+                      ? `Dieser Kommandobeschluss ist nicht mehr gültig${aufgehobenDurch ? ` – ersetzt durch ${aufgehobenDurch.beschluss_nummer}` : ''}.`
                       : abgelaufen
-                        ? `Dieser Beschluss ist am ${fmtDate(b.gueltig_bis)} abgelaufen.`
+                        ? `Dieser Kommandobeschluss ist am ${fmtDate(b.gueltig_bis)} abgelaufen.`
                         : abgelehnt
                           ? 'Dieser Antrag wurde abgelehnt.'
-                          : 'Dieser Beschluss ist noch nicht genehmigt.'}
+                          : 'Dieser Kommandobeschluss ist noch nicht genehmigt.'}
                   </p>
                 )}
               </div>

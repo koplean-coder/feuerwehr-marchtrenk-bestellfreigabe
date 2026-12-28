@@ -346,15 +346,18 @@ export default function SitzungDetail() {
     return () => clearInterval(interval);
   }, [timerStartedAtMs]);
 
-  // Pause-Hinweis nur zeigen, wenn der Timer in dieser Ansicht tatsächlich abgelaufen ist
+  // Abgelaufener Timer (z. B. nach Neuladen oder auf anderem Gerät) – Pause ist fällig
+  const timerExpired = !!timerStartedAtMs && pauseTimerSeconds <= 0 && meeting?.status !== 'abgeschlossen';
+
+  // Pause-Hinweis zeigen, sobald der Timer abgelaufen ist – auch wenn er in dieser Ansicht nicht mitgelaufen ist
   useEffect(() => {
     if (pauseTimerRunning) {
       setTimerSeenRunning(true);
-    } else if (timerSeenRunning && timerStartedAtMs && pauseTimerSeconds <= 0) {
+    } else if (timerExpired && (timerSeenRunning || canManage)) {
       setTimerSeenRunning(false);
       setShowPausePopup(true);
     }
-  }, [pauseTimerRunning, timerSeenRunning, timerStartedAtMs, pauseTimerSeconds]);
+  }, [pauseTimerRunning, timerSeenRunning, timerExpired, canManage]);
 
   // Toast automatisch ausblenden
   useEffect(() => {
@@ -394,8 +397,9 @@ export default function SitzungDetail() {
   // Timer beenden
   const stopTimer = useCallback(() => {
     setTimerSeenRunning(false);
-    void saveTimerState({ timer_started_at: null, timer_duration_seconds: null, timer_pause_count: 0 });
-  }, [saveTimerState]);
+    // Anzahl der Pausen bleibt erhalten, damit ein Neustart nicht wieder bei 90 Minuten beginnt
+    void saveTimerState({ timer_started_at: null, timer_duration_seconds: null, timer_pause_count: pauseCount });
+  }, [saveTimerState, pauseCount]);
 
   // Automatischer Start: beim ersten Arbeitsschritt in der Sitzung (ab Sitzungstag),
   // falls der Timer noch nie gestartet wurde.
@@ -1347,9 +1351,9 @@ export default function SitzungDetail() {
               </div> :
 
           <button data-ev-id="ev_4ffe6840c7"
-          onClick={() => startTimer(90 * 60, pauseCount)}
+          onClick={() => timerExpired ? handlePauseConfirm() : startTimer(pauseCount > 0 ? 60 * 60 : 90 * 60, pauseCount)}
           className="px-3 py-1.5 bg-white/20 rounded-lg text-sm hover:bg-white/30 transition-colors flex items-center gap-1.5"
-          title="90-Minuten Pause-Timer starten">
+          title={timerExpired || pauseCount > 0 ? "60-Minuten Pause-Timer starten" : "90-Minuten Pause-Timer starten"}>
 
                 <Clock className="w-4 h-4" /> Timer
               </button>
