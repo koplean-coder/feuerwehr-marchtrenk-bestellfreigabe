@@ -1535,6 +1535,7 @@ export default function Index() {
               // Erstelle Benachrichtigung
               await supabase.from('notifications').insert({
                 user_id: kassierProfile.id,
+                sender_id: user.id,
                 title: 'Leihvertrag - Rechnung ausstehend',
                 message: `Leihvertrag ${contract.contract_number} für ${contract.customer_name} mit ${contract.total_amount.toFixed(2)} € - Bitte Rechnung im Buchhaltungssystem erstellen.`,
                 type: 'rental_contract',

@@ -382,6 +382,7 @@ export function useCommandDecisions() {
             .filter(k => k.id !== user.id) // Don't notify the creator
             .map(k => ({
               user_id: k.id,
+              sender_id: user.id,
               type: 'command_decision',
               title: 'Neue Kommandoabstimmung',
               message: `${profile?.full_name ?? 'Jemand'} hat eine Abstimmung eingereicht: "${decision.title}"`,

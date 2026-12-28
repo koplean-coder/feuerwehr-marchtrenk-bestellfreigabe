@@ -300,6 +300,7 @@ export function useTodoTasks(filters: TaskFilters = {}) {
       // In-app notification
       await supabase.from('notifications').insert({
         user_id: task.assigned_to,
+        sender_id: user.id,
         title: 'Neue Aufgabe zugewiesen',
         message: `${creatorName} hat dir "${taskTitle}" zugewiesen`,
         type: 'task_assigned',

@@ -167,6 +167,7 @@ export function ProblemReportButton() {
           .from('notifications')
           .insert({
             user_id: admin.id,
+            sender_id: user.id,
             message: `Neue Problemmeldung (${priorityLabel}): ${reportTitle}`,
             notification_type: 'problem_report',
             is_read: false,
