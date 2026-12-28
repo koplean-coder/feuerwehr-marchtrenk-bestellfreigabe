@@ -503,16 +503,23 @@ export function usePaymentOrders() {
       // Optimistic update - remove from UI immediately
       setPaymentOrders(prev => prev.filter(order => order.id !== id));
       
-      const { error: deleteError } = await supabase
+      const { data: deleted, error: deleteError } = await supabase
         .from('payment_orders')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
 
       if (deleteError) {
         console.error('[PaymentOrder] Delete error:', deleteError);
         // Revert on error - refetch from DB
         await fetchPaymentOrders(true);
         throw deleteError;
+      }
+
+      if (!deleted || deleted.length === 0) {
+        // RLS hat das Löschen blockiert (0 Zeilen) - Zustand wiederherstellen
+        await fetchPaymentOrders(true);
+        throw new Error('Löschen nicht möglich: keine Berechtigung oder Eintrag ist bereits ausgezahlt.');
       }
       
       console.log(`[PaymentOrder] Successfully deleted: ${id}`);

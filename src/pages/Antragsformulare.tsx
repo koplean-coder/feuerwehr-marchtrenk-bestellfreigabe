@@ -443,7 +443,11 @@ export default function Antragsformulare() {
 
   const handleDelete = async (id: string) => {
     if (confirm('Möchten Sie diesen Eintrag wirklich löschen?')) {
-      await deletePaymentOrder(id);
+      try {
+        await deletePaymentOrder(id);
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.');
+      }
     }
   };
 
