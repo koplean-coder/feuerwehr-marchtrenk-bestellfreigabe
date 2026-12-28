@@ -211,6 +211,27 @@ export function useEventParticipations() {
     }
   };
 
+  const withdrawEventParticipation = async (id: string): Promise<void> => {
+    if (!supabase) return;
+
+    try {
+      const { data, error: withdrawError } = await supabase
+        .from('event_participations')
+        .update({ status: 'draft', submitted_at: null })
+        .eq('id', id)
+        .select('id');
+
+      if (withdrawError) throw withdrawError;
+      if (!data || data.length === 0) {
+        throw new Error('Zurückziehen nicht möglich: keine Berechtigung.');
+      }
+      await fetchEventParticipations();
+    } catch (err) {
+      console.error('Error withdrawing event participation:', err);
+      throw err;
+    }
+  };
+
   const submitEventParticipation = async (id: string): Promise<void> => {
     if (!supabase || !user) return;
 
@@ -749,6 +770,7 @@ export function useEventParticipations() {
     createEventParticipation,
     updateEventParticipation,
     submitEventParticipation,
+    withdrawEventParticipation,
     approveEventParticipation,
     rejectEventParticipation,
     deleteEventParticipation,
