@@ -1,3 +1,4 @@
+import { withFunctionAliases } from '@/utils/functionAliases';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -2225,7 +2226,7 @@ export function useOrders() {
     }
     
     // Prüfen ob Benutzer Admin oder Kassier ist
-    const hasKassierFunction = profile?.functions?.includes('kassier') ?? false;
+    const hasKassierFunction = withFunctionAliases(profile?.functions).includes('kassier');
     console.log('deleteOrder: Berechtigungsprüfung', { isAdmin, hasKassierFunction, profile });
     
     if (!isAdmin && !hasKassierFunction) {
@@ -2442,7 +2443,7 @@ export function useOrders() {
     if (!supabase || !user) return { error: new Error('Not authenticated') };
     
     // Nur Kassier oder Admin dürfen den Status ändern (mit Simulation)
-    const hasKassierFunc = profile?.functions?.map(f => f.toLowerCase()).includes('kassier') ?? false;
+    const hasKassierFunc = withFunctionAliases(profile?.functions).includes('kassier');
     const isAdminForStatus = isAdmin;
     
     if (!hasKassierFunc && !isAdminForStatus) {

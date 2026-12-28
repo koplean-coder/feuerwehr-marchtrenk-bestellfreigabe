@@ -1,3 +1,4 @@
+import { withFunctionAliases } from '@/utils/functionAliases';
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router';
 import { Layout } from '@/components/Layout';
@@ -82,7 +83,7 @@ export default function Anleitung() {
   const [expandedSections, setExpandedSections] = useState<string[]>(['willkommen']);
   const [copied, setCopied] = useState(false);
 
-  const isKassier = profile?.functions?.includes('kassier') || isAdmin || isKommandant;
+  const isKassier = withFunctionAliases(profile?.functions).includes('kassier') || isAdmin || isKommandant;
   const isKommandomitglied = profile?.functions?.includes('kommandomitglied') || isKommandant;
 
   const copyToClipboard = (text: string) => {

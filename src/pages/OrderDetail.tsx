@@ -1,3 +1,4 @@
+import { withFunctionAliases } from '@/utils/functionAliases';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -887,7 +888,7 @@ export default function OrderDetail() {
             }
 
           {/* Status ändern - nur für Kassier und Admin */}
-          {(authProfile?.functions?.includes('kassier') || authProfile?.role === 'admin') &&
+          {(withFunctionAliases(authProfile?.functions).includes('kassier') || authProfile?.role === 'admin') &&
             <div data-ev-id="ev_8f9c3bbef2" className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
               <div data-ev-id="ev_9380a32754" className="flex items-center justify-between">
                 <div data-ev-id="ev_2c22e66013" className="flex items-center gap-3">

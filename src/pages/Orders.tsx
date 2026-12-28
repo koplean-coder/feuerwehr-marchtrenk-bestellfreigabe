@@ -1,3 +1,4 @@
+import { withFunctionAliases } from '@/utils/functionAliases';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -114,7 +115,7 @@ export default function Orders() {
   const currentUserId = isSimulationActive ? effectiveUserId : user?.id;
 
   // Check if user has Kassier or Kommandomitglied function
-  const hasKassierFunction = profile?.functions?.includes('kassier') ?? false;
+  const hasKassierFunction = withFunctionAliases(profile?.functions).includes('kassier');
   const hasKommandomitgliedFunction = profile?.functions?.includes('kommandomitglied') ?? false;
   const canManageMinOrderOverride = isKommandant || isAdmin || hasKassierFunction;
 

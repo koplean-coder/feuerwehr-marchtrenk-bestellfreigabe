@@ -4,6 +4,7 @@
  */
 export const FUNCTION_ALIASES: Record<string, string> = {
   schriftfuehrer_stv: 'schriftfuehrer',
+  kassier_stv: 'kassier',
 };
 
 /** Funktionen klein schreiben und Rechte von Stellvertreter-Funktionen ergänzen. */
