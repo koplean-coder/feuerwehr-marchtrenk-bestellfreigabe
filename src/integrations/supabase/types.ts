@@ -427,6 +427,7 @@ export type Database = {
           meeting_confirmed_at: string | null
           meeting_confirmed_in: string | null
           status: string
+          titel: string | null
           updated_at: string
           voting_closed_at: string | null
           voting_closed_by: string | null
@@ -447,6 +448,7 @@ export type Database = {
           meeting_confirmed_at?: string | null
           meeting_confirmed_in?: string | null
           status?: string
+          titel?: string | null
           updated_at?: string
           voting_closed_at?: string | null
           voting_closed_by?: string | null
@@ -466,6 +468,7 @@ export type Database = {
           meeting_confirmed_at?: string | null
           meeting_confirmed_in?: string | null
           status?: string
+          titel?: string | null
           updated_at?: string
           voting_closed_at?: string | null
           voting_closed_by?: string | null
@@ -1571,6 +1574,9 @@ export type Database = {
           title: string
           traffic_light: string | null
           updated_at: string
+          vorlage_formel: string | null
+          vorlage_text: string | null
+          vorlage_titel: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1596,6 +1602,9 @@ export type Database = {
           title: string
           traffic_light?: string | null
           updated_at?: string
+          vorlage_formel?: string | null
+          vorlage_text?: string | null
+          vorlage_titel?: string | null
         }
         Update: {
           category?: string | null
@@ -1620,6 +1629,9 @@ export type Database = {
           title?: string
           traffic_light?: string | null
           updated_at?: string
+          vorlage_formel?: string | null
+          vorlage_text?: string | null
+          vorlage_titel?: string | null
         }
         Relationships: [
           {
@@ -1768,6 +1780,7 @@ export type Database = {
           register_added_at: string | null
           result: string | null
           source: string | null
+          titel: string | null
           votes_abstain: number
           votes_against: number
           votes_for: number
@@ -1789,6 +1802,7 @@ export type Database = {
           register_added_at?: string | null
           result?: string | null
           source?: string | null
+          titel?: string | null
           votes_abstain?: number
           votes_against?: number
           votes_for?: number
@@ -1809,6 +1823,7 @@ export type Database = {
           register_added_at?: string | null
           result?: string | null
           source?: string | null
+          titel?: string | null
           votes_abstain?: number
           votes_against?: number
           votes_for?: number

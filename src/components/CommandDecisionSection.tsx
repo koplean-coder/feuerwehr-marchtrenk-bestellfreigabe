@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { suggestTitel } from '@/utils/decisionText';
 import { useCommandDecisions, type CommandDecisionWithCreator } from '@/hooks/useCommandDecisions';
 import { useCommandDecisionItems, type ItemWithVotes } from '@/hooks/useCommandDecisionItems';
 import { useAuth } from '@/contexts/AuthContext';
@@ -33,6 +34,7 @@ type FilterStatus = 'all' | 'draft' | 'submitted' | 'approved' | 'rejected';
 
 interface ItemFormData {
   id?: string;
+  titel?: string;
   description: string;
 }
 
@@ -69,7 +71,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
   // Sync items when editing
   useEffect(() => {
     if (editingDecision && existingItems.length > 0) {
-      setFormItems(existingItems.map((i) => ({ id: i.id, description: i.description })));
+      setFormItems(existingItems.map((i) => ({ id: i.id, titel: i.titel || '', description: i.description })));
     }
   }, [editingDecision, existingItems]);
 
@@ -135,6 +137,15 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
     setFormItems((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Titel je Beschlusspunkt (Pflicht); bei nur einem Punkt gilt der Antragstitel
+  const itemTitel = (list: ItemFormData[], idx: number) =>
+    list[idx].titel?.trim() || (list.length === 1 ? formTitle.trim() : suggestTitel(list[idx].description));
+  const handleUpdateItemTitel = (index: number, titel: string) => {
+    setFormItems((prev) => prev.map((item, i) => i === index ? { ...item, titel } : item));
+  };
+  const titelFehlt = formItems.filter((i) => i.description.trim()).length > 1 &&
+    formItems.some((i) => i.description.trim() && !i.titel?.trim());
+
   const handleCreate = async (andSubmit: boolean = false) => {
     const validItems = formItems.filter((i) => i.description.trim());
     if (!formTitle.trim() || validItems.length === 0) return;
@@ -156,6 +167,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
             await supabase.from('command_decision_items').insert({
               decision_id: newDecision.id,
               item_number: 1,
+              titel: itemTitel(validItems, 0),
               description: validItems[0].description.trim()
             });
 
@@ -164,6 +176,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
               await supabase.from('command_decision_items').insert({
                 decision_id: newDecision.id,
                 item_number: i + 1,
+                titel: itemTitel(validItems, i),
                 description: validItems[i].description.trim()
               });
             }
@@ -175,6 +188,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
             await supabase.from('command_decision_items').insert({
               decision_id: newDecision.id,
               item_number: 1,
+              titel: itemTitel(validItems, 0),
               description: validItems[0].description.trim()
             });
           }
@@ -221,6 +235,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
           await supabase.from('command_decision_items').insert({
             decision_id: editingDecision.id,
             item_number: i + 1,
+            titel: itemTitel(validItems, i),
             description: validItems[i].description.trim()
           });
         }
@@ -252,7 +267,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
       order('item_number');
 
       if (items && items.length > 0) {
-        setFormItems(items.map((i) => ({ id: i.id, description: i.description })));
+        setFormItems(items.map((i) => ({ id: i.id, titel: i.titel || '', description: i.description })));
       } else {
         // Fallback to description
         setFormItems([{ description: decision.description || '' }]);
@@ -710,6 +725,13 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                           {index + 1}
                         </div>
                         <div data-ev-id="ev_707aaac42b" className="flex-1">
+                          <input data-ev-id="ev_918f343a7e"
+                      type="text"
+                      value={item.titel || ''}
+                      maxLength={120}
+                      onChange={(e) => handleUpdateItemTitel(index, e.target.value)}
+                      className="mb-2 w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-medium"
+                      placeholder={formItems.length === 1 && formTitle ? `Titel * (sonst: ${formTitle})` : 'Titel des Kommandobeschlusses *'} />
                           <div data-ev-id="ev_b48ca9799d" className="text-xs text-violet-600 dark:text-violet-400 mb-1 font-medium">
                             Das Kommando möge beschließen:
                           </div>
@@ -748,7 +770,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
 
                 <p data-ev-id="ev_e3faf25cd0" className="text-xs text-amber-600 dark:text-amber-400 mt-2 flex items-center gap-1">
                   <AlertCircle size={12} />
-                  Jeder Beschlusspunkt wird separat abgestimmt.
+                  Jeder Beschlusspunkt wird separat abgestimmt und braucht einen eigenen Titel.
                 </p>
               </div>
 
@@ -763,7 +785,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                     </button>
                     <button data-ev-id="ev_865e0c3f94"
                 onClick={handleUpdate}
-                disabled={!formTitle.trim() || !formItems.some((i) => i.description.trim()) || submitting}
+                disabled={!formTitle.trim() || !formItems.some((i) => i.description.trim()) || titelFehlt || submitting}
                 className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg font-medium">
 
                       {submitting ? 'Wird gespeichert...' : 'Speichern'}
@@ -773,14 +795,14 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
               <>
                     <button data-ev-id="ev_dfef19ae45"
                 onClick={() => handleCreate(false)}
-                disabled={!formTitle.trim() || !formItems.some((i) => i.description.trim()) || submitting}
+                disabled={!formTitle.trim() || !formItems.some((i) => i.description.trim()) || titelFehlt || submitting}
                 className="flex-1 py-3 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 font-medium disabled:opacity-50">
 
                       Als Entwurf speichern
                     </button>
                     <button data-ev-id="ev_c703992bc2"
                 onClick={() => handleCreate(true)}
-                disabled={!formTitle.trim() || !formItems.some((i) => i.description.trim()) || submitting}
+                disabled={!formTitle.trim() || !formItems.some((i) => i.description.trim()) || titelFehlt || submitting}
                 className="flex-1 py-3 bg-violet-600 hover:bg-violet-700 disabled:bg-violet-400 text-white rounded-lg font-medium flex items-center justify-center gap-2">
 
                       <Send size={18} />

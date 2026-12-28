@@ -66,3 +66,14 @@ export function isDuplicateTemplate(templates: string[], candidate: string, igno
   const k = norm(candidate);
   return templates.some((t, i) => i !== ignoreIndex && norm(t) === k);
 }
+
+/** Kurzen Titel aus einem Beschlusstext vorschlagen (Formel und „dass“ entfernen, erster Satz, max. 80 Zeichen). */
+export function suggestTitel(text: string, templates: string[] = []): string {
+  let body = splitDecisionText(text || '', templates).body;
+  body = body.replace(/^\s*[A-Z]{2,}-\d{4}-\d+\s*(?:Pkt\.?|Punkt)\s*\d+\s*:\s*/, '');
+  body = body.replace(/^\s*(?:dass|daß)\s+/i, '').trim();
+  const first = body.split(/(?<=[.!?])\s|\n/)[0]?.trim() || body;
+  let t = first.replace(/[\s.,;:]+$/, '');
+  if (t.length > 80) t = `${t.slice(0, 77).replace(/\s+\S*$/, '')}…`;
+  return t ? `${t.charAt(0).toUpperCase()}${t.slice(1)}` : '';
+}

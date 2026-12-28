@@ -13,7 +13,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { formatDate } from '@/utils/formatters';
-import { composeDecisionText, decisionDisplayParts, splitDecisionText, cleanFormula } from '@/utils/decisionText';
+import { composeDecisionText, decisionDisplayParts, splitDecisionText, cleanFormula, suggestTitel } from '@/utils/decisionText';
+import { BeschlussVorschau, VorschauToggle } from '@/components/beschluesse/BeschlussVorschau';
+import { useVorschauAnzeige } from '@/hooks/useVorschauAnzeige';
 import {
   ArrowLeft,
   Calendar,
@@ -205,12 +207,35 @@ function SortableAgendaItem({ id, children, className, canReorder }: SortableAge
 
 }
 
+function TitelFeld({ value, onChange, onSuggest, placeholder }: {value: string;onChange: (v: string) => void;onSuggest?: () => void;placeholder?: string;}) {
+  return (
+    <div data-ev-id="ev_392afef84d">
+      <div data-ev-id="ev_51ee8d5c1d" className="mb-1 flex items-center justify-between gap-2">
+        <label data-ev-id="ev_fe2b221955" className="block text-sm font-medium">Titel *</label>
+        {onSuggest &&
+        <button data-ev-id="ev_a865bf490b" type="button" onClick={onSuggest} className="text-xs text-primary hover:underline">
+            Aus Text vorschlagen
+          </button>
+        }
+      </div>
+      <input data-ev-id="ev_1d8f572af9"
+        type="text"
+        value={value}
+        maxLength={120}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full px-3 py-2 border border-border rounded-lg bg-background"
+        placeholder={placeholder || 'Kurzer Titel, z. B. Ankauf Wärmebildkamera'} />
+    </div>);
+}
+
 export default function SitzungDetail() {
   const { id } = useParams<{id: string;}>();
   const navigate = useNavigate();
   const { effectiveProfile: profile, effectiveUserId, effectiveIsAdmin, effectiveIsKommandant } = useSimulation();
   const { profiles } = useProfiles();
-  const { gueltigeBeschluesse } = useBeschlussRegister();
+  const { gueltigeBeschluesse, alleBeschluesse, fetchBeschluesse } = useBeschlussRegister();
+  const [vorschauAn, setVorschauAn] = useVorschauAnzeige();
+  const registrierteDecisionIds = useMemo(() => new Set(alleBeschluesse.map((b) => b.meeting_decision_id).filter(Boolean) as string[]), [alleBeschluesse]);
   const {
     meeting,
     attendance,
@@ -251,11 +276,14 @@ export default function SitzungDetail() {
   const [showNewItemModal, setShowNewItemModal] = useState(false);
   const [showNewDecisionModal, setShowNewDecisionModal] = useState(false);
   const [showBanfDetailModal, setShowBanfDetailModal] = useState<typeof pendingBanfDecisions[0] | null>(null);
-  const [newItemForm, setNewItemForm] = useState({ title: '', description: '', category: '' });
+  const leeresEintragForm = { title: '', description: '', category: '', requires_decision: false, vorlage_titel: '', vorlage_formel: '', vorlage_text: '' };
+  const [newItemForm, setNewItemForm] = useState(leeresEintragForm);
   const [newItemError, setNewItemError] = useState<string | null>(null);
   const [banfAttachments, setBanfAttachments] = useState<Array<{id: string;file_name: string;file_path: string;file_size: number;mime_type: string;}>>([]);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
   const [newDecisionForm, setNewDecisionForm] = useState({ decision_text: '', prefix: '' });
+  const [newDecisionTitel, setNewDecisionTitel] = useState('');
+  const [editDecisionTitel, setEditDecisionTitel] = useState('');
   const [savingDecision, setSavingDecision] = useState(false);
   const [decisionSaveError, setDecisionSaveError] = useState<string | null>(null);
   const [selectedDecisionPrefix, setSelectedDecisionPrefix] = useState<string>('');
@@ -2185,7 +2213,17 @@ export default function SitzungDetail() {
                     title: item.title,
                     description: item.description
                   });
-                  setNewDecisionForm((prev) => ({ ...prev, decision_text: item.title + (item.description ? ` - ${item.description}` : '') }));
+                  setDecisionSaveError(null);
+                  setNewDecisionTitel(item.vorlage_titel || item.title);
+                  if (item.vorlage_text) {
+                    const formel = item.vorlage_formel || '';
+                    const tpl = decisionTextTemplates.find((t) => cleanFormula(t).toLowerCase() === cleanFormula(formel).toLowerCase());
+                    setSelectedDecisionPrefix(formel ? tpl || '__custom__' : '');
+                    setCustomDecisionPrefix(formel && !tpl ? formel : '');
+                    setNewDecisionForm((prev) => ({ ...prev, decision_text: item.vorlage_text || '' }));
+                  } else {
+                    setNewDecisionForm((prev) => ({ ...prev, decision_text: item.title + (item.description ? ` - ${item.description}` : '') }));
+                  }
                 }}
                 className="px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700">
                           Beschluss anlegen
@@ -2385,6 +2423,7 @@ export default function SitzungDetail() {
                             const parts = decisionDisplayParts(decision.decision_text);
                             setEditDecisionFormula(parts.formula);
                             setEditDecisionText(parts.body);
+                            setEditDecisionTitel(decision.titel || suggestTitel(decision.decision_text, decisionTextTemplates));
                           }
                           // Felder werden nach Migration verfügbar sein
                           setEditDecisionGueltigBis('gueltig_bis' in decision ? String(decision.gueltig_bis || '') : '');
@@ -2410,6 +2449,7 @@ export default function SitzungDetail() {
 
                   {/* Decision Text */}
                   <div data-ev-id="ev_850a6a18b2" className="px-4 py-3 border-b border-border">
+                    {decision.titel && <p data-ev-id="ev_9158677f4e" className="mb-1 text-sm font-semibold">{decision.titel}</p>}
                     <p data-ev-id="ev_6b9d759983" className="text-sm">
                       {decisionDisplayParts(decision.decision_text).formula} <em data-ev-id="ev_c4cbcd85ad" className="text-primary">{decisionDisplayParts(decision.decision_text).body}</em>
                     </p>
@@ -2529,16 +2569,20 @@ export default function SitzungDetail() {
                     }
                       </div>
                       <button data-ev-id="ev_576d2094be"
-                  onClick={() => addDecisionToRegister(decision.id)}
+                  onClick={async () => {
+                    const res = await addDecisionToRegister(decision.id, suggestTitel(decision.decision_text, decisionTextTemplates));
+                    if (res.error) alert(`Übernahme ins Register fehlgeschlagen: ${res.error.message}`);
+                    await fetchBeschluesse();
+                  }}
                   className={`px-3 py-1.5 text-xs rounded-lg flex items-center gap-1 ${
-                  decision.is_in_register ?
+                  registrierteDecisionIds.has(decision.id) ?
                   'bg-emerald-100 text-emerald-700' :
                   'bg-emerald-600 text-white hover:bg-emerald-700'}`
                   }
-                  disabled={decision.is_in_register ?? false}>
+                  disabled={registrierteDecisionIds.has(decision.id)}>
 
                         <CheckCircle2 className="w-3 h-3" />
-                        {decision.is_in_register ? 'Im Register' : 'Abgeschlossen - ins Register'}
+                        {registrierteDecisionIds.has(decision.id) ? 'Im Register' : decision.is_in_register ? 'Ins Register nachtragen' : 'Abgeschlossen - ins Register'}
                       </button>
                     </div>
                 }
@@ -2758,9 +2802,14 @@ export default function SitzungDetail() {
       {/* New Decision Modal */}
       {showNewDecisionModal &&
       <div data-ev-id="ev_e8af05d5c5" className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div data-ev-id="ev_2bd8f4027c" className="bg-card rounded-xl shadow-xl max-w-lg w-full p-6">
-            <h3 data-ev-id="ev_61720d6ac9" className="text-lg font-semibold mb-4">Neuer Beschluss</h3>
+          <div data-ev-id="ev_2bd8f4027c" className={`bg-card rounded-xl shadow-xl w-full p-6 max-h-[92vh] overflow-y-auto ${vorschauAn ? 'max-w-6xl' : 'max-w-lg'}`}>
+            <div data-ev-id="ev_ffda64edbc" className="mb-4 flex items-center justify-between gap-2">
+              <h3 data-ev-id="ev_61720d6ac9" className="text-lg font-semibold">Neuer Kommandobeschluss</h3>
+              <VorschauToggle an={vorschauAn} onChange={setVorschauAn} />
+            </div>
+            <div data-ev-id="ev_f066fcbe61" className={vorschauAn ? 'grid gap-6 lg:grid-cols-2' : ''}>
             <div data-ev-id="ev_b4300a56d3" className="space-y-4">
+              <TitelFeld value={newDecisionTitel} onChange={setNewDecisionTitel} onSuggest={() => setNewDecisionTitel(suggestTitel(newDecisionForm.decision_text, decisionTextTemplates))} />
               <div data-ev-id="ev_e837305461">
                 <label data-ev-id="ev_50331f222d" className="block text-sm font-medium mb-1">Beschlussformel</label>
                 <select data-ev-id="ev_1272646c5f"
@@ -2840,10 +2889,20 @@ export default function SitzungDetail() {
                 </div>
               </div>
             </div>
+            {vorschauAn &&
+            <BeschlussVorschau
+              titel={newDecisionTitel}
+              text={composeDecisionText(selectedDecisionPrefix === '__custom__' ? customDecisionPrefix : selectedDecisionPrefix, newDecisionForm.decision_text, decisionTextTemplates)}
+              gueltigBis={newDecisionGueltigBis}
+              hebtAufId={newDecisionHebtAuf}
+              alleBeschluesse={alleBeschluesse} />
+            }
+            </div>
             <div data-ev-id="ev_543720da32" className="flex justify-end gap-2 mt-6">
               <button data-ev-id="ev_8cb232e717"
             onClick={() => {
               setShowNewDecisionModal(false);
+              setNewDecisionTitel('');
               setDecisionSaveError(null);
               setSelectedDecisionPrefix('');
               setCustomDecisionPrefix('');
@@ -2860,9 +2919,13 @@ export default function SitzungDetail() {
                 </p>
             }
               <button data-ev-id="ev_034d00731a"
-            disabled={savingDecision || !newDecisionForm.decision_text.trim()}
+            disabled={savingDecision || !newDecisionForm.decision_text.trim() || !newDecisionTitel.trim()}
             onClick={async () => {
               if (savingDecision) return;
+              if (!newDecisionTitel.trim()) {
+                setDecisionSaveError('Bitte einen Titel eingeben.');
+                return;
+              }
               if (!newDecisionForm.decision_text.trim()) {
                 setDecisionSaveError('Bitte einen Beschlusstext eingeben.');
                 return;
@@ -2873,6 +2936,7 @@ export default function SitzungDetail() {
                 const prefix = selectedDecisionPrefix === '__custom__' ? customDecisionPrefix : selectedDecisionPrefix;
                 const fullText = composeDecisionText(prefix, newDecisionForm.decision_text, decisionTextTemplates);
                 const saveResult = await addDecision({
+                  titel: newDecisionTitel.trim(),
                   decision_text: fullText,
                   source: 'Manuell',
                   votes_for: 0,
@@ -2891,6 +2955,7 @@ export default function SitzungDetail() {
                   return;
                 }
                 setNewDecisionForm({ decision_text: '', prefix: '' });
+                setNewDecisionTitel('');
                 setSelectedDecisionPrefix('');
                 setCustomDecisionPrefix('');
                 setNewDecisionGueltigBis('');
@@ -2910,10 +2975,14 @@ export default function SitzungDetail() {
       {/* Create Decision from Agenda Item Modal */}
       {showCreateDecisionModal &&
       <div data-ev-id="ev_fed89f47e5" className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div data-ev-id="ev_11fa7dbcd9" className="bg-card rounded-xl shadow-xl max-w-lg w-full p-6">
-            <h3 data-ev-id="ev_9c0f9c402b" className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Vote className="w-5 h-5" /> Beschluss aus Eintrag erstellen
-            </h3>
+          <div data-ev-id="ev_11fa7dbcd9" className={`bg-card rounded-xl shadow-xl w-full p-6 max-h-[92vh] overflow-y-auto ${vorschauAn ? 'max-w-6xl' : 'max-w-lg'}`}>
+            <div data-ev-id="ev_8ea61b4329" className="mb-4 flex items-center justify-between gap-2">
+              <h3 data-ev-id="ev_9c0f9c402b" className="text-lg font-semibold flex items-center gap-2">
+                <Vote className="w-5 h-5" /> Kommandobeschluss aus Eintrag
+              </h3>
+              <VorschauToggle an={vorschauAn} onChange={setVorschauAn} />
+            </div>
+            <div data-ev-id="ev_c12d1da32f" className={vorschauAn ? 'grid gap-6 lg:grid-cols-2' : ''}>
             <div data-ev-id="ev_951a4e667f" className="space-y-4">
               <div data-ev-id="ev_c3e40875c0" className="bg-muted/50 rounded-lg p-3">
                 <p data-ev-id="ev_3c7337ff58" className="text-sm text-muted-foreground">Eintrag:</p>
@@ -2922,6 +2991,7 @@ export default function SitzungDetail() {
               <p data-ev-id="ev_1f62ff0985" className="text-sm text-muted-foreground mt-1">{showCreateDecisionModal.description}</p>
               }
               </div>
+              <TitelFeld value={newDecisionTitel} onChange={setNewDecisionTitel} onSuggest={() => setNewDecisionTitel(suggestTitel(newDecisionForm.decision_text, decisionTextTemplates) || showCreateDecisionModal.title)} />
               <div data-ev-id="ev_8481a36f19">
                 <label data-ev-id="ev_ebe2776159" className="block text-sm font-medium mb-1">Beschlussformel</label>
                 <select data-ev-id="ev_382ceee58e"
@@ -3001,10 +3071,20 @@ export default function SitzungDetail() {
                 </div>
               </div>
             </div>
+            {vorschauAn &&
+            <BeschlussVorschau
+              titel={newDecisionTitel}
+              text={composeDecisionText(selectedDecisionPrefix === '__custom__' ? customDecisionPrefix : selectedDecisionPrefix, newDecisionForm.decision_text, decisionTextTemplates)}
+              gueltigBis={createDecisionGueltigBis}
+              hebtAufId={createDecisionHebtAuf}
+              alleBeschluesse={alleBeschluesse} />
+            }
+            </div>
             <div data-ev-id="ev_ecaa6daafc" className="flex justify-end gap-2 mt-6">
               <button data-ev-id="ev_1a89652cb6"
             onClick={() => {
               setShowCreateDecisionModal(null);
+              setNewDecisionTitel('');
               setDecisionSaveError(null);
               setNewDecisionForm({ decision_text: '', prefix: '' });
               setSelectedDecisionPrefix('');
@@ -3021,9 +3101,13 @@ export default function SitzungDetail() {
                 </p>
             }
               <button data-ev-id="ev_aaa39ac5e4"
-            disabled={savingDecision || !newDecisionForm.decision_text.trim()}
+            disabled={savingDecision || !newDecisionForm.decision_text.trim() || !newDecisionTitel.trim()}
             onClick={async () => {
               if (savingDecision) return;
+              if (!newDecisionTitel.trim()) {
+                setDecisionSaveError('Bitte einen Titel eingeben.');
+                return;
+              }
               if (!newDecisionForm.decision_text.trim()) {
                 setDecisionSaveError('Bitte einen Beschlusstext eingeben.');
                 return;
@@ -3034,6 +3118,7 @@ export default function SitzungDetail() {
                 const prefix = selectedDecisionPrefix === '__custom__' ? customDecisionPrefix : selectedDecisionPrefix;
                 const fullText = composeDecisionText(prefix, newDecisionForm.decision_text, decisionTextTemplates);
                 const result = await addDecision({
+                  titel: newDecisionTitel.trim(),
                   decision_text: fullText,
                   decision_number: `B-${decisions.length + 1}`,
                   source: 'Eintrag',
@@ -3053,6 +3138,7 @@ export default function SitzungDetail() {
                 await updateAgendaItemTrafficLight(showCreateDecisionModal.agendaItemId, 'gruen');
                 setSavingDecision(false);
                 setNewDecisionForm({ decision_text: '', prefix: '' });
+                setNewDecisionTitel('');
                 setSelectedDecisionPrefix('');
                 setCustomDecisionPrefix('');
                 setCreateDecisionGueltigBis('');
@@ -3071,10 +3157,14 @@ export default function SitzungDetail() {
       {/* New Entry Modal */}
       {showNewItemModal &&
       <div data-ev-id="ev_033f6918bc" className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div data-ev-id="ev_15914b0263" className="bg-card rounded-xl shadow-xl max-w-lg w-full p-6">
-            <h3 data-ev-id="ev_9607d2ed37" className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Plus className="w-5 h-5" /> Neuen Eintrag erstellen
-            </h3>
+          <div data-ev-id="ev_15914b0263" className={`bg-card rounded-xl shadow-xl w-full p-6 max-h-[92vh] overflow-y-auto ${newItemForm.requires_decision && vorschauAn ? 'max-w-6xl' : 'max-w-lg'}`}>
+            <div data-ev-id="ev_38db7f78ec" className="mb-4 flex items-center justify-between gap-2">
+              <h3 data-ev-id="ev_9607d2ed37" className="text-lg font-semibold flex items-center gap-2">
+                <Plus className="w-5 h-5" /> Neuen Eintrag erstellen
+              </h3>
+              {newItemForm.requires_decision && <VorschauToggle an={vorschauAn} onChange={setVorschauAn} />}
+            </div>
+            <div data-ev-id="ev_1f8257101d" className={newItemForm.requires_decision && vorschauAn ? 'grid gap-6 lg:grid-cols-2' : ''}>
             <div data-ev-id="ev_89f5ff9030" className="space-y-4">
               <div data-ev-id="ev_eb436f18fa">
                 <label data-ev-id="ev_ed78156952" className="block text-sm font-medium mb-1">Titel *</label>
@@ -3115,6 +3205,52 @@ export default function SitzungDetail() {
               placeholder="Details zum Eintrag..." />
 
               </div>
+              <label data-ev-id="ev_f929d71a4e" className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
+                <input data-ev-id="ev_6bb88220f7"
+                type="checkbox"
+                checked={newItemForm.requires_decision}
+                onChange={(e) => setNewItemForm({ ...newItemForm, requires_decision: e.target.checked })}
+                className="mt-0.5 h-4 w-4" />
+                <span data-ev-id="ev_c0f60a50eb" className="text-sm">
+                  <span data-ev-id="ev_adaca053e8" className="font-medium flex items-center gap-1"><Vote className="w-4 h-4" /> Kommandobeschluss erforderlich</span>
+                  <span data-ev-id="ev_db68044ae3" className="block text-xs text-muted-foreground">Beschlussvorlage gleich vorbereiten – sie wird in der Sitzung übernommen.</span>
+                </span>
+              </label>
+              {newItemForm.requires_decision &&
+              <div data-ev-id="ev_599a991581" className="flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                <p data-ev-id="ev_6bef4ec5c3" className="text-sm font-medium text-blue-900">Beschlussvorlage</p>
+                <TitelFeld
+                  value={newItemForm.vorlage_titel}
+                  placeholder={newItemForm.title || 'z. B. Ankauf Wärmebildkamera'}
+                  onChange={(v) => setNewItemForm({ ...newItemForm, vorlage_titel: v })}
+                  onSuggest={() => setNewItemForm({ ...newItemForm, vorlage_titel: suggestTitel(newItemForm.vorlage_text, decisionTextTemplates) || newItemForm.title })} />
+                <div data-ev-id="ev_377b9d7847">
+                  <label data-ev-id="ev_8324ea82b7" className="block text-sm font-medium mb-1">Beschlussformel</label>
+                  <select data-ev-id="ev_622cd1cbad"
+                  value={newItemForm.vorlage_formel}
+                  onChange={(e) => setNewItemForm({ ...newItemForm, vorlage_formel: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded-lg bg-background">
+                    <option data-ev-id="ev_e1a344c637" value="">Standard: Das Kommando möge beschließen,</option>
+                    {decisionTextTemplates.map((t, idx) => <option data-ev-id="ev_24b2df28ea" key={idx} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div data-ev-id="ev_8b7793666b">
+                  <label data-ev-id="ev_d60bdca9b3" className="block text-sm font-medium mb-1">Beschlusstext</label>
+                  <textarea data-ev-id="ev_63c08e384c"
+                  value={newItemForm.vorlage_text}
+                  onChange={(e) => setNewItemForm({ ...newItemForm, vorlage_text: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded-lg h-24 bg-background"
+                  placeholder="dass..." />
+                </div>
+              </div>
+              }
+            </div>
+            {newItemForm.requires_decision && vorschauAn &&
+            <BeschlussVorschau
+              titel={newItemForm.vorlage_titel || newItemForm.title}
+              text={composeDecisionText(newItemForm.vorlage_formel, newItemForm.vorlage_text, decisionTextTemplates)}
+              alleBeschluesse={alleBeschluesse} />
+            }
             </div>
             {newItemError &&
           <div data-ev-id="ev_ef281392c4" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
@@ -3125,7 +3261,7 @@ export default function SitzungDetail() {
               <button data-ev-id="ev_6ce34ca565"
             onClick={() => {
               setShowNewItemModal(false);
-              setNewItemForm({ title: '', description: '', category: '' });
+              setNewItemForm(leeresEintragForm);
               setNewItemError(null);
             }}
             className="px-4 py-2 border border-border rounded-lg">
@@ -3143,13 +3279,17 @@ export default function SitzungDetail() {
                 title: newItemForm.title.trim(),
                 description: newItemForm.description.trim() || null,
                 category: newItemForm.category || null,
+                requires_decision: newItemForm.requires_decision,
+                vorlage_titel: newItemForm.requires_decision ? (newItemForm.vorlage_titel.trim() || newItemForm.title.trim()) : null,
+                vorlage_formel: newItemForm.requires_decision ? (newItemForm.vorlage_formel || null) : null,
+                vorlage_text: newItemForm.requires_decision ? (newItemForm.vorlage_text.trim() || null) : null,
                 traffic_light: 'gelb',
                 sort_order: agendaItems.length + 100
               });
               if (result.error) {
                 setNewItemError(result.error.message || 'Fehler beim Speichern des Eintrags.');
               } else {
-                setNewItemForm({ title: '', description: '', category: '' });
+                setNewItemForm(leeresEintragForm);
                 setShowNewItemModal(false);
               }
             }}
@@ -3632,16 +3772,21 @@ export default function SitzungDetail() {
       {/* Edit Decision Modal */}
       {editingDecision &&
       <div data-ev-id="ev_edit_decision_modal" className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div data-ev-id="ev_b40870879d" className="bg-card rounded-xl shadow-xl max-w-lg w-full p-6">
-            <h3 data-ev-id="ev_17a5b9d951" className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Edit2 className="w-5 h-5 text-primary" /> Beschluss bearbeiten
-            </h3>
+          <div data-ev-id="ev_b40870879d" className={`bg-card rounded-xl shadow-xl w-full p-6 max-h-[92vh] overflow-y-auto ${vorschauAn ? 'max-w-6xl' : 'max-w-lg'}`}>
+            <div data-ev-id="ev_a5fce19eef" className="mb-4 flex items-center justify-between gap-2">
+              <h3 data-ev-id="ev_17a5b9d951" className="text-lg font-semibold flex items-center gap-2">
+                <Edit2 className="w-5 h-5 text-primary" /> Kommandobeschluss bearbeiten
+              </h3>
+              <VorschauToggle an={vorschauAn} onChange={setVorschauAn} />
+            </div>
+            <div data-ev-id="ev_0108c837f1" className={vorschauAn ? 'grid gap-6 lg:grid-cols-2' : ''}>
             <div data-ev-id="ev_e68931e63b" className="space-y-4">
               <div data-ev-id="ev_4583260e8c" className="bg-muted/30 rounded-lg p-3">
                 <span data-ev-id="ev_d1c51668c1" className="text-xs text-muted-foreground">
                   {editingDecision.decision_number} | {editingDecision.source || 'Manuell'}
                 </span>
               </div>
+              <TitelFeld value={editDecisionTitel} onChange={setEditDecisionTitel} onSuggest={() => setEditDecisionTitel(suggestTitel(editDecisionText, decisionTextTemplates))} />
               <div data-ev-id="ev_0c478c998f">
                 <label data-ev-id="ev_fe6cbc7100" className="block text-sm font-medium mb-1">Beschlusstext</label>
                 <select data-ev-id="ev_edit_formula_select"
@@ -3699,6 +3844,15 @@ export default function SitzungDetail() {
                 </div>
               </div>
             </div>
+            {vorschauAn &&
+            <BeschlussVorschau
+              titel={editDecisionTitel}
+              text={composeDecisionText(editDecisionFormula, editDecisionText, decisionTextTemplates)}
+              gueltigBis={editDecisionGueltigBis}
+              hebtAufId={editDecisionHebtAuf}
+              alleBeschluesse={alleBeschluesse} />
+            }
+            </div>
             <div data-ev-id="ev_06c92d3cbd" className="flex justify-end gap-2 mt-6">
               <button data-ev-id="ev_09c13dc397"
             onClick={() => {
@@ -3713,8 +3867,13 @@ export default function SitzungDetail() {
               </button>
               <button data-ev-id="ev_2118793dd8"
             onClick={async () => {
+              if (!editDecisionTitel.trim()) {
+                alert('Bitte einen Titel eingeben.');
+                return;
+              }
               if (editDecisionText.trim()) {
                 await updateDecision(editingDecision.id, {
+                  titel: editDecisionTitel.trim(),
                   decision_text: composeDecisionText(editDecisionFormula, editDecisionText, decisionTextTemplates),
                   gueltig_bis: editDecisionGueltigBis || null,
                   hebt_auf_id: editDecisionHebtAuf || null

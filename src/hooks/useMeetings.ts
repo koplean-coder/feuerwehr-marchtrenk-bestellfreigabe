@@ -79,6 +79,9 @@ export interface MeetingAgendaItem {
   decision_required: boolean | null;
   traffic_light: 'rot' | 'gelb' | 'gruen' | 'blau' | null;
   requires_decision: boolean | null;
+  vorlage_titel?: string | null;
+  vorlage_formel?: string | null;
+  vorlage_text?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -97,6 +100,7 @@ export interface MeetingDecision {
   order_id: string | null;
   command_decision_item_id: string | null;
   decision_number: string | null;
+  titel?: string | null;
   decision_text: string;
   source: string | null;
   votes_for: number;
@@ -150,6 +154,7 @@ export interface PendingCommandDecisionItem {
   decision_title: string;
   decision_reference: string;
   item_number: number;
+  titel: string | null;
   description: string;
   status: string;
   voting_result: string | null;
@@ -654,6 +659,7 @@ export function useMeetingDetail(meetingId: string | undefined) {
           id,
           decision_id,
           item_number,
+          titel,
           description,
           status,
           voting_result,
@@ -678,6 +684,7 @@ export function useMeetingDetail(meetingId: string | undefined) {
         decision_title: item.command_decisions?.title || 'Unbekannt',
         decision_reference: item.command_decisions?.reference_number || '',
         item_number: item.item_number,
+        titel: item.titel,
         description: item.description,
         status: item.status,
         voting_result: item.voting_result,
@@ -1553,6 +1560,7 @@ export function useMeetingDetail(meetingId: string | undefined) {
         .insert({
           meeting_id: meetingId,
           command_decision_item_id: item.id,
+          titel: item.titel || null,
           decision_text: decisionText,
           source: 'kommando_confirmation',
           votes_for: votesFor,
@@ -1581,7 +1589,7 @@ export function useMeetingDetail(meetingId: string | undefined) {
           beschluss_nummer: beschlussNummer,
           jahr: new Date().getFullYear(),
           typ: 'umlauf',
-          titel: item.description,
+          titel: item.titel?.trim() || item.description,
           beschreibung: `${item.decision_reference} Pkt. ${item.item_number}: ${item.description}`,
           status: registerStatus,
           abstimmung_ja: votesFor,
@@ -1962,18 +1970,81 @@ export function useMeetingDetail(meetingId: string | undefined) {
     }
   };
 
-  // Add decision to register
-  const addDecisionToRegister = async (decisionId: string) => {
-    if (!supabase || !canManage) {
+  // Add decision to register: legt den Kommandobeschluss im Register an (einmalig je Sitzungsbeschluss)
+  const addDecisionToRegister = async (decisionId: string, titelVorschlag?: string) => {
+    if (!supabase || !canManage || !user) {
       return { error: new Error('Keine Berechtigung') };
     }
 
     try {
+      const decision = decisions.find((d) => d.id === decisionId);
+      if (!decision) throw new Error('Beschluss nicht gefunden');
+
+      const { data: vorhanden } = await supabase
+        .from('beschluss_register')
+        .select('id')
+        .eq('meeting_decision_id', decisionId)
+        .maybeSingle();
+
+      if (!vorhanden) {
+        const res = (decision.result || '').toLowerCase();
+        const status = res === 'abgelehnt' || res === 'rejected' ? 'abgelehnt'
+          : res === 'angenommen' || res === 'genehmigt' || res === 'approved' || res === 'bestätigt' ? 'genehmigt'
+          : decision.votes_for > decision.votes_against ? 'genehmigt' : 'abgelehnt';
+        const titel = decision.titel?.trim() || titelVorschlag?.trim() || decision.decision_text.slice(0, 80);
+        const jetzt = new Date().toISOString();
+        const beschlussNummer = await generateBeschlussNummer();
+
+        const { data: neu, error: insertError } = await supabase
+          .from('beschluss_register')
+          .insert({
+            beschluss_nummer: beschlussNummer,
+            jahr: new Date().getFullYear(),
+            typ: 'sitzung',
+            titel,
+            beschreibung: decision.decision_text,
+            status,
+            abstimmung_ja: decision.votes_for,
+            abstimmung_nein: decision.votes_against,
+            abstimmung_enthaltung: decision.votes_abstain,
+            meeting_id: decision.meeting_id,
+            meeting_decision_id: decision.id,
+            erstellt_von: user.id,
+            genehmigt_von: status === 'genehmigt' ? user.id : null,
+            genehmigt_am: status === 'genehmigt' ? decision.decided_at || jetzt : null,
+            bestaetigt_in_sitzung_am: decision.decided_at || jetzt,
+            gueltig_bis: decision.gueltig_bis || null,
+            hebt_auf_id: decision.hebt_auf_id || null,
+          })
+          .select('id')
+          .single();
+        if (insertError) throw insertError;
+
+        if (status === 'genehmigt' && decision.hebt_auf_id && neu?.id) {
+          await supabase
+            .from('beschluss_register')
+            .update({
+              status: 'aufgehoben',
+              aufgehoben_durch_id: neu.id,
+              aufgehoben_am: jetzt,
+              aufhebung_notiz: `Ersetzt durch ${beschlussNummer}`,
+            })
+            .eq('id', decision.hebt_auf_id);
+        }
+
+        await sendBeschlussNotifications({
+          beschlussNummer,
+          titel,
+          result: status,
+          meetingNumber: meeting?.meeting_number,
+        });
+      }
+
       const { error: updateError } = await supabase
         .from('meeting_decisions')
-        .update({ 
-          is_in_register: true, 
-          register_added_at: new Date().toISOString() 
+        .update({
+          is_in_register: true,
+          register_added_at: new Date().toISOString()
         })
         .eq('id', decisionId);
 
