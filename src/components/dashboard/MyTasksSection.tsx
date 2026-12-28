@@ -81,7 +81,7 @@ export function MyTasksSection({ myAssignedTasks, myAssignedSteps, totalMyItems 
                   {task.steps && task.steps.length > 0 &&
                 <span data-ev-id="ev_852fb2c9c8" className="flex items-center gap-1">
                       <CheckSquare className="w-3 h-3" />
-                      {task.steps.filter((s) => s.is_completed).length}/{task.steps.length} Schritte
+                      {task.steps.filter((s) => s.completed).length}/{task.steps.length} Schritte
                     </span>
                 }
                 </div>
@@ -107,12 +107,6 @@ export function MyTasksSection({ myAssignedTasks, myAssignedSteps, totalMyItems 
                 </div>
                 <div data-ev-id="ev_c49e92b30f" className="flex items-center gap-3 text-xs text-muted-foreground">
                   <span data-ev-id="ev_37b8be4797">Aufgabe: {task.title}</span>
-                  {step.due_date &&
-                <span data-ev-id="ev_f5725ddf14" className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      Fällig: {formatDate(step.due_date)}
-                    </span>
-                }
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />

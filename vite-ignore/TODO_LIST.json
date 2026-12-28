@@ -1,31 +1,31 @@
 {
-  "summary": "Teilnahme → Auszahlung vereinfachen",
+  "summary": "Altfehler mit echten Auswirkungen beheben",
   "todos": [
     {
       "id": 1,
-      "description": "Bestehende Auszahlungs- und Teilnahme-Logik analysieren",
+      "description": "Ursachen prüfen (Code vs. Datenbank)",
       "files": [],
       "status": "complete"
     },
     {
       "id": 2,
-      "description": "Auto-Auszahlung direkt genehmigt an Kassier + Doppelauszahlungs-Schutz",
+      "description": "Teilnahmen, Meine Aufgaben, Sitzungen korrigieren",
       "files": [],
       "status": "complete"
     },
     {
       "id": 3,
-      "description": "„Aus genehmigter Teilnahme übernehmen“ im Auszahlungsformular",
+      "description": "Lieferanten, Leihverträge, Einstellungen korrigieren",
       "files": [],
       "status": "complete"
     },
     {
       "id": 4,
-      "description": "Fortschrittsleiste mit Buttons in der Teilnahme",
+      "description": "Prüfen",
       "files": [],
       "status": "complete"
     }
   ],
-  "createdAt": "2026-12-28T09:54:37.163Z",
-  "updatedAt": "2026-12-28T10:00:07.271Z"
+  "createdAt": "2026-12-28T10:13:33.298Z",
+  "updatedAt": "2026-12-28T10:16:12.788Z"
 }

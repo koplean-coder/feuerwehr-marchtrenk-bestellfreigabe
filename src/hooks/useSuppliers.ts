@@ -24,6 +24,9 @@ export interface Supplier {
   minimum_order_value: number | null;
   order_days: string[] | null;
   customer_number: string | null;
+  discount_percent: number | null;
+  payment_terms: string | null;
+  special_conditions: string | null;
 }
 
 export const ORDER_DAY_OPTIONS = [

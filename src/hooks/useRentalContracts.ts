@@ -70,6 +70,8 @@ export interface RentalContract {
   additional_costs_reason: string | null;
   pdf_url: string | null;
   returned_at: string | null;
+  has_custom_price: boolean | null;
+  custom_price: number | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -89,6 +91,8 @@ export interface RentalContractInsert {
   includes_delivery?: boolean;
   is_sponsor?: boolean;
   condition_pickup?: string | null;
+  has_custom_price?: boolean;
+  custom_price?: number | null;
 }
 
 export function useRentalContracts() {

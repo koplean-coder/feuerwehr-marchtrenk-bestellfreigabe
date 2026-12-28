@@ -457,6 +457,13 @@ export default function SitzungDetail() {
 
   // Get commander name for PDF
   const commanderProfile = profiles.find((p) => p.role === 'kommandant');
+  const commandItemPdfOptions = {
+    pdfBackgroundUrl: pdfBackgroundUrl || undefined,
+    pdfBackgroundOpacity,
+    signatureUrl: commanderSignatureUrl || undefined,
+    stampUrl: commanderStampUrl || undefined,
+    commanderName: commanderProfile?.full_name,
+  };
 
   const quorum = useMemo(() => calculateQuorum(), [calculateQuorum]);
 
@@ -2157,7 +2164,7 @@ export default function SitzungDetail() {
                     title: item.title,
                     description: item.description
                   });
-                  setNewDecisionForm({ decision_text: item.title + (item.description ? ` - ${item.description}` : '') });
+                  setNewDecisionForm((prev) => ({ ...prev, decision_text: item.title + (item.description ? ` - ${item.description}` : '') }));
                 }}
                 className="px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700">
                           Beschluss anlegen
@@ -2214,9 +2221,7 @@ export default function SitzungDetail() {
                       const result = await confirmCommandDecisionItem(
                         item,
                         undefined,
-                        true,
-                        true,
-                        {}
+                        { ...commandItemPdfOptions, generatePdf: true, sendToSchriftfuehrer: true }
                       );
                       if (result.error) {
                         console.error('Bestätigung fehlgeschlagen:', result.error);
@@ -3508,11 +3513,12 @@ export default function SitzungDetail() {
                 const result = await confirmCommandDecisionItem(
                   showConfirmCommandItemModal,
                   commandItemNotes || undefined,
-                  generatePdfOnConfirm,
-                  sendToSchriftfuehrer,
                   {
+                    ...commandItemPdfOptions,
+                    generatePdf: generatePdfOnConfirm,
+                    sendToSchriftfuehrer,
                     gueltigBis: commandItemGueltigBis || undefined,
-                    hebtAuf: commandItemHebtAuf || undefined
+                    hebtAufId: commandItemHebtAuf || undefined
                   }
                 );
 

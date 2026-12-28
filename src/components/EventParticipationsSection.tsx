@@ -848,7 +848,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                         {renderAmount(entry)}
                         {renderAmountConfirmedBadge(entry)}
                       </div>
-                      {entry.rejected_reason && <p data-ev-id="ev_84aa2332b1" className="text-sm text-red-600 mt-1">Grund: {entry.rejected_reason}</p>}
+                      {entry.rejection_reason && <p data-ev-id="ev_84aa2332b1" className="text-sm text-red-600 mt-1">Grund: {entry.rejection_reason}</p>}
                     </div>
                     <div data-ev-id="ev_661895bd12" className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                       {canDelete && <button data-ev-id="ev_6049a254c8" onClick={() => handleDelete(entry.id)} className="p-2 hover:bg-red-100 rounded-lg transition-colors text-red-600" title="Löschen"><Trash2 className="w-4 h-4" /></button>}

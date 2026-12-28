@@ -34,6 +34,21 @@ import { AufgabenSection } from '@/components/settings/sections/AufgabenSection'
 import { ModulBerechtigungenSection } from '@/components/settings/sections/ModulBerechtigungenSection';
 import { TagesordnungSection } from '@/components/settings/sections/TagesordnungSection';
 
+function EmailDesignSettings({ design, save }: { design: EmailTemplateDesign; save: (d: EmailTemplateDesign) => Promise<{ error: unknown }> }) {
+  const [draft, setDraft] = useState<EmailTemplateDesign>(design);
+  useEffect(() => { setDraft(design); }, [design]);
+  return (
+    <EmailTemplateEditor
+      design={draft}
+      onChange={setDraft}
+      onSave={async () => {
+        const { error } = await save(draft);
+        if (error) alert('Fehler beim Speichern des E-Mail-Designs');
+      }}
+      onReset={() => setDraft(DEFAULT_EMAIL_DESIGN)} />
+  );
+}
+
 export default function SettingsNew() {
   const { profile: currentProfile, createUser, refetchProfile, user } = useAuth();
   const { isSimulationActive, effectiveIsAdmin, effectiveIsKommandant, canAccessSettings: simCanAccessSettings, effectiveUserId } = useSimulation();
@@ -102,27 +117,11 @@ export default function SettingsNew() {
       return (
         <LeihgeraeteSection
           rentalItems={rentalItems}
-          rentalItemsLoading={rentalItemsLoading}
-          createRentalItem={createRentalItem}
-          updateRentalItem={updateRentalItem}
-          deleteRentalItem={deleteRentalItem}
-          toggleRentalItemActive={toggleRentalItemActive}
-          rentalDeliveryCost={settings.rentalDeliveryCost}
-          updateRentalDeliveryCost={settings.updateRentalDeliveryCost}
-          rentalContractClauses={settings.rentalContractClauses}
-          updateRentalContractClauses={settings.updateRentalContractClauses}
-          rentalContractNotes={settings.rentalContractNotes}
-          updateRentalContractNotes={settings.updateRentalContractNotes}
-          rentalContractBankDetails={settings.rentalContractBankDetails}
-          updateRentalContractBankDetails={settings.updateRentalContractBankDetails}
-          rentalContractDueDays={settings.rentalContractDueDays}
-          updateRentalContractDueDays={settings.updateRentalContractDueDays}
-          rentalNotificationEmail={settings.rentalNotificationEmail}
-          updateRentalNotificationEmail={settings.updateRentalNotificationEmail}
-          rentalNotificationDays={settings.rentalNotificationDays}
-          updateRentalNotificationDays={settings.updateRentalNotificationDays}
-          alternativePricesLabel={settings.alternativePricesLabel}
-          updateAlternativePricesLabel={settings.updateAlternativePricesLabel} />);
+          loading={rentalItemsLoading}
+          createItem={createRentalItem}
+          updateItem={updateRentalItem}
+          deleteItem={deleteRentalItem}
+          toggleActive={toggleRentalItemActive} />);
     }
 
     switch (activeSection) {
@@ -151,7 +150,10 @@ export default function SettingsNew() {
             approvalReminderTime={settings.approvalReminderTime}
             updateApprovalReminderEnabled={settings.updateApprovalReminderEnabled}
             updateApprovalReminderTime={settings.updateApprovalReminderTime}
-            triggerApprovalReminder={settings.triggerApprovalReminder}
+            triggerApprovalReminder={async () => {
+              const res = await settings.triggerApprovalReminder();
+              return { error: res.success ? null : new Error(res.error || 'Erinnerung konnte nicht gesendet werden') };
+            }}
             currentProfile={currentProfile}
             profiles={profiles}
             updateSubstitute={updateSubstitute}
@@ -236,7 +238,7 @@ export default function SettingsNew() {
             updateRole={updateRole}
             updateProfile={updateProfile}
             updateDefaultBereichsleiter={updateDefaultBereichsleiter}
-            createUser={createUser}
+            createUser={(email, password, fullName) => createUser(email, password, fullName, 'mitglied')}
             resetPassword={resetPassword}
             refetchProfiles={refetchProfiles}
             functions={functions}
@@ -259,8 +261,8 @@ export default function SettingsNew() {
       case 'email-vorlagen':
         return (
           <EmailVorlagenSection
-            emailTemplates={settings.emailTemplates}
-            updateEmailTemplate={settings.updateEmailTemplate}
+            emailTemplates={Object.fromEntries(settings.emailTemplates.map((t) => [t.id, { subject: t.subject, body: t.body }]))}
+            updateEmailTemplate={(key, t) => settings.updateEmailTemplate(key, t.subject, t.body)}
             invitationEmailSubject={settings.invitationEmailSubject}
             invitationEmailBody={settings.invitationEmailBody}
             updateInvitationEmailSubject={settings.updateInvitationEmailSubject}
@@ -271,9 +273,7 @@ export default function SettingsNew() {
       case 'email-design':
         return (
           <div data-ev-id="ev_b73f761569" className="max-w-4xl">
-            <EmailTemplateEditor
-              design={settings.emailDesign}
-              onChange={(design) => settings.updateEmailDesign(design)} />
+            <EmailDesignSettings design={settings.emailDesign} save={settings.updateEmailDesign} />
 
           </div>);
 

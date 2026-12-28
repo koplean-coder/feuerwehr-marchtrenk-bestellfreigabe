@@ -108,6 +108,8 @@ export interface MeetingDecision {
   created_at: string;
   is_in_register: boolean | null;
   register_added_at: string | null;
+  gueltig_bis: string | null;
+  hebt_auf_id: string | null;
 }
 
 export interface DecisionVote {
@@ -947,7 +949,7 @@ export function useMeetingDetail(meetingId: string | undefined) {
   };
 
   // Agenda item management - with optimistic update to prevent scroll reset
-  const addAgendaItem = async (data: Omit<MeetingAgendaItem, 'id' | 'meeting_id' | 'created_at' | 'updated_at' | 'submitted_by'> & { for_profile_id?: string }) => {
+  const addAgendaItem = async (data: Pick<MeetingAgendaItem, 'title'> & Partial<Omit<MeetingAgendaItem, 'id' | 'meeting_id' | 'created_at' | 'updated_at' | 'submitted_by'>> & { for_profile_id?: string }) => {
     console.log('[addAgendaItem] Called with:', { data, meetingId, userId: user?.id, canEditAgendaItems, canManage, realIsAdmin, realIsKommandant });
     
     if (!supabase || !meetingId || !user || !canEditAgendaItems) {
