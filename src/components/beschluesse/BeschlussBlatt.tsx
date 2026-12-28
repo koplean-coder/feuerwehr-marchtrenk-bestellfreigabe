@@ -81,12 +81,16 @@ export function BeschlussBlatt({
   const rawText = (b.beschreibung || '').trim();
   const refMatch = rawText.match(/^\s*([A-Z]{2,}-\d{4}-\d+)\s*(?:Pkt\.?|Punkt)\s*(\d+)\s*:\s*/);
   const grundlage = refMatch ? `${refMatch[1]}, Punkt ${refMatch[2]}` : null;
-  const bodyText = splitDecisionText(refMatch ? rawText.slice(refMatch[0].length) : rawText).body;
+  const split = splitDecisionText(refMatch ? rawText.slice(refMatch[0].length) : rawText);
+  const bodyText = split.body;
+  const formel = split.formula;
   const norm = (t: string) => t.toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim();
   const kernText = bodyText || b.titel;
   const beschlussSatz = abgelehnt
     ? `Das Kommando hat den Antrag „${kernText}“ abgelehnt.`
-    : /^[a-zäöü]/.test(kernText)
+    : formel
+      ? kernText
+      : /^[a-zäöü]/.test(kernText)
       ? `Das Kommando beschließt, ${kernText}`
       : kernText;
   const titelDoppelt = !!bodyText && !!b.titel && (norm(bodyText).startsWith(norm(b.titel)) || norm(b.titel).startsWith(norm(bodyText)));
@@ -139,10 +143,29 @@ export function BeschlussBlatt({
 
       <Heading>Beschlusstext</Heading>
       <div data-ev-id="ev_68b51f35b2" className="whitespace-pre-wrap text-[10.5pt] leading-relaxed text-[#1e1e1e]">
+        {formel && !abgelehnt && <p data-ev-id="ev_bb_formel" className="mb-[1.5mm] font-bold">{formel}</p>}
         {beschlussSatz}</div>
 
       <Heading>Ergebnis</Heading>
-      {showVotes ? (
+      {entwurf ? (
+        <div data-ev-id="ev_bb_erg_platzhalter" className="flex flex-col gap-[3mm] text-[10pt] text-[#3c3c3c]">
+          <div data-ev-id="ev_bb_erg_stimmen" className="flex gap-[8mm]">
+            {['Ja', 'Nein', 'Enthaltung'].map((l) => (
+              <span data-ev-id="ev_bb_erg_stimme" key={l} className="flex items-end gap-[2mm]">
+                <span data-ev-id="ev_bb_erg_label" className="font-bold">{l}:</span>
+                <span data-ev-id="ev_bb_erg_linie" className="inline-block w-[16mm] border-b border-[#8c8c8c]">&nbsp;</span>
+              </span>
+            ))}
+          </div>
+          <div data-ev-id="ev_bb_erg_ergebnis" className="flex gap-[8mm]">
+            {['Angenommen', 'Abgelehnt'].map((l) => (
+              <span data-ev-id="ev_bb_erg_box" key={l} className="flex items-center gap-[2mm]">
+                <span data-ev-id="ev_bb_erg_kaestchen" className="inline-block h-[3.5mm] w-[3.5mm] border border-[#8c8c8c]" />{l}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : showVotes ? (
         <table data-ev-id="ev_523aea21e7" className="w-full border-collapse text-[9pt]">
           <thead data-ev-id="ev_0dd36809be">
             <tr data-ev-id="ev_5dfd7d8da2" className="text-white" style={{ backgroundColor: RED }}>
