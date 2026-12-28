@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, X, Download, Calendar, FileText, ChevronLeft, ChevronR
 import { buildTrainingPlanPages, planSubtitle, PLAN_PAGE_WIDTH, PLAN_PAGE_HEIGHT } from '@/utils/trainingPlanPrint';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { toJpeg } from 'html-to-image';
 import { useTrainingPlanTags } from '@/hooks/useTrainingPlanTags';
 import { TrainingPlanTagBar } from '@/components/training/TrainingPlanTagBar';
 import { PLAN_TAG_MIME, insertTagIntoTopic } from '@/utils/planTagDrop';
@@ -707,19 +708,18 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                 await Promise.all(Array.from(host.querySelectorAll('img')).map((img) =>
                   img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; })
                 ));
-                const canvas = await html2canvas(host.firstElementChild as HTMLElement, {
-                  scale: 3,
-                  useCORS: true,
+                // Browser-genaue Darstellung (Text in Tags/Monatsbalken exakt mittig)
+                const pageEl = host.firstElementChild as HTMLElement;
+                const dataUrl = await toJpeg(pageEl, {
+                  pixelRatio: 3,
+                  quality: 0.95,
                   backgroundColor: '#eef0f4',
-                  // Bekannter html2canvas-Fehler: globale img-Regel (display:block) verschiebt Text nach unten
-                  onclone: (doc) => {
-                    const fix = doc.createElement('style');
-                    fix.textContent = 'img { display: inline-block; }';
-                    doc.head.appendChild(fix);
-                  },
+                  width: PLAN_PAGE_WIDTH,
+                  height: PLAN_PAGE_HEIGHT,
+                  cacheBust: true,
                 });
                 if (i > 0) pdf.addPage();
-                pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
+                pdf.addImage(dataUrl, 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
                 document.body.removeChild(host);
               }
 
