@@ -708,6 +708,71 @@ export type Database = {
         }
         Relationships: []
       }
+      crew_rollcontainer: {
+        Row: {
+          active: boolean
+          beschreibung: string | null
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          beschreibung?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          beschreibung?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      crew_vehicles: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          positions: string[]
+          roco_slots: number
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          positions?: string[]
+          roco_slots?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          positions?: string[]
+          roco_slots?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       event_form_templates: {
         Row: {
           adjustment: string

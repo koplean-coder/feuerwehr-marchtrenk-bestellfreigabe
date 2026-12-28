@@ -1,7 +1,11 @@
-import { useState } from 'react';
-import { ArrowLeft, FileText, Plus, X, GripVertical, ChevronUp, ChevronDown, Trash2, AlertTriangle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, FileText, Plus, X, GripVertical, ChevronUp, ChevronDown, Trash2, AlertTriangle, Settings2 } from 'lucide-react';
 import { useSettings } from '@/hooks/useSettings';
 import { generateCrewListPdfTwoColumn } from '@/utils/generateCrewListPdfPreview';
+import { useCrewMasterData, toBlock, type CrewVehicleRow } from '@/hooks/useCrewMasterData';
+import { useSimulation } from '@/contexts/SimulationContext';
+import { istKdtOderAdmin } from '@/utils/beschlussRechte';
+import { CrewMasterDataManager } from '@/components/crew/CrewMasterDataManager';
 
 interface Position {
   id: string;
@@ -15,6 +19,7 @@ interface Vehicle {
   positions: Position[];
   selected: boolean;
   isStandby: boolean; // NEU: Bereitschaftsfahrzeug
+  rocoSlots?: number; // Standard-Stellplätze aus der Verwaltung
   loads?: { id: string; name: string }[]; // Rollcontainer-Beladung
 }
 
@@ -22,115 +27,15 @@ interface CrewListSectionProps {
   onBack: () => void;
 }
 
-// Standard-Fahrzeuge – Namen immer in BLOCKBUCHSTABEN mit Nummer (z. B. KDOF 1)
-// LAST 1 und RÜST 2 haben je 2 Stellplätze für Rollcontainer (RoCo) als Beladung
-const DEFAULT_VEHICLES: Vehicle[] = [
-{
-  id: 'kdo',
-  name: 'KDOF 1',
-  positions: [
-    { id: 'kdo-0', label: 'Maschinist (MA)' },
-    { id: 'kdo-1', label: 'Einsatzleiter (EL)' },
-    { id: 'kdo-2', label: 'Mann' }
-  ],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'tank1',
-  name: 'TANK 1',
-  positions: [
-    { id: 'tank1-0', label: 'Maschinist (MA)' },
-    { id: 'tank1-1', label: 'Fahrzeugkommandant (FK)' },
-    { id: 'tank1-2', label: 'AS-Träger 1' }
-  ],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'tank2',
-  name: 'TANK 2',
-  positions: [
-    { id: 'tank2-0', label: 'Maschinist (MA)' },
-    { id: 'tank2-1', label: 'Fahrzeugkommandant (FK)' },
-    { id: 'tank2-2', label: 'AS-Träger 1' },
-    { id: 'tank2-3', label: 'AS-Träger 2' },
-    { id: 'tank2-4', label: 'AS-Träger 3' },
-    { id: 'tank2-5', label: 'Mann 1' },
-    { id: 'tank2-6', label: 'Mann 2' }
-  ],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'tank3',
-  name: 'TANK 3',
-  positions: [
-    { id: 'tank3-0', label: 'Maschinist (MA)' },
-    { id: 'tank3-1', label: 'Fahrzeugkommandant (FK)' },
-    { id: 'tank3-2', label: 'AS-Träger 1' },
-    { id: 'tank3-3', label: 'AS-Träger 2' },
-    { id: 'tank3-4', label: 'AS-Träger 3' },
-    { id: 'tank3-5', label: 'Mann 1' },
-    { id: 'tank3-6', label: 'Mann 2' }
-  ],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'dlk',
-  name: 'DLK 1',
-  positions: [
-    { id: 'dlk-0', label: 'Maschinist (MA)' },
-    { id: 'dlk-1', label: 'Korb (MA/AS-Träger)' },
-    { id: 'dlk-2', label: 'Fahrzeugkommandant (FK)' }
-  ],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'ruest1',
-  name: 'RÜST 1',
-  positions: [
-    { id: 'ruest1-0', label: 'Maschinist (MA)' },
-    { id: 'ruest1-1', label: 'Fahrzeugkommandant (FK)' },
-    { id: 'ruest1-2', label: 'Mann 1' }
-  ],
-  selected: false,
-  isStandby: false
-},
-{
-  id: 'ruest2',
-  name: 'RÜST 2',
-  positions: [
-    { id: 'ruest2-0', label: 'Maschinist (MA)' },
-    { id: 'ruest2-1', label: 'Fahrzeugkommandant (FK)' },
-    { id: 'ruest2-2', label: 'Mann 1' },
-    { id: 'ruest2-3', label: 'Mann 2' },
-    { id: 'ruest2-4', label: 'Mann 3' }
-  ],
+const mapVehicle = (v: CrewVehicleRow): Vehicle => ({
+  id: v.id,
+  name: v.name,
+  positions: v.positions.map((label, i) => ({ id: `${v.id}-${i}`, label })),
   selected: false,
   isStandby: false,
-  loads: [{ id: 'ruest2-roco1', name: '' }, { id: 'ruest2-roco2', name: '' }]
-},
-{
-  id: 'last',
-  name: 'LAST 1',
-  positions: [
-    { id: 'last-0', label: 'Maschinist (MA)' },
-    { id: 'last-1', label: 'Fahrzeugkommandant (FK)' },
-    { id: 'last-2', label: 'Mann 1' }
-  ],
-  selected: false,
-  isStandby: false,
-  loads: [{ id: 'last-roco1', name: '' }, { id: 'last-roco2', name: '' }]
-}];
-
-/** Bekannte Rollcontainer – Vorschläge in der Auswahl, freie Eingabe möglich */
-const ROCO_SUGGESTIONS = ['ROCO 1', 'ROCO 2', 'ROCO 3', 'ROCO 4', 'ROCO 5', 'ROCO 6'];
-
-const toBlock = (v: string) => v.toLocaleUpperCase('de-AT');
-
+  rocoSlots: v.roco_slots,
+  loads: Array.from({ length: v.roco_slots }, (_, i) => ({ id: `${v.id}-roco-${i}`, name: '' }))
+});
 
 export function CrewListSection({ onBack }: CrewListSectionProps) {
   const { pdfBackgroundUrl } = useSettings();
@@ -145,7 +50,30 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
   const [eventDescription, setEventDescription] = useState(''); // NEU: Beschreibung
 
   // Fahrzeuge
-  const [vehicles, setVehicles] = useState<Vehicle[]>(DEFAULT_VEHICLES);
+  const master = useCrewMasterData();
+  const { effectiveProfile } = useSimulation();
+  const canManageMaster = istKdtOderAdmin(effectiveProfile);
+  const [showManager, setShowManager] = useState(false);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const activeRocos = master.rocos.filter((r) => r.active);
+
+  // Stammdaten übernehmen – Auswahl, Namen und Beladung der aktuellen Liste bleiben erhalten
+  useEffect(() => {
+    setVehicles((prev) => {
+      const fromDb = master.vehicles.filter((v) => v.active).map((row) => {
+        const fresh = mapVehicle(row);
+        const old = prev.find((p) => p.id === row.id);
+        if (!old) return fresh;
+        const positions = fresh.positions.map((p) => ({ ...p, prefillName: old.positions.find((o) => o.label === p.label)?.prefillName }));
+        const oldLoads = old.loads || [];
+        const freshLoads = fresh.loads || [];
+        const loads = oldLoads.length >= freshLoads.length ? oldLoads : [...oldLoads, ...freshLoads.slice(oldLoads.length)];
+        return { ...fresh, positions, loads, selected: old.selected, isStandby: old.isStandby };
+      });
+      const custom = prev.filter((p) => p.id.startsWith('custom-'));
+      return [...fromDb, ...custom];
+    });
+  }, [master.vehicles]);
 
   // Neues Fahrzeug
   const [showAddVehicle, setShowAddVehicle] = useState(false);
@@ -269,6 +197,20 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
     }));
   };
 
+  const addLoad = (vehicleId: string) => {
+    setVehicles((prev) => prev.map((v) => v.id !== vehicleId ? v : {
+      ...v,
+      loads: [...(v.loads || []), { id: `${vehicleId}-roco-${Date.now()}`, name: '' }]
+    }));
+  };
+
+  const removeLoad = (vehicleId: string, loadId: string) => {
+    setVehicles((prev) => prev.map((v) => v.id !== vehicleId ? v : {
+      ...v,
+      loads: (v.loads || []).filter((l) => l.id !== loadId)
+    }));
+  };
+
   const updateLoad = (vehicleId: string, loadId: string, name: string) => {
     setVehicles((prev) => prev.map((v) => v.id !== vehicleId ? v : {
       ...v,
@@ -344,6 +286,8 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
           {generating ? 'Wird erstellt...' : 'PDF erstellen'}
         </button>
       </div>
+
+      {showManager && canManageMaster && <CrewMasterDataManager master={master} onClose={() => setShowManager(false)} />}
 
       <div data-ev-id="ev_66958321f4" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Linke Spalte: Event-Daten */}
@@ -441,12 +385,19 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
           <div data-ev-id="ev_3d823af71e" className="bg-card border border-border rounded-xl p-4">
             <div data-ev-id="ev_1abbc153da" className="flex items-center justify-between mb-4">
               <h2 data-ev-id="ev_cb306cf27b" className="font-semibold">Fahrzeuge</h2>
+              <div data-ev-id="ev_121667444f" className="flex items-center gap-2">
+              {canManageMaster &&
+              <button data-ev-id="ev_24c170a5c0" onClick={() => setShowManager((v) => !v)} className="text-sm px-3 py-1.5 border border-border rounded-lg hover:bg-muted flex items-center gap-1">
+                  <Settings2 className="w-4 h-4" /> Verwalten
+                </button>
+              }
               <button data-ev-id="ev_c6b8ba74a3"
               onClick={() => setShowAddVehicle(true)}
               className="text-sm px-3 py-1.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 flex items-center gap-1">
                 <Plus className="w-4 h-4" />
                 Fahrzeug
               </button>
+              </div>
             </div>
 
             {/* Neues Fahrzeug hinzufügen */}
@@ -472,10 +423,7 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
                 </button>
               </div>
             }
-
-            <datalist data-ev-id="ev_4866cbdfba" id="roco-suggestions">
-              {ROCO_SUGGESTIONS.map((r) => <option data-ev-id="ev_646c94ff4a" key={r} value={r} />)}
-            </datalist>
+            {master.loading && <p data-ev-id="ev_c8f3de39f1" className="text-sm text-muted-foreground mb-2">Fahrzeuge werden geladen…</p>}
 
             {/* Fahrzeugliste */}
             <div data-ev-id="ev_c1d480d0d0" className="flex flex-col gap-2">
@@ -581,15 +529,28 @@ export function CrewListSection({ onBack }: CrewListSectionProps) {
                       {vehicle.loads.map((load, li) =>
                   <div data-ev-id="ev_5fae3ac95b" key={load.id} className="flex items-center gap-2 text-sm">
                           <span data-ev-id="ev_6fb5060c10" className="w-28 text-xs text-muted-foreground">Beladung {li + 1} (RoCo)</span>
-                          <input data-ev-id="ev_5d936a564a"
-                      type="text"
-                      list="roco-suggestions"
+                          <select data-ev-id="ev_a21666b45d"
                       value={load.name}
                       onChange={(e) => updateLoad(vehicle.id, load.id, e.target.value)}
-                      placeholder="z.B. ROCO 1 – leer = handschriftlich"
-                      className="flex-1 px-2 py-1 text-sm uppercase border border-border rounded bg-background" />
+                      className="flex-1 px-2 py-1 text-sm border border-border rounded bg-background">
+                            <option data-ev-id="ev_bb38892814" value="">– leer (handschriftlich) –</option>
+                            {load.name && !activeRocos.some((r) => r.name === load.name) && <option data-ev-id="ev_c309fa7834" value={load.name}>{load.name}</option>}
+                            {activeRocos.map((r) =>
+                        <option data-ev-id="ev_6d956267dc" key={r.id} value={r.name} disabled={vehicles.some((ov) => ov.selected && ov.loads?.some((l) => l.id !== load.id && l.name === r.name))}>
+                                {r.name}{r.beschreibung ? ` – ${r.beschreibung}` : ''}
+                              </option>
+                        )}
+                          </select>
+                          {li >= (vehicle.rocoSlots ?? 0) &&
+                    <button data-ev-id="ev_feeeeb036d" onClick={() => removeLoad(vehicle.id, load.id)} className="p-1 hover:bg-red-100 text-red-600 rounded" aria-label="Stellplatz entfernen">
+                              <X className="w-3 h-3" />
+                            </button>
+                    }
                         </div>
                   )}
+                      <button data-ev-id="ev_5f8ce96818" onClick={() => addLoad(vehicle.id)} className="self-start text-xs flex items-center gap-1 px-2 py-1 rounded text-primary hover:bg-primary/10">
+                        <Plus className="w-3.5 h-3.5" /> Weiterer RoCo
+                      </button>
                     </div>
                 }
 

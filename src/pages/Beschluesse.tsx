@@ -457,6 +457,7 @@ export default function Beschluesse() {
                 Altbestand importieren
               </button>
             }
+            {canCreateHistorisch &&
             <button
               data-ev-id="ev_export_btn"
               onClick={exportToExcel}
@@ -464,6 +465,7 @@ export default function Beschluesse() {
               <Download className="w-4 h-4" />
               Export
             </button>
+            }
           </div>
         </div>
         {canManage && zuPruefenAnzahl > 0 &&
@@ -490,19 +492,6 @@ export default function Beschluesse() {
               </div>
               <p data-ev-id="ev_stat_value" className="text-2xl font-bold text-foreground">{stats.gesamt}</p>
               <p data-ev-id="ev_stat_label" className="text-sm text-muted-foreground">Gesamt</p>
-            </div>
-          }
-
-          {isCardVisible('gueltig') &&
-          <div
-            data-ev-id="ev_stat_genehmigt"
-            className="bg-white rounded-xl p-4 border border-emerald-200 shadow-sm cursor-pointer hover:border-emerald-400 transition-colors"
-            onClick={() => setStatusFilter('gueltig')}>
-              <div data-ev-id="ev_stat_icon2" className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center mb-3">
-                <CheckCircle className="w-5 h-5 text-emerald-600" />
-              </div>
-              <p data-ev-id="ev_stat_value2" className="text-2xl font-bold text-emerald-700">{stats.genehmigt}</p>
-              <p data-ev-id="ev_stat_label2" className="text-sm text-muted-foreground">Gültig</p>
             </div>
           }
 
