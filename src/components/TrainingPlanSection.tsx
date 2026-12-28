@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { ArrowLeft, Plus, X, Download, Calendar, FileText, ChevronLeft, ChevronRight, ChevronDown, Settings, Save, Trash2, Copy, RotateCcw, Users, FolderOpen, Check, Truck } from 'lucide-react';
 import { buildTrainingPlanPages, planSubtitle, PLAN_PAGE_WIDTH, PLAN_PAGE_HEIGHT } from '@/utils/trainingPlanPrint';
 import jsPDF from 'jspdf';
@@ -98,21 +98,23 @@ const AUSTRIAN_HOLIDAYS: Record<number, string[]> = {
   2030: ['2030-01-01', '2030-01-06', '2030-04-22', '2030-05-01', '2030-05-30', '2030-06-10', '2030-06-20', '2030-08-15', '2030-10-26', '2030-11-01', '2030-12-08', '2030-12-25', '2030-12-26']
 };
 
-type PeriodType = 'H1' | 'H2' | 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'custom';
+type PeriodType = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 
-function getDateRangeForPeriod(year: number, period: PeriodType, customStart?: Date, customEnd?: Date): {start: Date;end: Date;} {
+function getDateRangeForPeriod(year: number, period: PeriodType): {start: Date;end: Date;} {
   switch (period) {
     case 'Q1':return { start: new Date(year, 0, 1), end: new Date(year, 2, 31) };
     case 'Q2':return { start: new Date(year, 3, 1), end: new Date(year, 5, 30) };
     case 'Q3':return { start: new Date(year, 6, 1), end: new Date(year, 8, 30) };
     case 'Q4':return { start: new Date(year, 9, 1), end: new Date(year, 11, 31) };
-    case 'H1':return { start: new Date(year, 0, 1), end: new Date(year, 5, 30) };
-    case 'H2':return { start: new Date(year, 6, 1), end: new Date(year, 11, 31) };
-    case 'custom':return {
-        start: customStart || new Date(year, 0, 1),
-        end: customEnd || new Date(year, 11, 31)
-      };
   }
+}
+
+function inQuarter(date: Date, q: PeriodType): boolean {
+  const m = date.getMonth();
+  if (q === 'Q1') return m <= 2;
+  if (q === 'Q2') return m >= 3 && m <= 5;
+  if (q === 'Q3') return m >= 6 && m <= 8;
+  return m >= 9;
 }
 
 function getWednesdaysInRange(start: Date, end: Date): Date[] {
@@ -150,8 +152,6 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
   // Period selection
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>('Q1');
-  const [customStartDate, setCustomStartDate] = useState<Date>(new Date(currentYear, 0, 1));
-  const [customEndDate, setCustomEndDate] = useState<Date>(new Date(currentYear, 11, 31));
 
   // DB hooks
   const { categories: dbCategories, loading: catLoading, addCategory: dbAddCategory, updateCategory: dbUpdateCategory, deleteCategory: dbDeleteCategory } = useTrainingCategories();
@@ -211,16 +211,16 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
   const [newRuleWeekOfPeriod, setNewRuleWeekOfPeriod] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [newRuleTemplateId, setNewRuleTemplateId] = useState('');
 
-  // Save plan state
-  const [planName, setPlanName] = useState('');
-  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  // Autospeichern
   const [saving, setSaving] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const skipAutoSaveRef = useRef(true);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // PDF Export state
   const [showPdfDialog, setShowPdfDialog] = useState(false);
-  const [pdfPeriod, setPdfPeriod] = useState<'all' | 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'H1' | 'H2' | 'custom'>('all');
-  const [pdfCustomStart, setPdfCustomStart] = useState<Date>(new Date(currentYear, 0, 1));
-  const [pdfCustomEnd, setPdfCustomEnd] = useState<Date>(new Date(currentYear, 11, 31));
+  const [pdfPeriod, setPdfPeriod] = useState<PeriodType>('Q1');
 
   // PDF Preview state
   const [showPdfPreview, setShowPdfPreview] = useState(false);
@@ -230,8 +230,8 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
 
   // Calculate date range and wednesdays
   const dateRange = useMemo(() =>
-  getDateRangeForPeriod(selectedYear, selectedPeriod, customStartDate, customEndDate),
-  [selectedYear, selectedPeriod, customStartDate, customEndDate]
+  getDateRangeForPeriod(selectedYear, selectedPeriod),
+  [selectedYear, selectedPeriod]
   );
   const wednesdays = useMemo(() => getWednesdaysInRange(dateRange.start, dateRange.end), [dateRange]);
 
@@ -420,10 +420,11 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
     }
   };
 
-  // Save plan
-  const savePlan = async () => {
-    if (!planName.trim() || sessions.length === 0) return;
+  // Plan speichern: ein Plan pro Jahr + Quartal im Format JJJJ_Q1
+  const savePlanNow = async (yearArg: number = selectedYear, periodArg: PeriodType = selectedPeriod) => {
+    if (sessions.length === 0) return;
     setSaving(true);
+    setSaveError(null);
     try {
       const sessionsForDb: DbTrainingSession[] = sessions.map((s) => ({
         id: s.id,
@@ -436,19 +437,53 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
         isHoliday: s.isHoliday
       }));
       await dbSavePlan({
-        name: planName.trim(),
-        year: selectedYear,
-        period: selectedPeriod,
+        name: `${yearArg}_${periodArg}`,
+        year: yearArg,
+        period: periodArg,
         sessions: sessionsForDb
       });
-      setPlanName('');
-      setShowSaveDialog(false);
+      setLastSavedAt(new Date());
     } catch (e) {
       console.error('Failed to save plan:', e);
+      setSaveError(e instanceof Error ? e.message : 'Speichern fehlgeschlagen');
     } finally {
       setSaving(false);
     }
   };
+
+  // Quartal/Jahr wechseln: aktuellen Plan sichern, dann vorhandenen Plan des neuen Quartals laden
+  const switchPeriod = async (year: number, period: PeriodType) => {
+    if (year === selectedYear && period === selectedPeriod) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    if (sessions.length > 0) await savePlanNow(selectedYear, selectedPeriod);
+    setSelectedYear(year);
+    setSelectedPeriod(period);
+    const existing = dbPlans.find((p) => p.year === year && p.period === period);
+    if (existing) {
+      setSessions(existing.sessions.map((s) => ({ ...s, date: new Date(s.date) })));
+      setLastSavedAt(new Date());
+    } else {
+      setSessions([]);
+      setLastSavedAt(null);
+    }
+  };
+
+  // Autospeichern: 2 Sekunden nach der letzten Änderung
+  useEffect(() => {
+    if (skipAutoSaveRef.current) {
+      skipAutoSaveRef.current = false;
+      return;
+    }
+    if (sessions.length === 0) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void savePlanNow(selectedYear, selectedPeriod);
+    }, 2000);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions]);
 
   // Load saved plan
   const loadPlan = (plan: typeof dbPlans[0]) => {
@@ -459,6 +494,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
     setSessions(loadedSessions);
     setSelectedYear(plan.year);
     setSelectedPeriod(plan.period as PeriodType);
+    setLastSavedAt(new Date());
     setActiveTab('plan');
   };
 
@@ -491,11 +527,12 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
           {sessions.length > 0 &&
           <>
               <button data-ev-id="ev_d66b8eb6ef"
-            onClick={() => setShowSaveDialog(true)}
-            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-2">
+            onClick={() => void savePlanNow()}
+            disabled={saving}
+            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-2">
 
                 <Save className="w-4 h-4" />
-                Speichern
+                {saving ? 'Speichert …' : 'Jetzt speichern'}
               </button>
               <button data-ev-id="ev_ff26d2678c"
             onClick={() => setShowPdfDialog(true)}
@@ -523,26 +560,6 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
             </p>
 
             <div data-ev-id="ev_31349bb45b" className="space-y-3 mb-6">
-              {/* All */}
-              <label data-ev-id="ev_30760c2276" className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-            pdfPeriod === 'all' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`
-            }>
-                <input data-ev-id="ev_4189257d5c"
-              type="radio"
-              name="pdfPeriod"
-              checked={pdfPeriod === 'all'}
-              onChange={() => setPdfPeriod('all')}
-              className="w-4 h-4 text-primary" />
-
-                <div data-ev-id="ev_33d316b6f2">
-                  <div data-ev-id="ev_198247c188" className="font-medium">Gesamter Plan</div>
-                  <div data-ev-id="ev_a8c0683aaf" className="text-sm text-muted-foreground">
-                    Alle {sessions.length} Termine ({sessions.length > 0 ? `${sessions[0].date.toLocaleDateString('de-AT')} - ${sessions[sessions.length - 1].date.toLocaleDateString('de-AT')}` : '-'})
-                  </div>
-                </div>
-              </label>
-
-              {/* Quarters */}
               <div data-ev-id="ev_816abe1e0e" className="grid grid-cols-2 gap-2">
                 {(['Q1', 'Q2', 'Q3', 'Q4'] as const).map((q) => {
                 const qSessions = sessions.filter((s) => {
@@ -572,91 +589,13 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
 
               })}
               </div>
-
-              {/* Half Years */}
-              <div data-ev-id="ev_a9e8fffd34" className="grid grid-cols-2 gap-2">
-                {(['H1', 'H2'] as const).map((h) => {
-                const hSessions = sessions.filter((s) => {
-                  const month = s.date.getMonth();
-                  return h === 'H1' ? month <= 5 : month >= 6;
-                });
-                return (
-                  <label data-ev-id="ev_c5e64e66fd" key={h} className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                  pdfPeriod === h ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'} ${
-                  hSessions.length === 0 ? 'opacity-50' : ''}`}>
-                      <input data-ev-id="ev_0c55bb7aaa"
-                    type="radio"
-                    name="pdfPeriod"
-                    checked={pdfPeriod === h}
-                    onChange={() => setPdfPeriod(h)}
-                    disabled={hSessions.length === 0}
-                    className="w-4 h-4 text-primary" />
-
-                      <div data-ev-id="ev_b934818e95">
-                        <div data-ev-id="ev_26e7e272b3" className="font-medium">{h === 'H1' ? '1. Halbjahr' : '2. Halbjahr'}</div>
-                        <div data-ev-id="ev_6d242acca1" className="text-sm text-muted-foreground">{hSessions.length} Termine</div>
-                      </div>
-                    </label>);
-
-              })}
-              </div>
-
-              {/* Custom Range */}
-              <label data-ev-id="ev_d237b03d9b" className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-            pdfPeriod === 'custom' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`
-            }>
-                <input data-ev-id="ev_45760115e3"
-              type="radio"
-              name="pdfPeriod"
-              checked={pdfPeriod === 'custom'}
-              onChange={() => setPdfPeriod('custom')}
-              className="w-4 h-4 text-primary" />
-
-                <div data-ev-id="ev_a7ae801885" className="font-medium">Benutzerdefinierter Zeitraum</div>
-              </label>
-
-              {pdfPeriod === 'custom' &&
-            <div data-ev-id="ev_ae6660d92e" className="flex gap-4 pl-7">
-                  <div data-ev-id="ev_765f67e441" className="flex items-center gap-2">
-                    <label data-ev-id="ev_6a11d442c9" className="text-sm">Von:</label>
-                    <input data-ev-id="ev_e27695d3f5"
-                type="date"
-                value={pdfCustomStart.toISOString().split('T')[0]}
-                onChange={(e) => {
-                  const date = new Date(e.target.value);
-                  if (!isNaN(date.getTime())) setPdfCustomStart(date);
-                }}
-                className="px-2 py-1 border border-border rounded bg-background text-sm" />
-
-                  </div>
-                  <div data-ev-id="ev_79af49e16c" className="flex items-center gap-2">
-                    <label data-ev-id="ev_8891bb7036" className="text-sm">Bis:</label>
-                    <input data-ev-id="ev_c283d96271"
-                type="date"
-                value={pdfCustomEnd.toISOString().split('T')[0]}
-                onChange={(e) => {
-                  const date = new Date(e.target.value);
-                  if (!isNaN(date.getTime())) setPdfCustomEnd(date);
-                }}
-                className="px-2 py-1 border border-border rounded bg-background text-sm" />
-
-                  </div>
-                </div>
-            }
             </div>
 
             {/* Preview count */}
             <div data-ev-id="ev_3891d105eb" className="p-3 bg-muted/50 rounded-lg mb-4 text-sm">
               <strong data-ev-id="ev_c00947f3b0">
                 {(() => {
-                let filtered = sessions;
-                if (pdfPeriod === 'Q1') filtered = sessions.filter((s) => s.date.getMonth() <= 2);else
-                if (pdfPeriod === 'Q2') filtered = sessions.filter((s) => s.date.getMonth() >= 3 && s.date.getMonth() <= 5);else
-                if (pdfPeriod === 'Q3') filtered = sessions.filter((s) => s.date.getMonth() >= 6 && s.date.getMonth() <= 8);else
-                if (pdfPeriod === 'Q4') filtered = sessions.filter((s) => s.date.getMonth() >= 9);else
-                if (pdfPeriod === 'H1') filtered = sessions.filter((s) => s.date.getMonth() <= 5);else
-                if (pdfPeriod === 'H2') filtered = sessions.filter((s) => s.date.getMonth() >= 6);else
-                if (pdfPeriod === 'custom') filtered = sessions.filter((s) => s.date >= pdfCustomStart && s.date <= pdfCustomEnd);
+                const filtered = sessions.filter((s) => inQuarter(s.date, pdfPeriod));
                 return filtered.length;
               })()}
               </strong> Termine werden im PDF angezeigt
@@ -674,14 +613,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
               setIsGeneratingPdf(true);
 
               // Filter sessions based on selected period
-              let filteredSessions = sessions;
-              if (pdfPeriod === 'Q1') filteredSessions = sessions.filter((s) => s.date.getMonth() <= 2);else
-              if (pdfPeriod === 'Q2') filteredSessions = sessions.filter((s) => s.date.getMonth() >= 3 && s.date.getMonth() <= 5);else
-              if (pdfPeriod === 'Q3') filteredSessions = sessions.filter((s) => s.date.getMonth() >= 6 && s.date.getMonth() <= 8);else
-              if (pdfPeriod === 'Q4') filteredSessions = sessions.filter((s) => s.date.getMonth() >= 9);else
-              if (pdfPeriod === 'H1') filteredSessions = sessions.filter((s) => s.date.getMonth() <= 5);else
-              if (pdfPeriod === 'H2') filteredSessions = sessions.filter((s) => s.date.getMonth() >= 6);else
-              if (pdfPeriod === 'custom') filteredSessions = sessions.filter((s) => s.date >= pdfCustomStart && s.date <= pdfCustomEnd);
+              const filteredSessions = sessions.filter((s) => inQuarter(s.date, pdfPeriod));
 
               if (filteredSessions.length === 0) {
                 alert('Keine Termine im gewählten Zeitraum!');
@@ -731,7 +663,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
               }
 
               // Generate filename
-              const periodLabel = pdfPeriod === 'all' ? 'Gesamt' : pdfPeriod === 'custom' ? `${pdfCustomStart.toLocaleDateString('de-AT')}-${pdfCustomEnd.toLocaleDateString('de-AT')}` : pdfPeriod;
+              const periodLabel = pdfPeriod;
               const filename = `Uebungsplan_${periodLabel}.pdf`;
 
               // Create blob URL for preview
@@ -802,37 +734,6 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
         </div>
       }
 
-      {/* Save Dialog */}
-      {showSaveDialog &&
-      <div data-ev-id="ev_94a48bc8d1" className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div data-ev-id="ev_ecc13dd937" className="bg-card border border-border rounded-xl p-6 w-full max-w-md">
-            <h3 data-ev-id="ev_85b71be092" className="text-lg font-semibold mb-4">Übungsplan speichern</h3>
-            <input data-ev-id="ev_6c17424884"
-          type="text"
-          value={planName}
-          onChange={(e) => setPlanName(e.target.value)}
-          placeholder="Name des Plans (z.B. Übungsplan Q1 2025)"
-          className="w-full px-3 py-2 border border-border rounded-lg bg-background mb-4" />
-
-            <div data-ev-id="ev_e14d7d947d" className="flex gap-2 justify-end">
-              <button data-ev-id="ev_e245c28515"
-            onClick={() => setShowSaveDialog(false)}
-            className="px-4 py-2 border border-border rounded-lg hover:bg-muted">
-
-                Abbrechen
-              </button>
-              <button data-ev-id="ev_44cf86aeb6"
-            onClick={savePlan}
-            disabled={!planName.trim() || saving}
-            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-2">
-
-                {saving ? 'Speichern...' : 'Speichern'}
-              </button>
-            </div>
-          </div>
-        </div>
-      }
-
       {/* Tabs */}
       <div data-ev-id="ev_94eba8cd2f" className="flex gap-2 border-b border-border overflow-x-auto">
         {[
@@ -863,11 +764,11 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
           <div data-ev-id="ev_0ab8a74816" className="bg-card border border-border rounded-xl p-6">
             <div data-ev-id="ev_e06aa929ed" className="flex flex-wrap items-center gap-4">
               <div data-ev-id="ev_5717b02958" className="flex items-center gap-2">
-                <button data-ev-id="ev_77f0cf7b1e" onClick={() => setSelectedYear((y) => y - 1)} className="p-2 hover:bg-muted rounded-lg">
+                <button data-ev-id="ev_77f0cf7b1e" onClick={() => void switchPeriod(selectedYear - 1, selectedPeriod)} className="p-2 hover:bg-muted rounded-lg">
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <span data-ev-id="ev_53ec98d4b1" className="text-xl font-bold min-w-[80px] text-center">{selectedYear}</span>
-                <button data-ev-id="ev_fd045f5f2b" onClick={() => setSelectedYear((y) => y + 1)} className="p-2 hover:bg-muted rounded-lg">
+                <button data-ev-id="ev_fd045f5f2b" onClick={() => void switchPeriod(selectedYear + 1, selectedPeriod)} className="p-2 hover:bg-muted rounded-lg">
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -876,7 +777,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
                 {(['Q1', 'Q2', 'Q3', 'Q4'] as PeriodType[]).map((p) =>
               <button data-ev-id="ev_11331da984"
               key={p}
-              onClick={() => setSelectedPeriod(p)}
+              onClick={() => void switchPeriod(selectedYear, p)}
               className={`px-3 py-1.5 rounded-md font-medium text-sm transition-colors ${
               selectedPeriod === p ? 'bg-primary text-primary-foreground' : 'hover:bg-background'}`
               }>
@@ -886,29 +787,6 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
               )}
               </div>
               
-              <div data-ev-id="ev_5054f7787c" className="flex gap-1 bg-muted p-1 rounded-lg">
-                {(['H1', 'H2'] as PeriodType[]).map((p) =>
-              <button data-ev-id="ev_0e0fba696d"
-              key={p}
-              onClick={() => setSelectedPeriod(p)}
-              className={`px-3 py-1.5 rounded-md font-medium text-sm transition-colors ${
-              selectedPeriod === p ? 'bg-primary text-primary-foreground' : 'hover:bg-background'}`
-              }>
-
-                    {p === 'H1' ? '1. Halbjahr' : '2. Halbjahr'}
-                  </button>
-              )}
-              </div>
-
-              <button data-ev-id="ev_3af76c8627"
-            onClick={() => setSelectedPeriod('custom')}
-            className={`px-3 py-1.5 rounded-md font-medium text-sm transition-colors ${
-            selectedPeriod === 'custom' ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-background'}`
-            }>
-
-                Benutzerdefiniert
-              </button>
-
               <button data-ev-id="ev_e2029d7251"
             onClick={initializeSessions}
             className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-2 ml-auto">
@@ -918,38 +796,15 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
               </button>
             </div>
 
-            {/* Custom Date Range */}
-            {selectedPeriod === 'custom' &&
-          <div data-ev-id="ev_95c471a9a4" className="mt-4 flex flex-wrap items-center gap-4 p-4 bg-muted/50 rounded-lg">
-                <div data-ev-id="ev_bc7d841089" className="flex items-center gap-2">
-                  <label data-ev-id="ev_c40a9fdb2b" className="text-sm font-medium">Von:</label>
-                  <input data-ev-id="ev_4ff9556e4f"
-              type="date"
-              value={customStartDate.toISOString().split('T')[0]}
-              onChange={(e) => {
-                const date = new Date(e.target.value);
-                if (!isNaN(date.getTime())) setCustomStartDate(date);
-              }}
-              className="px-3 py-1.5 border border-border rounded-lg bg-background text-sm" />
-
-                </div>
-                <div data-ev-id="ev_0e018c589e" className="flex items-center gap-2">
-                  <label data-ev-id="ev_5fe620158f" className="text-sm font-medium">Bis:</label>
-                  <input data-ev-id="ev_66143478d6"
-              type="date"
-              value={customEndDate.toISOString().split('T')[0]}
-              onChange={(e) => {
-                const date = new Date(e.target.value);
-                if (!isNaN(date.getTime())) setCustomEndDate(date);
-              }}
-              className="px-3 py-1.5 border border-border rounded-lg bg-background text-sm" />
-
-                </div>
-                <span data-ev-id="ev_c34cce9964" className="text-sm text-muted-foreground">
-                  Zeitraum: {Math.ceil((customEndDate.getTime() - customStartDate.getTime()) / (1000 * 60 * 60 * 24))} Tage
-                </span>
-              </div>
-          }
+            <div data-ev-id="ev_4f543bc445" className="mt-3 text-sm flex items-center gap-2">
+              {saving ?
+              <span data-ev-id="ev_d5bbc5439b" className="text-muted-foreground">Speichert …</span> :
+              saveError ?
+              <span data-ev-id="ev_50f8de5d8b" className="text-red-600">Nicht gespeichert: {saveError}</span> :
+              lastSavedAt ?
+              <span data-ev-id="ev_73f8beb6ca" className="text-green-700">Gespeichert {lastSavedAt.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })} – {selectedYear}_{selectedPeriod}</span> :
+              <span data-ev-id="ev_f8a4131ddb" className="text-muted-foreground">Änderungen werden automatisch als {selectedYear}_{selectedPeriod} gespeichert.</span>}
+            </div>
 
             <div data-ev-id="ev_c6b86069fd" className="mt-4 flex gap-4 text-sm">
               <span data-ev-id="ev_dba1163786"><strong data-ev-id="ev_3f19800e17">{wednesdays.length}</strong> Mittwoche</span>

@@ -306,27 +306,50 @@ export function useTrainingPlans() {
     if (!supabase) return;
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;
-    
+
+    const payload = {
+      name: plan.name,
+      year: plan.year,
+      period: plan.period,
+      sessions: plan.sessions as unknown as Record<string, unknown>,
+    };
+
+    // Ein Plan pro Jahr + Quartal: bestehenden aktualisieren statt neu anlegen
+    const { data: existing } = await supabase
+      .from('training_plans')
+      .select('id')
+      .eq('year', plan.year)
+      .eq('period', plan.period)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (existing?.id) {
+      const { data, error: err } = await supabase
+        .from('training_plans')
+        .update(payload)
+        .eq('id', existing.id)
+        .select('*')
+        .single();
+      if (err) throw err;
+      if (data) {
+        setPlans(prev => prev.map(p => p.id === data.id ? { ...p, ...data, sessions: (data.sessions as TrainingSession[]) ?? [] } : p));
+      }
+      return data;
+    }
+
     const { data, error: err } = await supabase
       .from('training_plans')
-      .insert({
-        name: plan.name,
-        year: plan.year,
-        period: plan.period,
-        sessions: plan.sessions as unknown as Record<string, unknown>,
-        created_by: userData.user.id
-      })
+      .insert({ ...payload, created_by: userData.user.id })
       .select('*')
       .single();
     if (err) throw err;
     if (data) {
-      // Fetch creator name
       const { data: profileData } = await supabase
         .from('profiles')
         .select('full_name')
         .eq('id', userData.user.id)
         .single();
-      
       const newPlan: TrainingPlan = {
         ...data,
         sessions: (data.sessions as TrainingSession[]) ?? [],

@@ -4307,6 +4307,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      has_training_plan_edit: { Args: { _user_id: string }; Returns: boolean }
       is_group_member: { Args: { _group_id: string }; Returns: boolean }
       is_group_owner: { Args: { _group_id: string }; Returns: boolean }
       is_list_group_member: { Args: { _list_id: string }; Returns: boolean }
