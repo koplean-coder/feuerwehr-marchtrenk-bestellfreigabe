@@ -101,7 +101,7 @@ export default function Antragsformulare() {
   const isKommandomitglied = profileFunctionsLower.includes('kommandomitglied');
   // Leserecht: Kassier, Kommandant, Admin, Kommandant-Stellvertreter, Kommandomitglieder (Transparenz)
   // + Benutzer, die in den Einstellungen explizit für Antragsformulare freigeschaltet sind
-  const isExplicitAntragsformulareUser = !!effectiveUserId && (antragsformulareViewUsers ?? []).includes(effectiveUserId);
+  const isExplicitAntragsformulareUser = hasModuleAccess('extra_antraege') || !!effectiveUserId && (antragsformulareViewUsers ?? []).includes(effectiveUserId);
   const canViewPaymentOrders = isKassier || effectiveIsKommandant || effectiveIsAdmin ||
   profileFunctionsLower.some((f) => ['kommandant_stellvertreter', 'kdt_stellvertreter'].includes(String(f).toLowerCase())) || isKommandomitglied || isExplicitAntragsformulareUser;
   const canMarkPaid = isKassier || effectiveIsKommandant || effectiveIsAdmin;
@@ -150,6 +150,8 @@ export default function Antragsformulare() {
   effectiveIsAdmin ||
   effectiveIsKommandant ||
   isKassier ||
+  hasModuleAccess('formulare') ||
+  hasModuleAccess('extra_antraege') ||
   antragsformulareViewUsers?.length > 0 && effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId));
 
 

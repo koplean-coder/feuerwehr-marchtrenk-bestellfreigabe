@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { dedupeTemplates } from '@/utils/decisionText';
 import { supabase } from '@/integrations/supabase/client';
 import { EmailTemplateDesign, DEFAULT_EMAIL_DESIGN } from '@/components/EmailTemplateEditor';
 
@@ -458,7 +459,7 @@ Grüße, FF Marchtrenk`);
       const decisionTemplatesSetting = data.find(s => s.key === 'decision_text_templates');
       if (decisionTemplatesSetting) {
         try {
-          setDecisionTextTemplates(JSON.parse(decisionTemplatesSetting.value));
+          setDecisionTextTemplates(dedupeTemplates(JSON.parse(decisionTemplatesSetting.value) as string[]));
         } catch {
           // Keep defaults
         }
@@ -1044,6 +1045,8 @@ Grüße, FF Marchtrenk`);
   async function updateDecisionTextTemplates(templates: string[]) {
     if (!supabase) return { error: new Error('Database not connected') };
     
+    templates = dedupeTemplates(templates);
+
     const { error } = await supabase
       .from('settings')
       .upsert({ key: 'decision_text_templates', value: JSON.stringify(templates) }, { onConflict: 'key' });

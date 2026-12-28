@@ -134,6 +134,9 @@ export default function Login() {
                   Hier registrieren
                 </Link>
               </p>
+              <Link data-ev-id="ev_login_help_link" to="/hilfe/anmeldung" className="text-xs text-muted-foreground hover:text-primary underline underline-offset-2">
+                Anleitung: Anmelden & App am Handy einrichten
+              </Link>
             </div>
           </div>
         </div>

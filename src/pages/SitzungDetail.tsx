@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { formatDate } from '@/utils/formatters';
+import { composeDecisionText, decisionDisplayParts, splitDecisionText, cleanFormula } from '@/utils/decisionText';
 import {
   ArrowLeft,
   Calendar,
@@ -291,6 +292,7 @@ export default function SitzungDetail() {
   const [meetingDetailsForm, setMeetingDetailsForm] = useState({ date: '', time: '', location: '' });
   const [editingDecision, setEditingDecision] = useState<typeof decisions[0] | null>(null);
   const [editDecisionText, setEditDecisionText] = useState('');
+  const [editDecisionFormula, setEditDecisionFormula] = useState('');
   // Gültigkeit & Aufhebung für neue/bearbeitete Beschlüsse
   const [newDecisionGueltigBis, setNewDecisionGueltigBis] = useState('');
   const [newDecisionHebtAuf, setNewDecisionHebtAuf] = useState('');
@@ -444,6 +446,21 @@ export default function SitzungDetail() {
 
   // Load PDF settings and decision templates
   const { pdfBackgroundUrl, pdfBackgroundOpacity, commanderSignatureUrl, commanderStampUrl, decisionTextTemplates, sitzungenAbklaerungFarbe } = useSettings();
+
+  // Wird im Beschlusstext eine Formel mitgetippt, wandert sie ins Formel-Feld
+  const absorbTypedFormula = (text: string) => {
+    const { formula, body } = splitDecisionText(text, decisionTextTemplates);
+    if (!formula) return;
+    const tpl = decisionTextTemplates.find((t) => cleanFormula(t).toLowerCase() === formula.toLowerCase());
+    if (tpl) {
+      setSelectedDecisionPrefix(tpl);
+      setCustomDecisionPrefix('');
+    } else {
+      setSelectedDecisionPrefix('__custom__');
+      setCustomDecisionPrefix(formula);
+    }
+    setNewDecisionForm((prev) => ({ ...prev, decision_text: body }));
+  };
 
   // Helper für Abklärungs-Farben (Textmarker-Effekt)
   const abklaerungFarben: Record<string, {bg: string;text: string;gradient: string;light: string;}> = {
@@ -2360,7 +2377,11 @@ export default function SitzungDetail() {
                         title="Bearbeiten"
                         onClick={() => {
                           setEditingDecision(decision);
-                          setEditDecisionText(decision.decision_text);
+                          {
+                            const parts = decisionDisplayParts(decision.decision_text);
+                            setEditDecisionFormula(parts.formula);
+                            setEditDecisionText(parts.body);
+                          }
                           // Felder werden nach Migration verfügbar sein
                           setEditDecisionGueltigBis('gueltig_bis' in decision ? String(decision.gueltig_bis || '') : '');
                           setEditDecisionHebtAuf('hebt_auf_id' in decision ? String(decision.hebt_auf_id || '') : '');
@@ -2386,7 +2407,7 @@ export default function SitzungDetail() {
                   {/* Decision Text */}
                   <div data-ev-id="ev_850a6a18b2" className="px-4 py-3 border-b border-border">
                     <p data-ev-id="ev_6b9d759983" className="text-sm">
-                      Das Kommando möge beschließen, <em data-ev-id="ev_c4cbcd85ad" className="text-primary">{decision.decision_text}</em>
+                      {decisionDisplayParts(decision.decision_text).formula} <em data-ev-id="ev_c4cbcd85ad" className="text-primary">{decisionDisplayParts(decision.decision_text).body}</em>
                     </p>
                   </div>
 
@@ -2737,7 +2758,7 @@ export default function SitzungDetail() {
             <h3 data-ev-id="ev_61720d6ac9" className="text-lg font-semibold mb-4">Neuer Beschluss</h3>
             <div data-ev-id="ev_b4300a56d3" className="space-y-4">
               <div data-ev-id="ev_e837305461">
-                <label data-ev-id="ev_50331f222d" className="block text-sm font-medium mb-1">Beschluss-Präfix</label>
+                <label data-ev-id="ev_50331f222d" className="block text-sm font-medium mb-1">Beschlussformel</label>
                 <select data-ev-id="ev_1272646c5f"
               value={selectedDecisionPrefix}
               onChange={(e) => {
@@ -2747,7 +2768,7 @@ export default function SitzungDetail() {
                 }
               }}
               className="w-full px-3 py-2 border border-border rounded-lg bg-background mb-2">
-                  <option data-ev-id="ev_d432497af2" value="">Vorlage wählen...</option>
+                  <option data-ev-id="ev_d432497af2" value="">Standard: Das Kommando möge beschließen,</option>
                   {decisionTextTemplates.map((template, idx) =>
                 <option data-ev-id="ev_d09256978d" key={idx} value={template}>{template}</option>
                 )}
@@ -2758,7 +2779,7 @@ export default function SitzungDetail() {
               type="text"
               value={customDecisionPrefix}
               onChange={(e) => setCustomDecisionPrefix(e.target.value)}
-              placeholder="Eigenen Präfix eingeben..."
+              placeholder="Eigene Formel eingeben..."
               className="w-full px-3 py-2 border border-border rounded-lg bg-background" />
 
               }
@@ -2772,6 +2793,7 @@ export default function SitzungDetail() {
               <p data-ev-id="ev_45615f3c23" className="text-sm text-muted-foreground mb-2">{customDecisionPrefix}</p>
               }
                 <textarea data-ev-id="ev_9928396229"
+              onBlur={(e) => absorbTypedFormula(e.target.value)}
               value={newDecisionForm.decision_text}
               onChange={(e) => setNewDecisionForm({ ...newDecisionForm, decision_text: e.target.value })}
               className="w-full px-3 py-2 border border-border rounded-lg h-24"
@@ -2845,7 +2867,7 @@ export default function SitzungDetail() {
                 setSavingDecision(true);
                 setDecisionSaveError(null);
                 const prefix = selectedDecisionPrefix === '__custom__' ? customDecisionPrefix : selectedDecisionPrefix;
-                const fullText = prefix ? `${prefix} ${newDecisionForm.decision_text.trim()}` : newDecisionForm.decision_text.trim();
+                const fullText = composeDecisionText(prefix, newDecisionForm.decision_text, decisionTextTemplates);
                 const saveResult = await addDecision({
                   decision_text: fullText,
                   source: 'Manuell',
@@ -2897,7 +2919,7 @@ export default function SitzungDetail() {
               }
               </div>
               <div data-ev-id="ev_8481a36f19">
-                <label data-ev-id="ev_ebe2776159" className="block text-sm font-medium mb-1">Beschluss-Präfix</label>
+                <label data-ev-id="ev_ebe2776159" className="block text-sm font-medium mb-1">Beschlussformel</label>
                 <select data-ev-id="ev_382ceee58e"
               value={selectedDecisionPrefix}
               onChange={(e) => {
@@ -2918,7 +2940,7 @@ export default function SitzungDetail() {
               type="text"
               value={customDecisionPrefix}
               onChange={(e) => setCustomDecisionPrefix(e.target.value)}
-              placeholder="Eigenen Präfix eingeben..."
+              placeholder="Eigene Formel eingeben..."
               className="w-full px-3 py-2 border border-border rounded-lg bg-background" />
 
               }
@@ -2932,6 +2954,7 @@ export default function SitzungDetail() {
               <p data-ev-id="ev_0ea48230c2" className="text-sm text-muted-foreground mb-2">{customDecisionPrefix}</p>
               }
                 <textarea data-ev-id="ev_90daac008e"
+              onBlur={(e) => absorbTypedFormula(e.target.value)}
               value={newDecisionForm.decision_text}
               onChange={(e) => setNewDecisionForm({ ...newDecisionForm, decision_text: e.target.value })}
               className="w-full px-3 py-2 border border-border rounded-lg h-24"
@@ -3005,7 +3028,7 @@ export default function SitzungDetail() {
                 setSavingDecision(true);
                 setDecisionSaveError(null);
                 const prefix = selectedDecisionPrefix === '__custom__' ? customDecisionPrefix : selectedDecisionPrefix;
-                const fullText = prefix ? `${prefix} ${newDecisionForm.decision_text.trim()}` : newDecisionForm.decision_text.trim();
+                const fullText = composeDecisionText(prefix, newDecisionForm.decision_text, decisionTextTemplates);
                 const result = await addDecision({
                   decision_text: fullText,
                   decision_number: `B-${decisions.length + 1}`,
@@ -3617,8 +3640,19 @@ export default function SitzungDetail() {
               </div>
               <div data-ev-id="ev_0c478c998f">
                 <label data-ev-id="ev_fe6cbc7100" className="block text-sm font-medium mb-1">Beschlusstext</label>
-                <p data-ev-id="ev_92b42c8cb1" className="text-sm text-muted-foreground mb-2">Das Kommando möge beschließen,</p>
+                <select data-ev-id="ev_edit_formula_select"
+              value={editDecisionFormula}
+              onChange={(e) => setEditDecisionFormula(e.target.value)}
+              className="w-full px-3 py-2 border border-border rounded-lg bg-background mb-2 text-sm">
+                  {Array.from(new Set([editDecisionFormula, ...decisionTextTemplates.map((t) => cleanFormula(t))].filter(Boolean))).map((f) =>
+                <option data-ev-id="ev_edit_formula_opt" key={f} value={f}>{f}</option>
+                )}
+                </select>
                 <textarea data-ev-id="ev_5446ca71f3"
+              onBlur={(e) => {
+                const { formula, body } = splitDecisionText(e.target.value, decisionTextTemplates);
+                if (formula) {setEditDecisionFormula(formula);setEditDecisionText(body);}
+              }}
               value={editDecisionText}
               onChange={(e) => setEditDecisionText(e.target.value)}
               className="w-full px-3 py-2 border border-border rounded-lg h-32"
@@ -3677,7 +3711,7 @@ export default function SitzungDetail() {
             onClick={async () => {
               if (editDecisionText.trim()) {
                 await updateDecision(editingDecision.id, {
-                  decision_text: editDecisionText.trim(),
+                  decision_text: composeDecisionText(editDecisionFormula, editDecisionText, decisionTextTemplates),
                   gueltig_bis: editDecisionGueltigBis || null,
                   hebt_auf_id: editDecisionHebtAuf || null
                 });

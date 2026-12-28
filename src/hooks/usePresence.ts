@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 export interface OnlineUser {
   id: string;
@@ -127,6 +128,7 @@ export function usePresence() {
 // Hook to check if current user can view online users
 export function useCanViewOnlineUsers() {
   const { user } = useAuth();
+  const { hasModuleAccess } = useModulePermissions();
   const [canView, setCanView] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -157,5 +159,5 @@ export function useCanViewOnlineUsers() {
     checkAccess();
   }, [user]);
 
-  return { canView, loading };
+  return { canView: canView || hasModuleAccess('extra_online'), loading };
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 export interface TodoNotificationSettings {
   assignment: { push: boolean; email: boolean };
@@ -20,6 +21,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: TodoNotificationSettings = {
 
 export function useTodoSettings() {
   const { profile } = useAuth();
+  const { hasModuleAccess } = useModulePermissions();
   const [todoEnabled, setTodoEnabled] = useState(false);
   const [viewUsers, setViewUsers] = useState<string[]>([]);
   const [adminUsers, setAdminUsers] = useState<string[]>([]);
@@ -108,8 +110,8 @@ export function useTodoSettings() {
     if (profile.role === 'admin') return true;
     
     // Check if user is in admin list
-    return adminUsers.includes(profile.id);
-  }, [profile, adminUsers]);
+    return hasModuleAccess('extra_aufgaben') || adminUsers.includes(profile.id);
+  }, [profile, adminUsers, hasModuleAccess]);
 
   // Update global settings (admin only)
   const updateGlobalSettings = async (updates: {

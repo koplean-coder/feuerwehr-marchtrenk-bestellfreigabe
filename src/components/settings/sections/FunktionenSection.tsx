@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Briefcase, Plus, Pencil, Trash2, Check, X, AlertTriangle, Lock, Search, Loader2, UserPlus, SlidersHorizontal } from 'lucide-react';
-import { useModulePermissions, ALL_MODULES } from '@/hooks/useModulePermissions';
+import { useModulePermissions, ALL_RIGHTS } from '@/hooks/useModulePermissions';
 import { ModuleRightsEditor } from '../ModuleRightsEditor';
 import { SectionHeader } from '../SettingsContent';
 import { FUNCTION_RIGHTS, initials } from '../functionRights';
@@ -49,10 +49,10 @@ export function FunktionenSection({
   const [merging, setMerging] = useState(false);
   const [editRights, setEditRights] = useState<'__standard' | FunctionDef | null>(null);
   const { standardKeys, modulesOfFunction, setFunctionModules, updatePermission } = useModulePermissions();
-  const moduleLabel = (k: string) => ALL_MODULES.find((m) => m.key === k)?.label || k;
+  const moduleLabel = (k: string) => ALL_RIGHTS.find((m) => m.key === k)?.label || k;
 
   const saveStandard = async (keys: string[]) => {
-    for (const m of ALL_MODULES) {
+    for (const m of ALL_RIGHTS) {
       const want = keys.includes(m.key);
       if (want !== standardKeys.includes(m.key)) {
         const { error } = await updatePermission(m.key, want);
@@ -274,7 +274,7 @@ export function FunktionenSection({
       {editRights && editRights !== '__standard' &&
       <ModuleRightsEditor
         title={`Rechte der Funktion „${editRights.label}“`}
-        subtitle="Kommt zu den Standardrechten dazu. Wirkt für Personen mit Rolle Mitglied oder Nutzer – Bereichsleiter, Kommandant und Admin sehen ohnehin alles."
+        subtitle="Kommt zu den Standardrechten dazu. Module wirken für Mitglied/Nutzer (Bereichsleiter, Kommandant, Admin sehen alle Module), Zusatzrechte für jede Person mit dieser Funktion."
         initial={Array.from(new Set([...modulesOfFunction(editRights.name), ...standardKeys]))}
         fixedRights={FUNCTION_RIGHTS[editRights.name.toLowerCase()]}
         onSave={(keys) => setFunctionModules(editRights.name, keys.filter((k) => !standardKeys.includes(k)))}

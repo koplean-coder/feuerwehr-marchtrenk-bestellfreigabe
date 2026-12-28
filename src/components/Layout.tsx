@@ -115,6 +115,7 @@ export function Layout({ children }: LayoutProps) {
 
   // Check if effective user has kassier function
   const isKassier = effectiveHasKassierFunction;
+  const { permissions: modulePermissions, hasModuleAccess } = useModulePermissions();
 
   // Check if user can view ALL Freigaben (Kassier, Admin, Kommandant, KDT-Stellvertreter) - use effective values
   const { freigabenViewUsers, ideasPoolViewUsers, antragsformulareViewUsers, rentalItemsAdminUsers, sitzungenViewRoles, beschlussRegisterViewRoles } = useSettings();
@@ -124,13 +125,13 @@ export function Layout({ children }: LayoutProps) {
   const isKdtStellvertreter = effectiveUserId ? profiles.find((p) => p.id === effectiveUserId)?.functions?.some((f) => ['kommandant_stellvertreter', 'kdt_stellvertreter'].includes(String(f).toLowerCase())) : false;
 
   // Kann ALLE Freigaben sehen (nicht nur eigene)
-  const canViewAllFreigaben = isKassier || effectiveIsAdmin || effectiveIsKommandant || isKdtStellvertreter || effectiveUserId && freigabenViewUsers.includes(effectiveUserId);
+  const canViewAllFreigaben = isKassier || effectiveIsAdmin || effectiveIsKommandant || isKdtStellvertreter || hasModuleAccess('extra_freigaben') || effectiveUserId && freigabenViewUsers.includes(effectiveUserId);
 
   // Check if user can view Ideas Pool (Admin, Kommandant, or in ideasPoolViewUsers list) - use effective values
-  const canViewIdeasPool = effectiveIsAdmin || effectiveIsKommandant || effectiveUserId && ideasPoolViewUsers.includes(effectiveUserId);
+  const canViewIdeasPool = effectiveIsAdmin || effectiveIsKommandant || hasModuleAccess('extra_ideen') || effectiveUserId && ideasPoolViewUsers.includes(effectiveUserId);
 
   // Check if user can administer rental items (Admin, Kommandant, or in rentalItemsAdminUsers list) - use effective values
-  const canAdminRentalItems = effectiveIsAdmin || effectiveIsKommandant || effectiveUserId && rentalItemsAdminUsers.includes(effectiveUserId);
+  const canAdminRentalItems = effectiveIsAdmin || effectiveIsKommandant || hasModuleAccess('extra_rental') || effectiveUserId && rentalItemsAdminUsers.includes(effectiveUserId);
 
   // Verfügbare Startseiten - nur Seiten anzeigen, die der Benutzer sehen darf (use effective values)
   const homePageOptions = [
@@ -160,7 +161,6 @@ export function Layout({ children }: LayoutProps) {
   }
 
   // Module permissions for 'nutzer' role
-  const { permissions: modulePermissions, hasModuleAccess } = useModulePermissions();
 
   // Check if user has 'nutzer' role - module permissions apply to them (mit Simulation)
   const isNutzerRole = effectiveProfile?.role === 'nutzer';
@@ -210,7 +210,7 @@ export function Layout({ children }: LayoutProps) {
 
     // Antragsformulare für genehmigte Benutzer (approved), Kassier-Funktion, Kommandant, Admin, oder konfigurierte Benutzer (use effective values)
     const effectiveApproved = isSimulationActive ? profiles.find((p) => p.id === effectiveUserId)?.approved ?? false : profile?.approved;
-    const canAccessForms = effectiveApproved || isKassier || effectiveIsKommandant || effectiveIsAdmin || effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId);
+    const canAccessForms = effectiveApproved || isKassier || effectiveIsKommandant || effectiveIsAdmin || hasModuleAccess('extra_antraege') || effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId);
     if (canAccessForms) {
       navItems.push({ path: '/antragsformulare', label: 'Formulare', icon: FileText, category: 'arbeit' });
     }
@@ -285,8 +285,8 @@ export function Layout({ children }: LayoutProps) {
   // Mitglieder: Standardrechte + Rechte ihrer Funktionen (individuell vergebene Rechte bleiben erhalten)
   if (effectiveProfile?.role === 'mitglied') {
     const individual: Record<string, boolean> = {
-      '/antragsformulare': !!effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId),
-      '/kassier': isKassier || !!effectiveUserId && freigabenViewUsers.includes(effectiveUserId)
+      '/antragsformulare': hasModuleAccess('extra_antraege') || !!effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId),
+      '/kassier': isKassier || hasModuleAccess('extra_freigaben') || !!effectiveUserId && freigabenViewUsers.includes(effectiveUserId)
     };
     const gated: Record<string, string> = { '/bestellungen': 'bestellungen', '/lieferanten': 'lieferanten', '/antragsformulare': 'formulare', '/kassier': 'freigaben' };
     for (let i = navItems.length - 1; i >= 0; i--) {

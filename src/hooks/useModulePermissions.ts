@@ -40,6 +40,27 @@ export function isStandardGatedRole(role: string | null | undefined) {
 
 export const ALL_MODULES = [...MODULE_DEFINITIONS.navigation, ...MODULE_DEFINITIONS.formulare];
 
+export type ExtraRightArea = 'Dashboard' | 'Bestellungen' | 'Anträge' | 'Module';
+
+/**
+ * Zusatzrechte innerhalb der Module. Vergabe wie bei Modulen: Standard → Funktion → Person (Zugriffsrechte).
+ * Key-Schema: extra_<id>, id entspricht der Spalte in „Zugriffsrechte“.
+ */
+export const EXTRA_RIGHTS: {key: string;id: string;label: string;description: string;area: ExtraRightArea;}[] = [
+{ key: 'extra_online', id: 'online', label: 'Online-Benutzer sehen', description: 'Sieht, wer gerade online ist', area: 'Dashboard' },
+{ key: 'extra_messages', id: 'messages', label: 'Nachrichten senden', description: 'Nachrichtenfunktion am Dashboard', area: 'Dashboard' },
+{ key: 'extra_allorders', id: 'allorders', label: 'Alle Bestellungen sehen', description: 'Sieht sämtliche Bestellungen, nicht nur eigene', area: 'Bestellungen' },
+{ key: 'extra_freigaben', id: 'freigaben', label: 'Alle Freigaben sehen', description: 'Freigabe-Übersicht aller Bestellungen', area: 'Bestellungen' },
+{ key: 'extra_readytoorder', id: 'readytoorder', label: 'Filter „Bereit zur Bestellung“', description: 'Sieht bestellbare Aufträge', area: 'Bestellungen' },
+{ key: 'extra_ordered', id: 'ordered', label: 'Filter „Bestellt“', description: 'Sieht bestellte Aufträge', area: 'Bestellungen' },
+{ key: 'extra_sammel', id: 'sammel', label: 'Sammelbestellungen', description: 'Bestellungen zusammenfassen', area: 'Bestellungen' },
+{ key: 'extra_antraege', id: 'antraege', label: 'Anträge einsehen', description: 'Auszahlungsanweisungen & Teilnahmen aller Personen', area: 'Anträge' },
+{ key: 'extra_ideen', id: 'ideen', label: 'Ideen-Pool einsehen', description: 'Alle eingereichten Ideen sehen', area: 'Module' },
+{ key: 'extra_rental', id: 'rental', label: 'Leihgeräte verwalten', description: 'Leihgeräte administrieren', area: 'Module' },
+{ key: 'extra_aufgaben', id: 'aufgaben', label: 'Aufgaben administrieren', description: 'Einstellungen des Aufgaben-Moduls', area: 'Module' }];
+
+export const ALL_RIGHTS = [...ALL_MODULES, ...EXTRA_RIGHTS];
+
 export function useModulePermissions() {
   const [permissions, setPermissions] = useState<ModulePermission[]>([]);
   const [functionGrants, setFunctionGrants] = useState<{function_name: string;module_key: string;}[]>([]);
@@ -65,7 +86,7 @@ export function useModulePermissions() {
   /** Standardrecht (gilt für neue Anmeldungen und Mitglieder) setzen. */
   const updatePermission = async (moduleKey: string, hasAccess: boolean) => {
     if (!supabase) return { error: new Error('Supabase not initialized') };
-    const label = ALL_MODULES.find((m) => m.key === moduleKey)?.label || moduleKey;
+    const label = ALL_RIGHTS.find((m) => m.key === moduleKey)?.label || moduleKey;
     const exists = permissions.some((p) => p.module_key === moduleKey);
     const { error } = exists ?
     await supabase.from('module_permissions').update({ has_access: hasAccess, updated_at: new Date().toISOString() }).eq('role', 'nutzer').eq('module_key', moduleKey) :
@@ -104,6 +125,13 @@ export function useModulePermissions() {
   /** Zugriff der aktuell (ggf. simulierten) Person: Standardrechte oder Rechte einer ihrer Funktionen. */
   const hasModuleAccess = (moduleKey: string): boolean => modulesFor(effectiveProfile?.functions).includes(moduleKey);
 
+  /** Herkunft eines Rechts für eine Person: Standardrechte oder konkrete Funktion. */
+  const rightOrigin = (key: string, functions: string[] | null | undefined): string | null => {
+    if (standardKeys.includes(key)) return 'durch Standardrechte';
+    const fn = (functions || []).find((f) => modulesFor([f]).includes(key));
+    return fn ? `durch Funktion ${fn.replace(/_/g, ' ')}` : null;
+  };
+
   return {
     permissions,
     loading,
@@ -113,6 +141,7 @@ export function useModulePermissions() {
     modulesOfFunction,
     setFunctionModules,
     modulesFor,
+    rightOrigin,
     refetch: fetchPermissions
   };
 }

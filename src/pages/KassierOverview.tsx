@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { Link } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
@@ -66,6 +67,7 @@ export default function KassierOverview() {
   const { orders, loading: ordersLoading, markAsOrdered, unmarkAsOrdered, markAsExecuted, markAsReceived } = useOrders();
   const { suppliers, loading: suppliersLoading } = useSuppliers();
   const { sammelbestellungenUsers } = useSettings();
+  const { hasModuleAccess } = useModulePermissions();
   const { hasApprovedRequest, hasPendingRequest, createRequest } = useMinOrderRequests();
 
   // Effektive User-ID (berücksichtigt Simulation)
@@ -97,7 +99,7 @@ export default function KassierOverview() {
   const canManageOrders = effectiveHasKassierFunction || effectiveIsAdmin || effectiveIsKommandant || effectiveIsKdtStellvertreter;
 
   // Sammelbestellungen
-  const canUseSammelbestellungen = currentUserId ? (sammelbestellungenUsers ?? []).includes(currentUserId) : false;
+  const canUseSammelbestellungen = hasModuleAccess('extra_sammel') || (currentUserId ? (sammelbestellungenUsers ?? []).includes(currentUserId) : false);
   const [selectedOrdersForSammel, setSelectedOrdersForSammel] = useState<Set<string>>(new Set());
 
   // Jahresbericht States

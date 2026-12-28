@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isDuplicateTemplate } from '@/utils/decisionText';
 import { Shield, Check, X, Info, Loader2, Vote, Eye, LayoutGrid, Plus, Edit2, Trash2, Save, ChevronDown, ChevronUp, Users } from 'lucide-react';
 import { SectionHeader } from '../SettingsContent';
 import { ModuleRoleMatrix } from '../ModuleRoleMatrix';
@@ -340,6 +341,7 @@ export function ModulBerechtigungenSection() {
                     data-ev-id={`ev_save_template_${index}`}
                     onClick={async () => {
                       if (!editTemplateText.trim()) return;
+                      if (isDuplicateTemplate(decisionTextTemplates, editTemplateText, index)) {alert('Diese Vorlage gibt es bereits.');return;}
                       setSavingBeschluss(true);
                       const newTemplates = [...decisionTextTemplates];
                       newTemplates[index] = editTemplateText.trim();
@@ -391,10 +393,10 @@ export function ModulBerechtigungenSection() {
                 type="text"
                 value={newTemplate}
                 onChange={(e) => setNewTemplate(e.target.value)}
-                placeholder="Neue Vorlage hinzufügen..."
+                placeholder="Nur die Einleitung, z. B. „Das Kommando möge genehmigen,“"
                 className="flex-1 px-3 py-1.5 border border-border rounded-lg text-sm"
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && newTemplate.trim()) {
+                  if (e.key === 'Enter' && newTemplate.trim() && !isDuplicateTemplate(decisionTextTemplates, newTemplate)) {
                     setSavingBeschluss(true);
                     updateDecisionTextTemplates([...decisionTextTemplates, newTemplate.trim()]).then(() => {
                       setNewTemplate('');
@@ -412,12 +414,16 @@ export function ModulBerechtigungenSection() {
                   setNewTemplate('');
                   setSavingBeschluss(false);
                 }}
-                disabled={savingBeschluss || !newTemplate.trim()}
+                disabled={savingBeschluss || !newTemplate.trim() || isDuplicateTemplate(decisionTextTemplates, newTemplate)}
                 className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-sm hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1">
                   <Plus className="w-4 h-4" />
                   Hinzufügen
                 </button>
               </div>
+              {newTemplate.trim() && isDuplicateTemplate(decisionTextTemplates, newTemplate) &&
+              <p data-ev-id="ev_template_dup_hint" className="px-3 pb-3 text-xs text-amber-700">Diese Vorlage gibt es bereits (Schreibweise und Satzzeichen werden ignoriert).</p>
+              }
+              <p data-ev-id="ev_template_info_hint" className="px-3 pb-3 text-xs text-muted-foreground">Vorlagen sind nur die Beschlussformel. Den Inhalt schreibt man beim Beschluss darunter. Wird die Formel dort mitgetippt, erkennt das Portal das und vermeidet Doppelungen.</p>
             </div>
 
             {/* Ablauf-Erinnerung */}

@@ -24,6 +24,7 @@ import {
   Loader2 } from
 'lucide-react';
 import { SectionHeader } from '../SettingsContent';
+import { useModulePermissions, EXTRA_RIGHTS } from '@/hooks/useModulePermissions';
 
 interface Profile {
   id: string;
@@ -99,7 +100,8 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
 export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
   const { profiles } = props;
 
-  const permissions: Permission[] = useMemo(() => [
+  const { rightOrigin } = useModulePermissions();
+  const basePermissions: Permission[] = useMemo(() => [
   { id: 'online', title: 'Online-Benutzer sehen', short: 'Online', description: 'Sieht, wer gerade online ist', area: 'Dashboard', icon: Eye, selected: props.onlineViewUsers, updateFn: props.updateOnlineViewUsers },
   { id: 'messages', title: 'Nachrichten senden', short: 'Nachr.', description: 'Nachrichtenfunktion am Dashboard', area: 'Dashboard', icon: MessageSquare, selected: props.messageCardUsers, updateFn: props.updateMessageCardUsers },
   { id: 'allorders', title: 'Alle Bestellungen sehen', short: 'Alle', description: 'Sieht sämtliche Bestellungen', area: 'Bestellungen', icon: ClipboardList, selected: props.allOrdersViewUsers, updateFn: props.updateAllOrdersViewUsers, implicit: viaAdminKdtKassier },
@@ -113,6 +115,13 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
   ...(props.updateTodoAdminUsers ? [{ id: 'aufgaben', title: 'Aufgaben administrieren', short: 'Aufg.', description: 'Einstellungen des Aufgaben-Moduls', area: 'Module' as Area, icon: CheckSquare, selected: props.todoAdminUsers || [], updateFn: props.updateTodoAdminUsers, implicit: viaAdminKdt }] : []),
   ...(props.updateTrainingPlanAdminUsers ? [{ id: 'uebungsplan', title: 'Übungsplan-Generator', short: 'Übungspl.', description: 'Übungspläne erstellen & verwalten', area: 'Module' as Area, icon: Calendar, selected: props.trainingPlanAdminUsers || [], updateFn: props.updateTrainingPlanAdminUsers, implicit: viaAdminKdt }] : [])],
   [props]);
+
+  // Standard- und Funktionsrechte (Einstellungen → Funktionen) gelten zusätzlich zu Rolle und Person
+  const permissions: Permission[] = basePermissions.map((perm) => {
+    const extra = EXTRA_RIGHTS.find((r) => r.id === perm.id);
+    if (!extra) return perm;
+    return { ...perm, implicit: (p: Profile) => perm.implicit?.(p) ?? rightOrigin(extra.key, p.functions) };
+  });
 
   const [view, setView] = useState<'matrix' | 'person' | 'module'>('matrix');
   const [draft, setDraft] = useState<Record<string, string[]>>({});
@@ -227,6 +236,11 @@ export function ZugriffsrechteSection(props: ZugriffsrechteSectionProps) {
         </select>
       </div>
 
+      {view !== 'module' &&
+      <div data-ev-id="ev_zr_origin_hint" className="mb-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+          Reihenfolge der Vergabe: <strong data-ev-id="ev_zr_hint_strong">Standardrechte → Funktion → Person</strong>. Standard- und Funktionsrechte legst du unter Einstellungen → Funktionen fest. Hier vergibst du nur noch Ausnahmen für einzelne Personen.
+        </div>
+      }
       {view !== 'module' && <Legend />}
 
       {view === 'module' ? <ModuleRoleMatrix /> : view === 'matrix' ?
@@ -436,7 +450,7 @@ function Legend() {
   return (
     <div data-ev-id="ev_6f628cfb5e" className="flex flex-wrap items-center gap-4 mb-3 text-xs text-muted-foreground">
       <span data-ev-id="ev_8b9d8b922e" className="flex items-center gap-1.5"><span data-ev-id="ev_9fff6318d2" className="inline-flex w-5 h-5 items-center justify-center rounded bg-primary text-primary-foreground"><Check className="w-3 h-3" /></span> individuell vergeben</span>
-      <span data-ev-id="ev_7d28d4055f" className="flex items-center gap-1.5"><span data-ev-id="ev_5145499214" className="inline-flex w-5 h-5 items-center justify-center rounded bg-muted"><Lock className="w-3 h-3" /></span> automatisch durch Rolle/Funktion</span>
+      <span data-ev-id="ev_7d28d4055f" className="flex items-center gap-1.5"><span data-ev-id="ev_5145499214" className="inline-flex w-5 h-5 items-center justify-center rounded bg-muted"><Lock className="w-3 h-3" /></span> automatisch durch Rolle, Funktion oder Standardrechte</span>
       <span data-ev-id="ev_507d5e28f3" className="flex items-center gap-1.5"><span data-ev-id="ev_a5ec483c62" className="inline-flex w-5 h-5 rounded border border-border bg-background" /> kein Zugriff</span>
       <span data-ev-id="ev_002d440dc2" className="flex items-center gap-1.5"><span data-ev-id="ev_ed8330cd62" className="inline-flex w-5 h-5 rounded border border-border ring-2 ring-amber-400" /> noch nicht gespeichert</span>
     </div>);

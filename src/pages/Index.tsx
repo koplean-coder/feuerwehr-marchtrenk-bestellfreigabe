@@ -814,7 +814,7 @@ export default function Index() {
   }
 
   // Can send messages: User is in messageCardUsers list
-  const canSendMessages = user?.id && messageCardUsers.includes(user.id);
+  const canSendMessages = hasModuleAccess('extra_messages') || !!user?.id && messageCardUsers.includes(user.id);
 
   // Toggle recipient selection
   function toggleRecipient(userId: string) {
@@ -1194,10 +1194,10 @@ export default function Index() {
   const canDeleteOrder = effectiveIsAdmin || hasKassierFunction;
 
   // Check if user can view "Zur Bestellung freigegeben" card
-  const canViewReadyToOrder = effectiveIsKommandant || hasKassierFunction || effectiveIsAdmin || readyToOrderViewUsers.includes(effectiveUserId || '');
+  const canViewReadyToOrder = effectiveIsKommandant || hasKassierFunction || effectiveIsAdmin || hasModuleAccess('extra_readytoorder') || readyToOrderViewUsers.includes(effectiveUserId || '');
 
   // Check if user can view "Bestellt" card
-  const canViewOrdered = effectiveIsKommandant || hasKassierFunction || effectiveIsAdmin || orderedViewUsers.includes(effectiveUserId || '');
+  const canViewOrdered = effectiveIsKommandant || hasKassierFunction || effectiveIsAdmin || hasModuleAccess('extra_ordered') || orderedViewUsers.includes(effectiveUserId || '');
 
   // Check if user can mark a specific order (Kassier, Admin, Kommandant OR is the creator)
   const canMarkOrder = (order: Order) => hasKassierFunction || effectiveIsAdmin || effectiveIsKommandant || order.created_by === effectiveUserId;

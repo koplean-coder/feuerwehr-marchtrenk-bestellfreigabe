@@ -1,4 +1,5 @@
 import { withFunctionAliases } from '@/utils/functionAliases';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,6 +24,7 @@ export default function Orders() {
   const profile = isSimulationActive ? effectiveProfile : authProfile;
   const { orders, loading, archiveOrder, unarchiveOrder } = useOrders();
   const { allOrdersViewUsers, loading: settingsLoading } = useSettings();
+  const { hasModuleAccess } = useModulePermissions();
   const { suppliers } = useSuppliers();
   const { voteSummaries } = useOrderVotesSummary(orders);
 
@@ -121,7 +123,7 @@ export default function Orders() {
 
   // Determine if user can view all orders
   // Kommandant, Admin, Kassier dürfen alle sehen + Benutzer in allOrdersViewUsers
-  const canViewAllOrders = isAdmin || isKommandant || hasKassierFunction || allOrdersViewUsers.includes(currentUserId || '');
+  const canViewAllOrders = isAdmin || isKommandant || hasKassierFunction || hasModuleAccess('extra_allorders') || allOrdersViewUsers.includes(currentUserId || '');
 
   // Filter orders based on user permissions
   const visibleOrders = canViewAllOrders ?

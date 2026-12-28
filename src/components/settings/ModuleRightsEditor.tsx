@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X, Loader2, Lock } from 'lucide-react';
-import { MODULE_DEFINITIONS } from '@/hooks/useModulePermissions';
+import { MODULE_DEFINITIONS, EXTRA_RIGHTS, type ExtraRightArea } from '@/hooks/useModulePermissions';
 
 interface ModuleRightsEditorProps {
   title: string;
@@ -14,6 +14,8 @@ interface ModuleRightsEditorProps {
 const GROUPS = [
 { key: 'navigation' as const, label: 'Menüpunkte' },
 { key: 'formulare' as const, label: 'Formulare' }];
+
+const EXTRA_AREAS: ExtraRightArea[] = ['Dashboard', 'Bestellungen', 'Anträge', 'Module'];
 
 export function ModuleRightsEditor({ title, subtitle, initial, fixedRights, onSave, onClose }: ModuleRightsEditorProps) {
   const [keys, setKeys] = useState<string[]>(initial);
@@ -60,6 +62,29 @@ export function ModuleRightsEditor({ title, subtitle, initial, fixedRights, onSa
             })}
             </div>
           )}
+          <div data-ev-id="ev_extra_rights_group" className="flex flex-col gap-3 pt-2 border-t border-border">
+            <div data-ev-id="ev_extra_rights_head">
+              <p data-ev-id="ev_extra_rights_title" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Zusatzrechte in den Modulen</p>
+              <p data-ev-id="ev_extra_rights_sub" className="text-xs text-muted-foreground">Einzelne Personen können zusätzlich unter Einstellungen → Zugriffsrechte freigeschaltet werden.</p>
+            </div>
+            {EXTRA_AREAS.map((area) =>
+            <div data-ev-id="ev_extra_area" key={area} className="flex flex-col gap-1">
+                <p data-ev-id="ev_extra_area_label" className="text-xs font-medium text-foreground/70">{area}</p>
+                {EXTRA_RIGHTS.filter((r) => r.area === area).map((m) => {
+                const on = keys.includes(m.key);
+                const changed = on !== initial.includes(m.key);
+                return (
+                  <label data-ev-id="ev_extra_right_row" key={m.key} className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer ${on ? 'bg-primary/5' : 'hover:bg-muted'} ${changed ? 'ring-2 ring-amber-400' : ''}`}>
+                      <input data-ev-id="ev_extra_right_cb" type="checkbox" checked={on} onChange={() => toggle(m.key)} className="w-4 h-4 accent-[var(--color-primary)]" />
+                      <span data-ev-id="ev_extra_right_text" className="flex-1">
+                        <span data-ev-id="ev_extra_right_label" className="block text-sm font-medium">{m.label}</span>
+                        <span data-ev-id="ev_extra_right_desc" className="block text-xs text-muted-foreground">{m.description}</span>
+                      </span>
+                    </label>);
+              })}
+              </div>
+            )}
+          </div>
           {fixedRights && fixedRights.length > 0 &&
           <div data-ev-id="ev_5f57a076e6" className="rounded-lg bg-muted p-3 text-sm flex flex-col gap-1">
               <p data-ev-id="ev_ebad3d92cb" className="font-medium flex items-center gap-1.5"><Lock className="w-4 h-4" /> Fest im System hinterlegt</p>

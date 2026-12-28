@@ -9,6 +9,7 @@ import { Routes, Route, Navigate, useParams } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 
 import Login from '@/pages/Login';
+import AushangAnmeldung from '@/pages/AushangAnmeldung';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
@@ -110,6 +111,7 @@ export default function App() {
       <Route path="/passwort-vergessen" element={user ? <Navigate to={homePage} replace /> : <ForgotPassword />} />
       <Route path="/passwort-zuruecksetzen" element={<ResetPassword />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
+      <Route path="/hilfe/anmeldung" element={<AushangAnmeldung />} />
       <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
       {/* Routes requiring full access */}
       <Route path="/bestellungen" element={<FullAccessRoute><Orders /></FullAccessRoute>} />
