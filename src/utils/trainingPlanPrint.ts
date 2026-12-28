@@ -32,11 +32,11 @@ const GROUP_TAGS: { pattern: RegExp; label: string; dark: boolean }[] = [
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const tag = (label: string, dark: boolean, size = 14) =>
-  `<span style="display:inline-block;vertical-align:${Math.round(size * 0.12)}px;margin-right:${Math.round(size * 0.6)}px;padding:${Math.round(size * 0.2)}px ${Math.round(size * 0.5)}px;border-radius:4px;font-size:${size}px;font-weight:800;letter-spacing:0.05em;line-height:${Math.round(size * 1.15)}px;color:#fff;background:${dark ? '#2b2b30' : '#a8201d'};">${esc(label)}</span>`;
+const tag = (label: string, dark: boolean, size = 12) =>
+  `<span style="display:inline-block;vertical-align:2px;margin-right:7px;padding:1px 7px;border-radius:4px;font-size:${size}px;font-weight:800;letter-spacing:0.6px;line-height:${(size * 1.32).toFixed(2)}px;text-transform:uppercase;color:#fff;background:${dark ? '#2e2e32' : '#a72920'};">${esc(label)}</span>`;
 
 /** Wandelt das Thema in Zeilen mit Gruppen-Tags um. Eigene Tags: „[Gruppe] Text“. */
-export function renderTopicHtml(topic: string, tagSize = 14): string {
+export function renderTopicHtml(topic: string, tagSize = 12): string {
   const lines = topic.split('\n').map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return '';
   return lines
@@ -78,79 +78,78 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
   const pages: string[] = [];
   const stand = (opts.standDate ?? new Date()).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const FONT = "Inter,'Segoe UI',Arial,sans-serif";
-  const DARK = '#2b2b30';
-  const RED = '#a8201d';
+  const DARK = '#2e2e32';
+  const RED = '#a72920';
 
   for (let p = 0; p < groups.length; p += MONTHS_PER_PAGE) {
     const chunk = groups.slice(p, p + MONTHS_PER_PAGE);
     const slots = Math.max(MIN_SLOTS, ...chunk.map((g) => g.sessions.length));
-    const gridHeight = 818; // Höhe des Kartenbereichs (5 Karten à 153 px + 4 Abstände à 13 px)
-    const gap = 13;
-    const cardH = Math.floor((gridHeight - gap * (slots - 1)) / slots);
-    const k = Math.min(1, cardH / 153); // Verkleinerung bei mehr als 5 Terminen
-    const dateW = Math.round(83 * Math.max(0.8, k));
-    const wdSize = Math.round(13.5 * Math.max(0.8, k));
-    const daySize = Math.round(41 * k);
-    const monSize = Math.round(15.5 * Math.max(0.8, k));
-    const textSize = Math.round(19.5 * Math.max(0.75, k));
-    const tagSize = Math.round(14 * Math.max(0.75, k));
+    // Maße 1:1 aus der Vorlage: Kartenraster 825 px hoch, 12 px Abstand, 5 Zeilen à 155,4 px
+    const gridHeight = 825;
+    const gap = 12;
+    const cardH = (gridHeight - gap * (slots - 1)) / slots;
+    const k = Math.min(1, cardH / 155.4); // Verkleinerung nur bei mehr als 5 Terminen
+    const s1 = Math.max(0.8, k);
+    const wdSize = 13 * s1;
+    const daySize = 38 * k;
+    const monSize = 14 * s1;
+    const textSize = 19 * Math.max(0.75, k);
+    const tagSize = 12 * Math.max(0.8, k);
     let reminderPlaced = false;
 
     const columns = chunk
       .map((g, colIdx) => {
-        const cards = g.sessions
-          .map(
-            (s) => `
-          <div style="display:flex;height:${cardH}px;box-sizing:border-box;background:#fff;border:1.5px solid #d9dde4;border-radius:9px;overflow:hidden;">
-            <div style="width:${dateW}px;flex-shrink:0;background:${DARK};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-              <span style="display:block;font-size:${wdSize}px;line-height:${Math.round(wdSize * 1.2)}px;font-weight:700;letter-spacing:0.02em;">${weekdayShort(s.date)}</span>
-              <span style="display:block;font-size:${daySize}px;line-height:${Math.round(daySize * 1.08)}px;font-weight:800;letter-spacing:-0.01em;margin:${Math.round(2 * k)}px 0 ${Math.round(3 * k)}px;">${String(s.date.getDate()).padStart(2, '0')}</span>
-              <span style="display:block;font-size:${monSize}px;line-height:${Math.round(monSize * 1.2)}px;font-weight:700;letter-spacing:0.06em;">${monthShort(s.date)}</span>
+        const cells: string[] = g.sessions.map(
+          (s) => `
+          <div style="display:flex;box-sizing:border-box;height:${cardH}px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">
+            <div style="width:82px;flex-shrink:0;background:${DARK};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15;">
+              <div style="font-size:${wdSize}px;line-height:1.15;font-weight:600;">${weekdayShort(s.date)}</div>
+              <div style="font-size:${daySize}px;line-height:1.15;font-weight:800;">${String(s.date.getDate()).padStart(2, '0')}</div>
+              <div style="font-size:${monSize}px;line-height:1.15;font-weight:700;letter-spacing:1px;">${monthShort(s.date)}</div>
             </div>
-            <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:${Math.round(5 * k)}px;padding:${Math.round(12 * k)}px 22px;font-size:${textSize}px;line-height:${Math.round(textSize * 1.32)}px;font-weight:400;color:#2a2c31;overflow:hidden;">
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:4px 14px;font-size:${textSize}px;line-height:1.32;font-weight:400;color:${DARK};overflow:hidden;">
               ${renderTopicHtml(s.topic, tagSize)}
             </div>
           </div>`,
-          )
-          .join('');
+        );
 
         const free = slots - g.sessions.length;
-        let filler = '';
-        if (free > 0) {
-          let remaining = free * (cardH + gap);
+        let imagePlaced = false;
+        for (let i = 0; i < free; i++) {
           if (!reminderPlaced && free >= 2) {
             reminderPlaced = true;
-            remaining -= cardH + gap;
-            filler += `
-            <div style="height:${cardH}px;box-sizing:border-box;border:2px dashed ${RED};border-radius:9px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-              <span style="display:block;font-size:27px;line-height:34px;font-weight:800;color:${RED};">Termine vormerken!</span>
-              <span style="display:block;font-size:17px;line-height:24px;font-weight:500;color:#2a2c31;margin-top:2px;">Schau gleich, an welchen Tagen du kannst.</span>
-            </div>`;
-          }
-          if (remaining >= 120) {
+            cells.push(`
+          <div style="box-sizing:border-box;height:${cardH}px;padding:8px;border:3px dashed ${RED};border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:${DARK};">
+            <div style="font-size:26px;font-weight:800;color:${RED};">Termine vormerken!</div>
+            <div style="font-size:17px;font-weight:400;">Schau gleich, an welchen Tagen du kannst.</div>
+          </div>`);
+          } else if (!imagePlaced) {
+            imagePlaced = true;
             const img = VEHICLE_IMAGES[(p + colIdx) % VEHICLE_IMAGES.length];
-            filler += `
-            <div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0;">
-              <img src="${img}" alt="" style="display:block;max-height:${Math.min(remaining - gap, 190)}px;max-width:62%;object-fit:contain;" />
-            </div>`;
+            cells.push(`
+          <div style="height:${cardH}px;display:flex;align-items:center;justify-content:center;">
+            <img src="${img}" alt="" style="display:block;height:${cardH}px;max-width:62%;object-fit:contain;" />
+          </div>`);
+          } else {
+            cells.push(`<div style="height:${cardH}px;"></div>`);
           }
         }
 
         return `
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column;">
-          <div style="background:${RED};color:#fff;text-align:center;border-radius:6px;height:45px;line-height:45px;font-size:26px;font-weight:800;letter-spacing:0.2em;padding-left:0.2em;margin-bottom:13px;">${monthLong(g.first)}</div>
-          <div style="flex:1;display:flex;flex-direction:column;gap:${gap}px;">${cards}${filler}</div>
-        </div>`;
+        <section style="min-width:0;display:flex;flex-direction:column;gap:12px;">
+          <h2 style="margin:0;background:${RED};color:#fff;text-align:center;border-radius:8px;padding:8px 16px;font-size:24px;line-height:29px;font-weight:700;letter-spacing:4px;">${monthLong(g.first)}</h2>
+          <div style="display:grid;grid-template-rows:repeat(${slots}, ${cardH}px);gap:${gap}px;">${cells.join('')}</div>
+        </section>`;
       })
       .join('');
 
     const emptyCols = Array.from({ length: MONTHS_PER_PAGE - chunk.length })
-      .map(() => '<div style="flex:1;min-width:0;"></div>')
+      .map(() => '<section style="min-width:0;"></section>')
       .join('');
 
     pages.push(`
     <div style="width:${PLAN_PAGE_WIDTH}px;height:${PLAN_PAGE_HEIGHT}px;box-sizing:border-box;background:#eef0f4;font-family:${FONT};display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;">
-      <div style="height:160px;box-sizing:border-box;background:${DARK};padding:0 40px;display:flex;align-items:center;justify-content:space-between;border-bottom:8px solid ${RED};">
+      <div style="height:176px;flex-shrink:0;box-sizing:border-box;background:${DARK};padding:0 40px;display:flex;align-items:center;justify-content:space-between;border-bottom:8px solid ${RED};">
         <div>
           <span style="display:block;font-size:92px;line-height:96px;font-weight:800;color:#fff;letter-spacing:-0.005em;">ÜBUNGSPLAN</span>
           <span style="display:block;font-size:27px;line-height:34px;font-weight:600;color:#fff;margin-top:6px;">${esc(opts.subtitle)}</span>
@@ -159,8 +158,8 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
           <img src="${ffmLogo}" alt="FF Marchtrenk" style="height:92px;width:auto;display:block;" />
         </div>
       </div>
-      <div style="flex:1;display:flex;gap:25px;padding:27px 40px 0;min-height:0;">${columns}${emptyCols}</div>
-      <div style="display:flex;justify-content:space-between;align-items:center;height:42px;padding:0 40px;font-size:12px;line-height:16px;color:#2a2c31;">
+      <main style="height:902px;flex-shrink:0;box-sizing:border-box;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));column-gap:24px;padding:20px 40px 0;color:${DARK};">${columns}${emptyCols}</main>
+      <div style="flex:1;display:flex;justify-content:space-between;align-items:center;padding:0 40px;font-size:12px;line-height:16px;color:${DARK};">
         <span>Stand ${stand}</span>
         <span style="font-weight:600;">www.feuerwehr-marchtrenk.at</span>
       </div>
