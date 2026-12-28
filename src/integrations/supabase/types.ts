@@ -3993,6 +3993,25 @@ export type Database = {
         }
         Relationships: []
       }
+      training_plan_display_settings: {
+        Row: {
+          id: number
+          max_vehicle_images_per_month: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          max_vehicle_images_per_month?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          max_vehicle_images_per_month?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       training_plan_role_permissions: {
         Row: {
           created_at: string
@@ -4074,6 +4093,40 @@ export type Database = {
           permission_level?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      training_plan_vehicles: {
+        Row: {
+          active: boolean
+          builtin_key: string | null
+          created_at: string
+          id: string
+          image_url: string | null
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          builtin_key?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          builtin_key?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          name?: string
+          sort_order?: number
+          updated_at?: string
         }
         Relationships: []
       }

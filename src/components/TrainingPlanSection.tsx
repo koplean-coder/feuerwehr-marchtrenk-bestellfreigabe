@@ -1,15 +1,17 @@
 import { useState, useMemo, useEffect } from 'react';
-import { ArrowLeft, Plus, X, Download, Calendar, FileText, ChevronLeft, ChevronRight, ChevronDown, Settings, Save, Trash2, Copy, RotateCcw, Users, FolderOpen, Check } from 'lucide-react';
+import { ArrowLeft, Plus, X, Download, Calendar, FileText, ChevronLeft, ChevronRight, ChevronDown, Settings, Save, Trash2, Copy, RotateCcw, Users, FolderOpen, Check, Truck } from 'lucide-react';
 import { buildTrainingPlanPages, planSubtitle, PLAN_PAGE_WIDTH, PLAN_PAGE_HEIGHT } from '@/utils/trainingPlanPrint';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { toJpeg } from 'html-to-image';
 import { useTrainingPlanTags } from '@/hooks/useTrainingPlanTags';
 import { TrainingPlanTagBar } from '@/components/training/TrainingPlanTagBar';
+import { TrainingPlanVehicleManager } from '@/components/training/TrainingPlanVehicleManager';
+import { useTrainingPlanVehicles } from '@/hooks/useTrainingPlanVehicles';
 import { PLAN_TAG_MIME, insertTagIntoTopic } from '@/utils/planTagDrop';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { istKdtOderAdmin } from '@/utils/beschlussRechte';
-import type { PlanTag } from '@/utils/trainingPlanPrint';
+import type { PlanTag, PlanVehicle } from '@/utils/trainingPlanPrint';
 import {
   useTrainingCategories,
   useScenarioTemplates,
@@ -160,6 +162,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
   const tagApi = useTrainingPlanTags();
   const { effectiveProfile } = useSimulation();
   const canManageTags = istKdtOderAdmin(effectiveProfile);
+  const vehicleApi = useTrainingPlanVehicles();
 
   // Map DB data to local format
   const categories: Category[] = useMemo(() =>
@@ -194,7 +197,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
   const [sessions, setSessions] = useState<TrainingSession[]>([]);
 
   // UI State
-  const [activeTab, setActiveTab] = useState<'plan' | 'templates' | 'settings' | 'instructors' | 'saved'>('plan');
+  const [activeTab, setActiveTab] = useState<'plan' | 'templates' | 'settings' | 'instructors' | 'saved' | 'vehicles'>('plan');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryColor, setNewCategoryColor] = useState(HEX_COLORS[0]);
 
@@ -692,6 +695,8 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
               const pages = buildTrainingPlanPages(printSessions, {
                 subtitle: planSubtitle(pdfPeriod, printSessions),
                 tags: tagApi.tags,
+                vehicles: vehicleApi.vehicles,
+                maxImagesPerMonth: vehicleApi.maxImagesPerMonth,
               });
 
               // A3 quer – jede Seite im Plakat-Design (max. 3 Monate pro Seite)
@@ -833,7 +838,8 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
         { id: 'saved', icon: FolderOpen, label: 'Gespeicherte Pläne' },
         { id: 'templates', icon: Copy, label: 'Vorlagen & Regeln' },
         { id: 'settings', icon: Settings, label: 'Kategorien' },
-        { id: 'instructors', icon: Users, label: 'Übungsleiter' }].
+        { id: 'instructors', icon: Users, label: 'Übungsleiter' },
+        ...(canManageTags ? [{ id: 'vehicles', icon: Truck, label: 'Fahrzeugbilder' }] : [])].
         map((tab) =>
         <button data-ev-id="ev_517f65a863"
         key={tab.id}
@@ -953,6 +959,9 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
           </div>
 
           {/* Category Legend */}
+          <p data-ev-id="ev_72f481a1cf" className="text-xs text-muted-foreground">
+            Kategorien dienen der Auswertung und Filterung – für den Ausdruck im Übungsplan werden die Gruppen-Tags verwendet.
+          </p>
           <div data-ev-id="ev_72f481a1cf" className="flex flex-wrap gap-2">
             {categories.map((cat) =>
           <span data-ev-id="ev_503ba29805" key={cat.id} className={`px-3 py-1 rounded-full text-sm font-medium border ${cat.color}`}>
@@ -1422,6 +1431,8 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
           <h3 data-ev-id="ev_3ebd6c2110" className="text-lg font-semibold mb-4">Kategorien verwalten</h3>
           <p data-ev-id="ev_b4d2fb9e8e" className="text-sm text-muted-foreground mb-4">
             Kategorien für Übungstypen definieren. Jede Übung kann mehrere Kategorien haben.
+            <br data-ev-id="ev_639f78e216" />
+            <strong data-ev-id="ev_211c1aa67d">Hinweis:</strong> Kategorien dienen der Auswertung und Filterung. Für den Ausdruck im Übungsplan werden die Gruppen-Tags verwendet.
           </p>
 
           {/* Existing Categories */}
@@ -1494,6 +1505,10 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
       }
 
       {/* Instructors Tab */}
+      {activeTab === 'vehicles' && canManageTags &&
+      <TrainingPlanVehicleManager api={vehicleApi} />
+      }
+
       {activeTab === 'instructors' &&
       <div data-ev-id="ev_e867390327" className="bg-card border border-border rounded-xl p-6">
           <h3 data-ev-id="ev_f7d0401a0c" className="text-lg font-semibold mb-4">Übungsleiter verwalten</h3>
@@ -1544,7 +1559,7 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
             Druckvorschau (A3 Querformat)
           </h3>
 
-          <TrainingPlanPreview sessions={sessions} tags={tagApi.tags} />
+          <TrainingPlanPreview sessions={sessions} tags={tagApi.tags} vehicles={vehicleApi.vehicles} maxImagesPerMonth={vehicleApi.maxImagesPerMonth} />
           
           <p data-ev-id="ev_6e7f80e8a6" className="text-xs text-muted-foreground mt-2">
             * Vorschau der ersten Seite. Pro A3-Seite werden bis zu 3 Monate gedruckt. Gruppen-Tags oben auf ein Übungsthema ziehen oder eine Zeile mit „[Tag]“ beginnen.
@@ -1555,9 +1570,9 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
 
 }
 
-function TrainingPlanPreview({ sessions, tags }: { sessions: TrainingSession[]; tags: PlanTag[] }) {
+function TrainingPlanPreview({ sessions, tags, vehicles, maxImagesPerMonth }: { sessions: TrainingSession[]; tags: PlanTag[]; vehicles: PlanVehicle[]; maxImagesPerMonth: number }) {
   const printSessions = sessions.filter((s) => !s.isHoliday).map((s) => ({ date: s.date, topic: s.topic }));
-  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions), tags })[0] ?? '';
+  const firstPage = buildTrainingPlanPages(printSessions, { subtitle: planSubtitle('all', printSessions), tags, vehicles, maxImagesPerMonth })[0] ?? '';
   const scale = 0.55;
   return (
     <div data-ev-id="ev_87e9400c09" className="border border-border rounded-lg bg-muted/40 p-3 overflow-auto">

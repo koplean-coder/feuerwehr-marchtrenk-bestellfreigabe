@@ -13,13 +13,41 @@ export interface PrintSession {
   topic: string;
 }
 
+export interface PlanVehicle {
+  name: string;
+  builtin_key?: string | null;
+  image_url?: string | null;
+  active?: boolean;
+}
+
 export interface PlanPageOptions {
   subtitle: string;
   standDate?: Date;
   tags?: PlanTag[];
+  vehicles?: PlanVehicle[];
+  maxImagesPerMonth?: number;
 }
 
-const VEHICLE_IMAGES = [vehicleTlf, vehicleDlk, vehicleRlf, vehicleLast];
+const BUILTIN_VEHICLES: Record<string, string> = {
+  tlf: vehicleTlf,
+  dlk: vehicleDlk,
+  rlf: vehicleRlf,
+  last: vehicleLast,
+};
+
+const DEFAULT_VEHICLES: PlanVehicle[] = [
+  { name: 'TLF', builtin_key: 'tlf', active: true },
+  { name: 'DLK', builtin_key: 'dlk', active: true },
+  { name: 'RLF', builtin_key: 'rlf', active: true },
+  { name: 'LAST', builtin_key: 'last', active: true },
+];
+
+/** Bildquelle eines Fahrzeugs: hochgeladenes Bild vor eingebautem Standardbild */
+export function resolveVehicleImage(v: PlanVehicle): string | null {
+  if (v.image_url) return v.image_url;
+  if (v.builtin_key && BUILTIN_VEHICLES[v.builtin_key]) return BUILTIN_VEHICLES[v.builtin_key];
+  return null;
+}
 const MONTHS_PER_PAGE = 3;
 const MIN_SLOTS = 5;
 
@@ -99,6 +127,12 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
   const FONT = "Inter,'Segoe UI',Arial,sans-serif";
   const DARK = '#2e2e32';
   const RED = '#a72920';
+  const activeVehicles = (opts.vehicles ?? DEFAULT_VEHICLES)
+    .filter((v) => v.active !== false)
+    .map((v) => ({ ...v, src: resolveVehicleImage(v) }))
+    .filter((v): v is PlanVehicle & { src: string } => !!v.src);
+  const maxImagesPerMonth = Math.max(0, Math.min(5, opts.maxImagesPerMonth ?? 1));
+  let vehicleIdx = 0;
 
   for (let p = 0; p < groups.length; p += MONTHS_PER_PAGE) {
     const chunk = groups.slice(p, p + MONTHS_PER_PAGE);
@@ -134,6 +168,7 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
 
         const free = slots - g.sessions.length;
         let imagePlaced = false;
+        let imagesInColumn = 0;
         for (let i = 0; i < free; i++) {
           if (!reminderPlaced && free >= 2) {
             reminderPlaced = true;
@@ -142,10 +177,12 @@ export function buildTrainingPlanPages(sessions: PrintSession[], opts: PlanPageO
             <div style="font-size:26px;font-weight:800;color:${RED};">Termine vormerken!</div>
             <div style="font-size:17px;font-weight:400;">Schau gleich, an welchen Tagen du kannst.</div>
           </div>`);
-          } else if (!imagePlaced && k >= 1) {
+          } else if (!imagePlaced && k >= 1 && imagesInColumn < maxImagesPerMonth && activeVehicles.length > 0) {
             // Fahrzeugbild nur in einer wirklich freien Zeile in voller Kartengröße
             imagePlaced = true;
-            const img = VEHICLE_IMAGES[(p + colIdx) % VEHICLE_IMAGES.length];
+            imagesInColumn += 1;
+            const img = activeVehicles[vehicleIdx % activeVehicles.length].src;
+            vehicleIdx += 1;
             cells.push(`
           <div style="height:${cardH}px;display:flex;align-items:center;justify-content:center;">
             <img src="${img}" alt="" style="display:inline-block;height:${cardH}px;max-width:62%;object-fit:contain;" />
