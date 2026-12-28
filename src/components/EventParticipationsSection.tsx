@@ -14,7 +14,7 @@ import {
   FileText, Plus, Search, Filter, Download, Edit2, Trash2,
   Send, CheckCircle, Clock, X, ChevronDown, Upload, Paperclip, Image, File,
   XCircle, AlertTriangle, Calendar, MapPin, Users, Euro, Car, Moon, ArrowLeft, Banknote, CreditCard, Building2, Info,
-  Mail, MailCheck, MailX, Loader2, BadgeCheck } from
+  Mail, MailCheck, MailX, Loader2, BadgeCheck, Pencil } from
 'lucide-react';
 
 type TabType = 'overview' | 'new';
@@ -30,6 +30,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     eventParticipations,
     loading,
     createEventParticipation,
+    updateEventParticipation,
     submitEventParticipation,
     approveEventParticipation,
     rejectEventParticipation,
@@ -52,6 +53,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const [viewMode, setViewMode] = useState<ViewMode>('grouped');
   const [selectedEntry, setSelectedEntry] = useState<EventParticipation | null>(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectingEntry, setRejectingEntry] = useState<EventParticipation | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -194,6 +196,30 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     setOrganizerIban('');
   };
 
+  const handleEditEntry = (entry: EventParticipation) => {
+    setEditingId(entry.id);
+    setFormData({
+      event_name: entry.event_name || '',
+      event_location: entry.event_location || '',
+      organizer: entry.organizer || '',
+      event_date: entry.event_date || '',
+      max_participants: entry.max_participants || 1,
+      description: entry.description || '',
+      estimated_costs: entry.estimated_costs || 0,
+      transport_type: entry.transport_type || '',
+      overnight_required: entry.overnight_required || false,
+      attachment_url: entry.attachment_url ?? null,
+      attachment_name: entry.attachment_name ?? null,
+      notes: entry.notes || '',
+      payment_method: (entry.payment_method as PaymentMethod) || 'direct_to_organizer',
+      organizer_iban: entry.organizer_iban ?? null
+    });
+    setOrganizerIban(entry.organizer_iban || '');
+    setPaymentDetailsAccepted(!!entry.payment_details_accepted);
+    setShowDetail(false);
+    setActiveTab('new');
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !supabase) return;
@@ -275,20 +301,26 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
         organizer_iban: null, // IBAN will be provided via email
         payment_details_accepted: formData.payment_method === 'direct_to_organizer' ? paymentDetailsAccepted : null
       };
-      const newEntry = await createEventParticipation(entryData);
-
-      // Auszahlung (auch direkt an Veranstalter) wird erst bei Genehmigung automatisch als genehmigt angelegt
-
-      if (andSubmit && newEntry) {
-        await submitEventParticipation(newEntry.id);
+      if (editingId) {
+        await updateEventParticipation(editingId, entryData);
+        if (andSubmit) {
+          await submitEventParticipation(editingId);
+        }
+      } else {
+        const newEntry = await createEventParticipation(entryData);
+        // Auszahlung (auch direkt an Veranstalter) wird erst bei Genehmigung automatisch als genehmigt angelegt
+        if (andSubmit && newEntry) {
+          await submitEventParticipation(newEntry.id);
+        }
       }
 
       resetForm();
+      setEditingId(null);
       setOrganizerIban('');
       setPaymentDetailsAccepted(false);
       setActiveTab('overview');
     } catch (err) {
-      alert('Fehler beim Erstellen des Antrags');
+      alert(editingId ? 'Fehler beim Speichern der Änderungen' : 'Fehler beim Erstellen des Antrags');
     } finally {
       setSubmitting(false);
     }
@@ -608,7 +640,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
           Übersicht
         </button>
         <button data-ev-id="ev_bcce4ad45c"
-        onClick={() => setActiveTab('new')}
+        onClick={() => { setEditingId(null); resetForm(); setActiveTab('new'); }}
         className={`px-4 py-2 font-medium transition-colors border-b-2 -mb-px ${
         activeTab === 'new' ?
         'border-primary text-primary' :
@@ -987,6 +1019,13 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                           <div data-ev-id="ev_073825e445" className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                             {entry.status === 'draft' &&
                       <>
+                                <button data-ev-id="ev_70dfca6a97"
+                        onClick={() => handleEditEntry(entry)}
+                        className="p-2 hover:bg-blue-100 rounded-lg transition-colors text-blue-600"
+                        title="Bearbeiten">
+
+                                  <Pencil className="w-4 h-4" />
+                                </button>
                                 <button data-ev-id="ev_806e28da6f"
                         onClick={() => handleSubmitEntry(entry.id)}
                         className="p-2 hover:bg-orange-100 rounded-lg transition-colors text-orange-600"
@@ -1385,6 +1424,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
           type="button"
           onClick={() => {
             resetForm();
+            setEditingId(null);
             setActiveTab('overview');
           }}
           className="px-4 py-2 border border-input rounded-lg hover:bg-muted transition-colors"
@@ -1398,7 +1438,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
           className="px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted/80 transition-colors"
           disabled={submitting}>
 
-              Als Entwurf speichern
+              {editingId ? 'Änderungen speichern' : 'Als Entwurf speichern'}
             </button>
             <button data-ev-id="ev_57ee70e28e"
           type="button"
@@ -1407,7 +1447,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
           disabled={submitting}>
 
               <Send className="w-4 h-4" />
-              {submitting ? 'Wird gespeichert...' : 'Speichern & Einreichen'}
+              {submitting ? 'Wird gespeichert...' : editingId ? 'Speichern & Einreichen' : 'Speichern & Einreichen'}
             </button>
           </div>
         </div>
@@ -1490,7 +1530,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                   </div>
               }
                 <div data-ev-id="ev_71e4893da3">
-                  <p data-ev-id="ev_0d55f71692" className="text-sm text-muted-foreground">\u00dcbernachtung</p>
+                  <p data-ev-id="ev_0d55f71692" className="text-sm text-muted-foreground">Übernachtung</p>
                   <p data-ev-id="ev_03e77c0ca7" className="font-medium">{selectedEntry.overnight_required ? 'Ja' : 'Nein'}</p>
                 </div>
               </div>
@@ -1592,6 +1632,15 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
 
                 Schließen
               </button>
+              {selectedEntry.status === 'draft' &&
+            <button data-ev-id="ev_30cb43a3d5"
+            onClick={() => handleEditEntry(selectedEntry)}
+            className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors">
+
+                  <Pencil className="w-4 h-4" />
+                  Bearbeiten
+                </button>
+              }
               {selectedEntry.status === 'approved' && canGeneratePdf &&
             <button data-ev-id="ev_28fa3c28b8"
             onClick={() => handleDownloadPdf(selectedEntry)}
