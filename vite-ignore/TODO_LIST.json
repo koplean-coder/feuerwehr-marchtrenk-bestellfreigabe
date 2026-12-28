@@ -1,31 +1,31 @@
 {
-  "summary": "Umlaufbeschlüsse, Problemmeldungen „Im Test“, Offene Vorschüsse",
+  "summary": "Teilnahme → Auszahlung vereinfachen",
   "todos": [
     {
       "id": 1,
-      "description": "Umlaufbeschlüsse: Überschrift & Untertitel",
+      "description": "Bestehende Auszahlungs- und Teilnahme-Logik analysieren",
       "files": [],
       "status": "complete"
     },
     {
       "id": 2,
-      "description": "Problemmeldungen: Status „Im Test“ mit Rückmeldung des Melders",
+      "description": "Auto-Auszahlung direkt genehmigt an Kassier + Doppelauszahlungs-Schutz",
       "files": [],
       "status": "complete"
     },
     {
       "id": 3,
-      "description": "Offene Vorschüsse: Checkbox, Kassier-Liste, 14-Tage-Erinnerung",
+      "description": "„Aus genehmigter Teilnahme übernehmen“ im Auszahlungsformular",
       "files": [],
       "status": "complete"
     },
     {
       "id": 4,
-      "description": "Fehlerprüfung",
+      "description": "Fortschrittsleiste mit Buttons in der Teilnahme",
       "files": [],
       "status": "complete"
     }
   ],
-  "createdAt": "2026-12-08T00:20:38.235Z",
-  "updatedAt": "2026-12-08T00:26:33.424Z"
+  "createdAt": "2026-12-28T09:54:37.163Z",
+  "updatedAt": "2026-12-28T10:00:07.271Z"
 }

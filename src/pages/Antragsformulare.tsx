@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { ParticipationPicker, TakenChip } from '@/components/payment/ParticipationPicker';
+import { buildPaymentPrefill, createLinkedPaymentOrder, approvedAmountOf, type ParticipationForPayment } from '@/utils/linkedPaymentOrder';
 import { useSearchParams } from 'react-router';
 import { usePaymentOrders, PaymentOrder, PaymentOrderInsert } from '@/hooks/usePaymentOrders';
 import { useEventParticipations, EventParticipation } from '@/hooks/useEventParticipations';
@@ -30,10 +32,10 @@ type FilterStatus = 'all' | 'draft' | 'submitted' | 'approved' | 'paid' | 'rejec
 
 export default function Antragsformulare() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { paymentOrders, loading, createPaymentOrder, updatePaymentOrder, submitPaymentOrder, approvePaymentOrder, canApprovePaymentOrders, markAsPaid, deletePaymentOrder, rejectPaymentOrder, resetReferenceNumber } = usePaymentOrders();
+  const { paymentOrders, loading, refetch: refetchPaymentOrders, createPaymentOrder, updatePaymentOrder, submitPaymentOrder, approvePaymentOrder, canApprovePaymentOrders, markAsPaid, deletePaymentOrder, rejectPaymentOrder, resetReferenceNumber } = usePaymentOrders();
   const { eventParticipations, loading: eventLoading, approveEventParticipation, rejectEventParticipation } = useEventParticipations();
   const { profiles } = useProfiles();
-  const { hasLimitedAccess } = useAuth();
+  const { hasLimitedAccess, user } = useAuth();
   const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveHasKassierFunction, effectiveUserId } = useSimulation();
   const profile = effectiveProfile;
   const { pdfBackgroundUrl, pdfBackgroundOpacity, commanderSignatureUrl, commanderStampUrl, antragsformulareViewUsers, loading: settingsLoading } = useSettings();
@@ -69,6 +71,28 @@ export default function Antragsformulare() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
+
+  // Genehmigte Teilnahmen mit Betrag, für die noch keine aktive Auszahlung existiert
+  const eligibleParticipations = useMemo(() => {
+    const linked = new Set(
+      paymentOrders.filter((o) => o.status !== 'rejected' && o.linked_event_participation_id).map((o) => o.linked_event_participation_id)
+    );
+    return eventParticipations
+      .filter((p) => p.status === 'approved' && approvedAmountOf(p) > 0 && !linked.has(p.id))
+      .sort((a, b) => (b.approved_at || '').localeCompare(a.approved_at || ''));
+  }, [eventParticipations, paymentOrders]);
+  const linkedParticipation = !editingOrderId && formData.linked_event_participation_id
+    ? eventParticipations.find((p) => p.id === formData.linked_event_participation_id) ?? null
+    : null;
+  const getProfileNameById = (id: string | null) => (id ? profiles.find((p) => p.id === id)?.full_name || 'Unbekannt' : '–');
+
+  const applyParticipation = (p: EventParticipation) => {
+    const prefill = buildPaymentPrefill(p as ParticipationForPayment, getProfileNameById(p.created_by));
+    setFormData((prev) => ({ ...prev, ...prefill, recipient_iban: prefill.recipient_iban ?? '' }));
+  };
+  const clearParticipation = () => {
+    setFormData((prev) => ({ ...prev, linked_event_participation_id: null, is_direct_to_organizer: false }));
+  };
 
   // Berechtigung für Genehmigung: Nur Kommandant oder Kommandant-Stellvertreter (mit Simulation)
   const canApprove = canApprovePaymentOrders;
@@ -322,6 +346,45 @@ export default function Antragsformulare() {
 
   const handleCreateOrder = async (andSubmit: boolean = false) => {
     if (!validateForm()) return;
+
+    // Aus genehmigter Teilnahme: direkt genehmigt an den Kassier (keine zweite Genehmigung)
+    if (!editingOrderId && linkedParticipation) {
+      const maxAmount = approvedAmountOf(linkedParticipation);
+      if (formData.amount > maxAmount) {
+        alert(`Der Betrag darf den genehmigten Betrag der Teilnahme (${maxAmount.toFixed(2)} €) nicht überschreiten.`);
+        return;
+      }
+      if (!user) return;
+      setSubmitting(true);
+      try {
+        const po = await createLinkedPaymentOrder(linkedParticipation as ParticipationForPayment, {
+          userId: user.id,
+          overrides: {
+            amount: formData.amount,
+            recipient_name: formData.recipient_name,
+            recipient_iban: formData.recipient_iban || null,
+            purpose: formData.purpose,
+            payment_method: formData.payment_method,
+            notes: formData.notes || null,
+            is_advance: formData.is_advance,
+            no_expense_report_required: formData.no_expense_report_required,
+          },
+        });
+        await refetchPaymentOrders(true);
+        alert(po.existed
+          ? `Für diese Teilnahme gibt es bereits die Auszahlungsanweisung ${po.reference_number} – es wurde keine zweite angelegt.`
+          : `Auszahlungsanweisung ${po.reference_number} wurde als genehmigt an den Kassier übergeben.`);
+        resetForm();
+        setActiveTab('overview');
+      } catch (err) {
+        console.error('[Antragsformulare] Verknüpfte Auszahlung fehlgeschlagen:', err);
+        const detail = err instanceof Error ? err.message : (err as {message?: string;})?.message;
+        alert('Fehler beim Anlegen der Auszahlungsanweisung' + (detail ? `\n\nDetails: ${detail}` : ''));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -1403,10 +1466,27 @@ export default function Antragsformulare() {
               }
             </div>
 
+            {!editingOrderId &&
+
+            <ParticipationPicker
+
+              participations={eligibleParticipations}
+
+              getName={getProfileNameById}
+
+              selected={linkedParticipation}
+
+              onSelect={applyParticipation}
+
+              onClear={clearParticipation} />
+
+            }
+
+
             <div data-ev-id="ev_58de81c286" className="grid gap-4">
               {/* Betrag */}
               <div data-ev-id="ev_2ff5372fed">
-                <label data-ev-id="ev_3fe71bb25b" className="block text-sm font-medium mb-1">Betrag *</label>
+                <label data-ev-id="ev_3fe71bb25b" className="block text-sm font-medium mb-1">Betrag *{linkedParticipation && <TakenChip />}</label>
                 <div data-ev-id="ev_c8cf553db4" className="relative">
                   <span data-ev-id="ev_dac79bac50" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
                   <input data-ev-id="ev_46c675565d"
@@ -1423,7 +1503,7 @@ export default function Antragsformulare() {
 
               {/* Empfänger */}
               <div data-ev-id="ev_f261df5fd5">
-                <label data-ev-id="ev_a2e1b3daaa" className="block text-sm font-medium mb-1">Empfänger (Name) *</label>
+                <label data-ev-id="ev_a2e1b3daaa" className="block text-sm font-medium mb-1">Empfänger (Name) *{linkedParticipation && <TakenChip />}</label>
                 <input data-ev-id="ev_11fad92cd8"
                 type="text"
                 value={formData.recipient_name}
@@ -1435,7 +1515,7 @@ export default function Antragsformulare() {
 
               {/* Zweck */}
               <div data-ev-id="ev_2f6b668f87">
-                <label data-ev-id="ev_a4c9681599" className="block text-sm font-medium mb-1">Zweck / Verwendung *</label>
+                <label data-ev-id="ev_a4c9681599" className="block text-sm font-medium mb-1">Zweck / Verwendung *{linkedParticipation && <TakenChip />}</label>
                 <textarea data-ev-id="ev_ef30883468"
                 value={formData.purpose}
                 onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
@@ -1447,7 +1527,7 @@ export default function Antragsformulare() {
 
               {/* Zahlungsart */}
               <div data-ev-id="ev_e1b91a6572">
-                <label data-ev-id="ev_7a4223930a" className="block text-sm font-medium mb-2">Zahlungsart *</label>
+                <label data-ev-id="ev_7a4223930a" className="block text-sm font-medium mb-2">Zahlungsart *{linkedParticipation && <TakenChip />}</label>
                 <div data-ev-id="ev_0411e8d12a" className="flex flex-wrap gap-4">
                   <label data-ev-id="ev_0ee4e408cc" className="flex items-center gap-2 cursor-pointer">
                     <input data-ev-id="ev_7d7171dbd6"
@@ -1485,7 +1565,7 @@ export default function Antragsformulare() {
               {/* IBAN (nur bei Überweisung) */}
               {formData.payment_method === 'transfer' &&
               <div data-ev-id="ev_f893758572">
-                  <label data-ev-id="ev_bb1e6c84d5" className="block text-sm font-medium mb-1">IBAN *</label>
+                  <label data-ev-id="ev_bb1e6c84d5" className="block text-sm font-medium mb-1">IBAN *{linkedParticipation && <TakenChip />}</label>
                   <input data-ev-id="ev_1d415fc89b"
                 type="text"
                 value={formData.recipient_iban || ''}
@@ -1613,6 +1693,7 @@ export default function Antragsformulare() {
 
                 Abbrechen
               </button>
+              {!linkedParticipation &&
               <button data-ev-id="ev_a12dcbbc26"
               onClick={() => handleCreateOrder(false)}
               disabled={submitting}
@@ -1620,13 +1701,14 @@ export default function Antragsformulare() {
 
                 {submitting ? 'Speichern...' : editingOrderId ? 'Änderungen speichern' : 'Als Entwurf speichern'}
               </button>
+              }
               <button data-ev-id="ev_dc52e22939"
               onClick={() => handleCreateOrder(true)}
               disabled={submitting}
               className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50">
 
                 <Send className="w-4 h-4" />
-                {submitting ? 'Einreichen...' : 'Speichern & Einreichen'}
+                {submitting ? 'Wird gespeichert...' : linkedParticipation ? 'Genehmigt an Kassier übergeben' : 'Speichern & Einreichen'}
               </button>
             </div>
           </div>

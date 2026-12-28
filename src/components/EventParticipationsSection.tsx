@@ -1,5 +1,7 @@
 import { withFunctionAliases } from '@/utils/functionAliases';
 import { useState, useEffect } from 'react';
+import { ParticipationProgress } from '@/components/payment/ParticipationProgress';
+import { createLinkedPaymentOrder, type ParticipationForPayment } from '@/utils/linkedPaymentOrder';
 import { useEventParticipations, EventParticipation, EventParticipationInsert, PaymentMethod } from '@/hooks/useEventParticipations';
 import { usePaymentOrders } from '@/hooks/usePaymentOrders';
 import { useProfiles } from '@/hooks/useProfiles';
@@ -36,8 +38,9 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     refetch,
     createPaymentOrderForApprovedParticipation
   } = useEventParticipations();
-  const { createPaymentOrder, submitPaymentOrder, paymentOrders, refetch: refetchPaymentOrders } = usePaymentOrders();
+  const { paymentOrders, refetch: refetchPaymentOrders } = usePaymentOrders();
   const { profiles } = useProfiles();
+  const { user } = useAuth();
   const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveHasKassierFunction } = useSimulation();
   const profile = effectiveProfile;
   const { pdfBackgroundUrl, pdfBackgroundOpacity, commanderSignatureUrl, commanderStampUrl } = useSettings();
@@ -273,26 +276,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
       };
       const newEntry = await createEventParticipation(entryData);
 
-      // Create linked payment order if direct_to_organizer is selected and costs > 0
-      if (formData.payment_method === 'direct_to_organizer' && newEntry && formData.estimated_costs > 0) {
-        const paymentOrderData = {
-          amount: formData.estimated_costs,
-          recipient_name: formData.organizer || 'Veranstalter',
-          recipient_iban: null, // IBAN will be provided via email from applicant
-          purpose: `Teilnahmegebühr: ${formData.event_name}${formData.event_date ? ` (${new Date(formData.event_date).toLocaleDateString('de-DE')})` : ''}`,
-          payment_method: 'direct_to_organizer' as const,
-          notes: `Verknüpft mit Veranstaltungsantrag ${newEntry.reference_number}. Zahlungsdetails werden per E-Mail übermittelt.`,
-          linked_event_participation_id: newEntry.id,
-          is_direct_to_organizer: true
-        };
-
-        const newPaymentOrder = await createPaymentOrder(paymentOrderData);
-
-        // If submitting the event participation, also submit the payment order
-        if (andSubmit && newPaymentOrder) {
-          await submitPaymentOrder(newPaymentOrder.id);
-        }
-      }
+      // Auszahlung (auch direkt an Veranstalter) wird erst bei Genehmigung automatisch als genehmigt angelegt
 
       if (andSubmit && newEntry) {
         await submitEventParticipation(newEntry.id);
@@ -352,58 +336,42 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const [creatingPaymentOrder, setCreatingPaymentOrder] = useState(false);
 
   const handleCreatePaymentOrderForEntry = async (entry: EventParticipation) => {
-    if (!entry || entry.estimated_costs <= 0) {
-      alert('Diese Veranstaltungsteilnahme hat keine Kosten.');
+    const amount = Number(entry?.confirmed_amount ?? entry?.estimated_costs ?? 0);
+    if (!entry || amount <= 0) {
+      alert('Diese Veranstaltungsteilnahme hat keinen Betrag hinterlegt.');
       return;
     }
-
-    // Check if payment order already exists
-    const existingOrder = paymentOrders.find((po) => po.linked_event_participation_id === entry.id);
+    const existingOrder = getLinkedPaymentOrder(entry.id);
     if (existingOrder) {
       alert(`Für diese Veranstaltungsteilnahme existiert bereits eine Auszahlungsanweisung: ${existingOrder.reference_number}`);
       return;
     }
-
-    if (!confirm(`Möchten Sie eine Auszahlungsanweisung für ${entry.estimated_costs.toFixed(2)} € erstellen?`)) {
-      return;
-    }
+    if (!user) return;
+    if (!confirm(`Genehmigte Auszahlung über ${amount.toFixed(2)} € anlegen und an den Kassier übergeben?`)) return;
 
     setCreatingPaymentOrder(true);
     try {
-      // Get creator name
-      const creator = profiles.find((p) => p.id === entry.created_by);
-      const creatorName = creator?.full_name || 'Antragsteller';
-
-      const newOrder = await createPaymentOrder({
-        amount: entry.estimated_costs,
-        recipient_name: creatorName,
-        recipient_iban: null,
-        purpose: `${entry.event_name} (${entry.reference_number})`,
-        payment_method: 'transfer',
-        notes: `Nachträglich erstellt für Veranstaltungsteilnahme ${entry.reference_number}`,
-        linked_event_participation_id: entry.id,
-        is_direct_to_organizer: false
+      const po = await createLinkedPaymentOrder(entry as ParticipationForPayment, {
+        userId: user.id,
+        note: `Nachträglich angelegt – genehmigt mit Veranstaltungsteilnahme ${entry.reference_number}`,
       });
-
-      if (newOrder) {
-        alert(`Auszahlungsanweisung ${newOrder.reference_number} wurde als Entwurf erstellt.`);
-        await refetchPaymentOrders();
-      }
+      await refetchPaymentOrders();
+      alert(po.existed
+        ? `Es gibt bereits die Auszahlungsanweisung ${po.reference_number} – es wurde keine zweite angelegt.`
+        : `Auszahlungsanweisung ${po.reference_number} wurde als genehmigt an den Kassier übergeben.`);
     } catch (err) {
       console.error('Error creating payment order:', err);
-      alert('Fehler beim Erstellen der Auszahlungsanweisung');
+      const detail = err instanceof Error ? err.message : (err as { message?: string })?.message;
+      alert('Fehler beim Anlegen der Auszahlungsanweisung' + (detail ? `\n\nDetails: ${detail}` : ''));
     } finally {
       setCreatingPaymentOrder(false);
     }
   };
 
   // Check if entry has linked payment order
-  const hasLinkedPaymentOrder = (entryId: string) => {
-    return paymentOrders.some((po) => po.linked_event_participation_id === entryId);
-  };
 
   const getLinkedPaymentOrder = (entryId: string) => {
-    return paymentOrders.find((po) => po.linked_event_participation_id === entryId);
+    return paymentOrders.find((po) => po.linked_event_participation_id === entryId && po.status !== 'rejected');
   };
 
   // Open amount confirmation modal for Kassier
@@ -1554,6 +1522,21 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                 </div>
             }
 
+              <ParticipationProgress
+
+                entry={selectedEntry}
+
+                linkedOrder={getLinkedPaymentOrder(selectedEntry.id)}
+
+                getName={(id) => (id ? getProfileName(id) : '–')}
+
+                canCreate={isKassier || effectiveIsAdmin || effectiveIsKommandant}
+
+                creating={creatingPaymentOrder}
+
+                onCreate={() => handleCreatePaymentOrderForEntry(selectedEntry)} />
+
+
               <div data-ev-id="ev_bf9c8682a0" className="pt-4 border-t border-border space-y-2">
                 <div data-ev-id="ev_e265cbab3f" className="flex justify-between text-sm">
                   <span data-ev-id="ev_80e744327e" className="text-muted-foreground">Erstellt von</span>
@@ -1603,21 +1586,6 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                   <Download className="w-4 h-4" />
                   PDF
                 </button>
-            }
-              {selectedEntry.status === 'approved' && selectedEntry.estimated_costs > 0 && !hasLinkedPaymentOrder(selectedEntry.id) &&
-            <button data-ev-id="ev_create_payment_order_btn"
-            onClick={() => handleCreatePaymentOrderForEntry(selectedEntry)}
-            disabled={creatingPaymentOrder}
-            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors">
-                  {creatingPaymentOrder ? <Loader2 className="w-4 h-4 animate-spin" /> : <Banknote className="w-4 h-4" />}
-                  Auszahlung erstellen
-                </button>
-            }
-              {selectedEntry.status === 'approved' && hasLinkedPaymentOrder(selectedEntry.id) &&
-            <div data-ev-id="ev_6443c9e5cb" className="flex items-center gap-2 px-4 py-2 bg-green-100 text-green-700 rounded-lg text-sm">
-                  <CheckCircle className="w-4 h-4" />
-                  {getLinkedPaymentOrder(selectedEntry.id)?.reference_number}
-                </div>
             }
             </div>
           </div>

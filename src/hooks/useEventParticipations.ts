@@ -1,3 +1,4 @@
+import { createLinkedPaymentOrder, type ParticipationForPayment } from '@/utils/linkedPaymentOrder';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -229,138 +230,11 @@ export function useEventParticipations() {
         
         console.log(`[EventParticipation ${entryData?.reference_number}] Auto-approved by Kommandant`);
 
-        // === AUTO-CREATE PAYMENT ORDER IF COSTS > 0 (for Kommandant auto-approval) ===
-        if (entryData && entryData.estimated_costs > 0) {
+        // === Genehmigte Auszahlung direkt an Kassier (Kosten sind mit der Teilnahme genehmigt) ===
+        if (entryData && Number(entryData.confirmed_amount ?? entryData.estimated_costs) > 0) {
           try {
-            // Get creator profile (Kommandant himself)
-            const { data: creatorData } = await supabase
-              .from('profiles')
-              .select('id, full_name, email')
-              .eq('id', entryData.created_by)
-              .single();
-
-            // Generate reference number for payment order
-            const year = new Date().getFullYear();
-            const { data: existingOrders } = await supabase
-              .from('payment_orders')
-              .select('reference_number')
-              .like('reference_number', `AZ-${year}-%`);
-            
-            let maxNumber = 0;
-            if (existingOrders && existingOrders.length > 0) {
-              for (const order of existingOrders) {
-                const match = order.reference_number.match(/AZ-\d{4}-(\d+)/);
-                if (match) {
-                  const num = parseInt(match[1], 10);
-                  if (num > maxNumber) maxNumber = num;
-                }
-              }
-            }
-            const newNumber = maxNumber + 1;
-            const paymentRefNumber = `AZ-${year}-${newNumber.toString().padStart(4, '0')}`;
-
-            // Create payment order as draft
-            const { data: newPaymentOrder, error: paymentError } = await supabase
-              .from('payment_orders')
-              .insert({
-                reference_number: paymentRefNumber,
-                amount: entryData.estimated_costs,
-                recipient_name: creatorData?.full_name || 'Antragsteller',
-                recipient_iban: null,
-                purpose: `${entryData.event_name} (${entryData.reference_number})`,
-                payment_method: 'transfer',
-                status: 'draft',
-                created_by: user.id,
-                notes: `Automatisch erstellt bei Auto-Genehmigung der Veranstaltungsteilnahme ${entryData.reference_number}`,
-                linked_event_participation_id: entryData.id,
-                is_direct_to_organizer: false
-              })
-              .select()
-              .single();
-
-            if (paymentError) {
-              console.error('Error creating auto payment order (Kommandant):', paymentError);
-            } else if (newPaymentOrder) {
-              console.log(`[EventParticipation ${entryData.reference_number}] Auto-created payment order: ${paymentRefNumber}`);
-
-              // Get Kassier info
-              const { data: kassierSetting } = await supabase
-                .from('settings')
-                .select('value')
-                .eq('key', 'kassier_email')
-                .single();
-
-              const kassierEmail = kassierSetting?.value;
-
-              const { data: kassierProfiles } = await supabase
-                .from('profiles')
-                .select('id, full_name, email')
-                .contains('functions', ['kassier'])
-                .eq('is_active', true);
-
-              const kassierProfile = kassierProfiles?.[0];
-              const kassierUserId = kassierProfile?.id;
-
-              // Send notifications to Kassier
-              if (kassierEmail || kassierProfile?.email) {
-                const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-                
-                await fetch(
-                  `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-notification`,
-                  {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'Authorization': `Bearer ${anonKey}`,
-                      'apikey': anonKey,
-                    },
-                    body: JSON.stringify({
-                      type: 'payment_order_created_for_kassier',
-                      recipientEmail: kassierEmail || kassierProfile?.email,
-                      recipientName: kassierProfile?.full_name || 'Kassier',
-                      recipientId: kassierUserId,
-                      referenceNumber: paymentRefNumber,
-                      amount: entryData.estimated_costs,
-                      purpose: `${entryData.event_name} (${entryData.reference_number})`,
-                      creatorName: creatorData?.full_name || 'Antragsteller',
-                      eventParticipationRef: entryData.reference_number,
-                    }),
-                  }
-                );
-              }
-
-              if (kassierUserId) {
-                const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-                await fetch(
-                  `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-push`,
-                  {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'Authorization': `Bearer ${anonKey}`,
-                      'apikey': anonKey,
-                    },
-                    body: JSON.stringify({
-                      userIds: [kassierUserId],
-                      payload: {
-                        title: 'Neue Auszahlungsanweisung',
-                        body: `${paymentRefNumber}: ${entryData.estimated_costs.toFixed(2)} € für ${creatorData?.full_name || 'Antragsteller'}`,
-                        icon: '/icon-192.png',
-                        tag: `payment-order-${newPaymentOrder.id}`,
-                      },
-                    }),
-                  }
-                );
-
-                await supabase.from('notifications').insert({
-                  user_id: kassierUserId,
-                  type: 'payment_order',
-                  title: 'Neue Auszahlungsanweisung (Entwurf)',
-                  message: `${paymentRefNumber}: ${entryData.estimated_costs.toFixed(2)} € für ${creatorData?.full_name || 'Antragsteller'} - ${entryData.event_name}`,
-                  data: { referenceNumber: paymentRefNumber, paymentOrderId: newPaymentOrder.id },
-                });
-              }
-            }
+            const po = await createLinkedPaymentOrder(entryData as ParticipationForPayment, { userId: user.id, approverId: user.id });
+            console.log(`[EventParticipation ${entryData.reference_number}] Auszahlung ${po.reference_number} (${po.existed ? 'bestehend' : 'neu, genehmigt'})`);
           } catch (paymentOrderErr) {
             console.error('Error in auto payment order creation (Kommandant):', paymentOrderErr);
           }
@@ -524,139 +398,14 @@ export function useEventParticipations() {
           .eq('id', id);
       }
 
-      // === AUTO-CREATE PAYMENT ORDER IF COSTS > 0 ===
-      if (entryData && entryData.estimated_costs > 0) {
+      // === Genehmigte Auszahlung direkt an Kassier (Kosten sind mit der Teilnahme genehmigt) ===
+      if (entryData && Number(entryData.confirmed_amount ?? entryData.estimated_costs) > 0) {
         try {
-          // Generate reference number for payment order
-          const year = new Date().getFullYear();
-          const { data: existingOrders } = await supabase
-            .from('payment_orders')
-            .select('reference_number')
-            .like('reference_number', `AZ-${year}-%`);
-          
-          let maxNumber = 0;
-          if (existingOrders && existingOrders.length > 0) {
-            for (const order of existingOrders) {
-              const match = order.reference_number.match(/AZ-\d{4}-(\d+)/);
-              if (match) {
-                const num = parseInt(match[1], 10);
-                if (num > maxNumber) maxNumber = num;
-              }
-            }
-          }
-          const newNumber = maxNumber + 1;
-          const paymentRefNumber = `AZ-${year}-${newNumber.toString().padStart(4, '0')}`;
-
-          // Create payment order as draft
-          const { data: newPaymentOrder, error: paymentError } = await supabase
-            .from('payment_orders')
-            .insert({
-              reference_number: paymentRefNumber,
-              amount: entryData.estimated_costs,
-              recipient_name: creatorData?.full_name || 'Antragsteller',
-              recipient_iban: null,
-              purpose: `${entryData.event_name} (${entryData.reference_number})`,
-              payment_method: 'transfer',
-              status: 'draft',
-              created_by: user.id,
-              notes: `Automatisch erstellt bei Genehmigung der Veranstaltungsteilnahme ${entryData.reference_number}`,
-              linked_event_participation_id: entryData.id,
-              is_direct_to_organizer: false
-            })
-            .select()
-            .single();
-
-          if (paymentError) {
-            console.error('Error creating auto payment order:', paymentError);
-          } else if (newPaymentOrder) {
-            console.log(`[EventParticipation ${entryData.reference_number}] Auto-created payment order: ${paymentRefNumber}`);
-
-            // Get Kassier info from settings and profiles
-            const { data: kassierSetting } = await supabase
-              .from('settings')
-              .select('value')
-              .eq('key', 'kassier_email')
-              .single();
-
-            const kassierEmail = kassierSetting?.value;
-
-            // Find Kassier user by function
-            const { data: kassierProfiles } = await supabase
-              .from('profiles')
-              .select('id, full_name, email')
-              .contains('functions', ['kassier'])
-              .eq('is_active', true);
-
-            const kassierProfile = kassierProfiles?.[0];
-            const kassierUserId = kassierProfile?.id;
-
-            // Send notification to Kassier
-            if (kassierEmail || kassierProfile?.email) {
-              const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-              
-              // Send email notification
-              await fetch(
-                `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-notification`,
-                {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${anonKey}`,
-                    'apikey': anonKey,
-                  },
-                  body: JSON.stringify({
-                    type: 'payment_order_created_for_kassier',
-                    recipientEmail: kassierEmail || kassierProfile?.email,
-                    recipientName: kassierProfile?.full_name || 'Kassier',
-                    recipientId: kassierUserId,
-                    referenceNumber: paymentRefNumber,
-                    amount: entryData.estimated_costs,
-                    purpose: `${entryData.event_name} (${entryData.reference_number})`,
-                    creatorName: creatorData?.full_name || 'Antragsteller',
-                    eventParticipationRef: entryData.reference_number,
-                  }),
-                }
-              );
-              console.log(`[PaymentOrder ${paymentRefNumber}] Kassier notification sent`);
-            }
-
-            // Send push notification to Kassier
-            if (kassierUserId) {
-              const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-              await fetch(
-                `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-push`,
-                {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${anonKey}`,
-                    'apikey': anonKey,
-                  },
-                  body: JSON.stringify({
-                    userIds: [kassierUserId],
-                    payload: {
-                      title: 'Neue Auszahlungsanweisung',
-                      body: `${paymentRefNumber}: ${entryData.estimated_costs.toFixed(2)} € für ${creatorData?.full_name || 'Antragsteller'}`,
-                      icon: '/icon-192.png',
-                      tag: `payment-order-${newPaymentOrder.id}`,
-                    },
-                  }),
-                }
-              );
-
-              // Create in-app notification
-              await supabase.from('notifications').insert({
-                user_id: kassierUserId,
-                type: 'payment_order',
-                title: 'Neue Auszahlungsanweisung (Entwurf)',
-                message: `${paymentRefNumber}: ${entryData.estimated_costs.toFixed(2)} € für ${creatorData?.full_name || 'Antragsteller'} - ${entryData.event_name}`,
-                data: { referenceNumber: paymentRefNumber, paymentOrderId: newPaymentOrder.id },
-              });
-            }
-          }
+          const po = await createLinkedPaymentOrder(entryData as ParticipationForPayment, { userId: user.id, approverId: user.id });
+          console.log(`[EventParticipation ${entryData.reference_number}] Auszahlung ${po.reference_number} (${po.existed ? 'bestehend' : 'neu, genehmigt'})`);
         } catch (paymentOrderErr) {
           console.error('Error in auto payment order creation:', paymentOrderErr);
-          // Don't throw - the approval was successful, just log the payment order error
+          // Genehmigung war erfolgreich – Auszahlung kann in der Teilnahme nachträglich angelegt werden
         }
       }
 
@@ -939,153 +688,14 @@ export function useEventParticipations() {
         return { success: false, error: 'Veranstaltungsteilnahme ist nicht genehmigt' };
       }
 
-      if (entryData.estimated_costs <= 0) {
-        return { success: false, error: 'Keine Kosten vorhanden' };
+      const po = await createLinkedPaymentOrder(entryData as ParticipationForPayment, {
+        userId: user.id,
+        note: `Nachträglich angelegt – genehmigt mit Veranstaltungsteilnahme ${entryData.reference_number}`,
+      });
+      if (po.existed && po.status !== 'approved') {
+        return { success: false, error: `Auszahlungsanweisung existiert bereits: ${po.reference_number}` };
       }
-
-      // Check if payment order already exists for this participation
-      const { data: existingPaymentOrder } = await supabase
-        .from('payment_orders')
-        .select('reference_number')
-        .eq('linked_event_participation_id', entryData.id)
-        .single();
-
-      if (existingPaymentOrder) {
-        return { success: false, error: `Auszahlungsanweisung existiert bereits: ${existingPaymentOrder.reference_number}` };
-      }
-
-      // Get creator profile
-      const { data: creatorData } = await supabase
-        .from('profiles')
-        .select('id, full_name, email')
-        .eq('id', entryData.created_by)
-        .single();
-
-      // Generate reference number for payment order
-      const year = new Date().getFullYear();
-      const { data: existingOrders } = await supabase
-        .from('payment_orders')
-        .select('reference_number')
-        .like('reference_number', `AZ-${year}-%`);
-      
-      let maxNumber = 0;
-      if (existingOrders && existingOrders.length > 0) {
-        for (const order of existingOrders) {
-          const match = order.reference_number.match(/AZ-\d{4}-(\d+)/);
-          if (match) {
-            const num = parseInt(match[1], 10);
-            if (num > maxNumber) maxNumber = num;
-          }
-        }
-      }
-      const newNumber = maxNumber + 1;
-      const paymentRefNumber = `AZ-${year}-${newNumber.toString().padStart(4, '0')}`;
-
-      // Create payment order as draft
-      const { data: newPaymentOrder, error: paymentError } = await supabase
-        .from('payment_orders')
-        .insert({
-          reference_number: paymentRefNumber,
-          amount: entryData.estimated_costs,
-          recipient_name: creatorData?.full_name || 'Antragsteller',
-          recipient_iban: null,
-          purpose: `${entryData.event_name} (${entryData.reference_number})`,
-          payment_method: 'transfer',
-          status: 'draft',
-          created_by: user.id,
-          notes: `Nachträglich erstellt für Veranstaltungsteilnahme ${entryData.reference_number}`,
-          linked_event_participation_id: entryData.id,
-          is_direct_to_organizer: false
-        })
-        .select()
-        .single();
-
-      if (paymentError) {
-        console.error('Error creating payment order:', paymentError);
-        return { success: false, error: paymentError.message };
-      }
-
-      console.log(`[EventParticipation ${referenceNumber}] Manually created payment order: ${paymentRefNumber}`);
-
-      // Get Kassier info and send notifications
-      const { data: kassierSetting } = await supabase
-        .from('settings')
-        .select('value')
-        .eq('key', 'kassier_email')
-        .single();
-
-      const kassierEmail = kassierSetting?.value;
-
-      const { data: kassierProfiles } = await supabase
-        .from('profiles')
-        .select('id, full_name, email')
-        .contains('functions', ['kassier'])
-        .eq('is_active', true);
-
-      const kassierProfile = kassierProfiles?.[0];
-      const kassierUserId = kassierProfile?.id;
-
-      // Send notifications to Kassier
-      if (kassierEmail || kassierProfile?.email) {
-        const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-        
-        await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-notification`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${anonKey}`,
-              'apikey': anonKey,
-            },
-            body: JSON.stringify({
-              type: 'payment_order_created_for_kassier',
-              recipientEmail: kassierEmail || kassierProfile?.email,
-              recipientName: kassierProfile?.full_name || 'Kassier',
-              recipientId: kassierUserId,
-              referenceNumber: paymentRefNumber,
-              amount: entryData.estimated_costs,
-              purpose: `${entryData.event_name} (${entryData.reference_number})`,
-              creatorName: creatorData?.full_name || 'Antragsteller',
-              eventParticipationRef: entryData.reference_number,
-            }),
-          }
-        );
-      }
-
-      if (kassierUserId) {
-        const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-        await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-push`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${anonKey}`,
-              'apikey': anonKey,
-            },
-            body: JSON.stringify({
-              userIds: [kassierUserId],
-              payload: {
-                title: 'Neue Auszahlungsanweisung',
-                body: `${paymentRefNumber}: ${entryData.estimated_costs.toFixed(2)} € für ${creatorData?.full_name || 'Antragsteller'}`,
-                icon: '/icon-192.png',
-                tag: `payment-order-${newPaymentOrder.id}`,
-              },
-            }),
-          }
-        );
-
-        await supabase.from('notifications').insert({
-          user_id: kassierUserId,
-          type: 'payment_order',
-          title: 'Neue Auszahlungsanweisung (Entwurf)',
-          message: `${paymentRefNumber}: ${entryData.estimated_costs.toFixed(2)} € für ${creatorData?.full_name || 'Antragsteller'} - ${entryData.event_name}`,
-          data: { referenceNumber: paymentRefNumber, paymentOrderId: newPaymentOrder.id },
-        });
-      }
-
-      return { success: true, paymentOrderRef: paymentRefNumber };
+      return { success: true, paymentOrderRef: po.reference_number };
     } catch (err) {
       console.error('Error creating payment order for approved participation:', err);
       return { success: false, error: String(err) };
