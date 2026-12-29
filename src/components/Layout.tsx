@@ -299,6 +299,7 @@ export function Layout({ children }: LayoutProps) {
       : (profile as { approved?: boolean } | null)?.approved;
     const individual: Record<string, boolean> = {
       '/antragsformulare': !!mitgliedApproved || hasModuleAccess('extra_antraege') || !!effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId),
+      '/bestellungen': isKdtStellvertreter,
       '/kassier': isKassier || isKdtStellvertreter || hasModuleAccess('extra_freigaben') || !!effectiveUserId && freigabenViewUsers.includes(effectiveUserId)
     };
     const gated: Record<string, string> = { '/bestellungen': 'bestellungen', '/lieferanten': 'lieferanten', '/antragsformulare': 'formulare', '/kassier': 'freigaben' };

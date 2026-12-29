@@ -36,7 +36,7 @@ export default function Antragsformulare() {
   const { eventParticipations, loading: eventLoading, approveEventParticipation, rejectEventParticipation } = useEventParticipations();
   const { profiles } = useProfiles();
   const { hasLimitedAccess, user } = useAuth();
-  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveHasKassierFunction, effectiveUserId } = useSimulation();
+  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveIsKdtStv, effectiveHasKassierFunction, effectiveUserId } = useSimulation();
   const profile = effectiveProfile;
   const { pdfBackgroundUrl, pdfBackgroundOpacity, commanderSignatureUrl, commanderStampUrl, antragsformulareViewUsers, loading: settingsLoading } = useSettings();
   const { hasModuleAccess } = useModulePermissions();
@@ -737,7 +737,7 @@ export default function Antragsformulare() {
             }
 
             {/* Rental Contracts Card - check permissions for nutzer role */}
-            {(!shouldCheckPermissions || hasModuleAccess('leihvertraege')) &&
+            {(!shouldCheckPermissions || hasModuleAccess('leihvertraege') || effectiveIsKdtStv) &&
             <button data-ev-id="ev_34022f2384"
             onClick={() => setSelectedModule('rental_contracts')}
             className="bg-card border border-border rounded-xl p-6 text-left hover:border-primary hover:shadow-lg transition-all group">
