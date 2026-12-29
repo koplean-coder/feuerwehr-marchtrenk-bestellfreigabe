@@ -106,9 +106,25 @@ export default function KassierOverview() {
   const [selectedReportYear, setSelectedReportYear] = useState(new Date().getFullYear());
   const [showYearlyReport, setShowYearlyReport] = useState(false);
 
+  // Alle Bestellungen inkl. Archiv für Auswertungen (vollständig, in 1000er-Blöcken)
+  const [allOrdersForReport, setAllOrdersForReport] = useState<Order[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const all: Order[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { rows } = await queryOrders({ scope: 'all', visibility: { kind: 'all' }, from, to: from + 999 });
+        all.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      if (!cancelled) setAllOrdersForReport(all);
+    })();
+    return () => { cancelled = true; };
+  }, [queryOrders]);
+
   // Filter: Genehmigte Bestellungen basierend auf Berechtigung
   const approvedOrders = useMemo(() => {
-    const allApproved = orders.filter((order) =>
+    const allApproved = allOrdersForReport.filter((order) =>
     order.status === 'genehmigt' || order.status === 'freigegeben_kommandant' || order.status === 'abgeschlossen'
     );
 
@@ -127,7 +143,7 @@ export default function KassierOverview() {
     }
 
     return allApproved.filter((order) => order.created_by === currentUserId);
-  }, [orders, canViewAll, effectiveHasKommandomitgliedFunction, effectiveIsBereichsleiter, currentUserId]);
+  }, [allOrdersForReport, canViewAll, effectiveHasKommandomitgliedFunction, effectiveIsBereichsleiter, currentUserId]);
 
   // Kategorisierte Bestellungen
   const pendingOrders = useMemo(() => approvedOrders.filter((order) => !order.order_executed), [approvedOrders]);
@@ -318,22 +334,6 @@ export default function KassierOverview() {
     link.download = `${filename}.csv`;
     link.click();
   };
-
-  // Alle Bestellungen inkl. Archiv für Auswertungen (vollständig, in 1000er-Blöcken)
-  const [allOrdersForReport, setAllOrdersForReport] = useState<Order[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const all: Order[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { rows } = await queryOrders({ scope: 'all', visibility: { kind: 'all' }, from, to: from + 999 });
-        all.push(...rows);
-        if (rows.length < 1000) break;
-      }
-      if (!cancelled) setAllOrdersForReport(all);
-    })();
-    return () => { cancelled = true; };
-  }, [queryOrders]);
 
   // Jahresbericht
   const getYearlyReport = (year: number) => {

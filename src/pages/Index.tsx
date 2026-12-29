@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotifications, type Notification } from '@/contexts/NotificationsContext';
@@ -84,6 +84,7 @@ import {
   Banknote } from
 'lucide-react';
 import type { Order } from '@/hooks/useOrders';
+import type { OrderVisibility } from '@/contexts/OrdersContext';
 
 export default function Index() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -120,7 +121,8 @@ export default function Index() {
     archiveOrder,
     deleteOrder,
     loading,
-    queryOrders
+    queryOrders,
+    countOrders
   } = useOrders();
   const { profiles } = useProfiles();
   const { tasks, loading: tasksLoading } = useTasks();
@@ -182,22 +184,47 @@ export default function Index() {
 
   const [showCompletedOrdered, setShowCompletedOrdered] = useState(false);
 
-  // Archivierte Bestellungen (abgeschlossen) werden erst bei Bedarf geladen
-  const [archivedOrders, setArchivedOrders] = useState<Order[]>([]);
+  // Sichtbarkeitskreis für serverseitige Abfragen (entspricht isVisibleForDashboard)
+  const dashboardVisibility: OrderVisibility = useMemo(() => {
+    if (canViewAllOrdersDashboard) return { kind: 'all' };
+    if (effectiveIsBereichsleiter && effectiveHasKommandomitgliedFunction) return { kind: 'bereichsleiter_kommandomitglied', userId: effectiveUserId || '' };
+    if (effectiveIsBereichsleiter) return { kind: 'bereichsleiter', userId: effectiveUserId || '' };
+    if (effectiveHasKommandomitgliedFunction) return { kind: 'kommandomitglied', userId: effectiveUserId || '' };
+    return { kind: 'own', userId: effectiveUserId || '' };
+  }, [canViewAllOrdersDashboard, effectiveIsBereichsleiter, effectiveHasKommandomitgliedFunction, effectiveUserId]);
+
+  // Alle Bestellungen inkl. Archiv für Sammelbestellungs-/Mindestwert-Hinweise (wie bisher)
+  const [allOrders, setAllOrders] = useState<Order[]>([]);
   useEffect(() => {
-    if (!showCompletedOrdered) return;
     let cancelled = false;
     (async () => {
       const all: Order[] = [];
       for (let from = 0; ; from += 1000) {
-        const { rows } = await queryOrders({ scope: 'archive', visibility: { kind: 'all' }, from, to: from + 999 });
+        const { rows } = await queryOrders({ scope: 'all', visibility: dashboardVisibility, from, to: from + 999 });
         all.push(...rows);
         if (rows.length < 1000) break;
       }
-      if (!cancelled) setArchivedOrders(all);
+      if (!cancelled) setAllOrders(all.filter(isVisibleForDashboard));
     })();
     return () => { cancelled = true; };
-  }, [showCompletedOrdered, queryOrders]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dashboardVisibility, queryOrders, orders]);
+
+  // Kachel-Zähler für Bestellungen direkt aus der Datenbank (inkl. archivierter/abgeschlossener)
+  const [orderTabCounts, setOrderTabCounts] = useState({ readyToOrder: 0, ordered: 0, waitingDelivery: 0, all: 0 });
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [readyToOrder, ordered, waitingDelivery, all] = await Promise.all([
+        countOrders({ scope: 'all', statuses: ['genehmigt', 'freigegeben_kommandant'], orderExecuted: false, visibility: dashboardVisibility }),
+        countOrders({ scope: 'all', orderExecuted: true, visibility: dashboardVisibility }),
+        countOrders({ scope: 'all', orderExecuted: true, orderReceived: false, visibility: dashboardVisibility }),
+        countOrders({ scope: 'active', visibility: dashboardVisibility }),
+      ]);
+      if (!cancelled) setOrderTabCounts({ readyToOrder, ordered, waitingDelivery, all });
+    })();
+    return () => { cancelled = true; };
+  }, [dashboardVisibility, countOrders, orders]);
 
   // === SIMULATION-AWARE FREIGABE-LISTEN ===
   // WICHTIG: pendingForMe und waitingForBereichsleiter aus useOrders basieren auf der ECHTEN Rolle,
@@ -257,7 +284,7 @@ export default function Index() {
   );
 
   // Freigegebene Bestellungen des simulierten Users
-  const effectiveApprovedOrders = orders.filter((order) =>
+  const effectiveApprovedOrders = allOrders.filter((order) =>
   order.created_by === effectiveUserId &&
   ['genehmigt', 'freigegeben_kommandant', 'freigegeben_bereichsleitung'].includes(order.status)
   );
@@ -274,7 +301,7 @@ export default function Index() {
     const supplierTotals = new Map<string, number>();
 
     // Sum up amounts of approved (genehmigt) orders per supplier that are NOT yet executed
-    orders.forEach((order) => {
+    allOrders.forEach((order) => {
       if ((order.status === 'genehmigt' || order.status === 'freigegeben_kommandant') && !order.order_executed && order.supplier_id) {
         const current = supplierTotals.get(order.supplier_id) || 0;
         supplierTotals.set(order.supplier_id, current + order.amount);
@@ -295,7 +322,7 @@ export default function Index() {
 
   // Get all approved orders for a supplier (for collective order hint)
   const getSupplierOrders = (supplierId: string): Order[] => {
-    return orders.filter((o) =>
+    return allOrders.filter((o) =>
     o.supplier_id === supplierId && (
     o.status === 'genehmigt' || o.status === 'freigegeben_kommandant') &&
     !o.order_executed
@@ -1144,6 +1171,39 @@ export default function Index() {
   const [activeTab, setActiveTab] = useState<'pending' | 'waiting' | 'approved' | 'readyToOrder' | 'ordered' | 'waitingDelivery' | 'all'>(
     effectiveIsKommandant || effectiveIsAdmin ? 'pending' : 'all'
   );
+  // Bestell-Listen der Tabs "Zur Bestellung freigegeben", "Bestellt", "Warten auf Wareneingang"
+  // werden inkl. archivierter/abgeschlossener Bestellungen vollständig geladen
+  const [tabOrders, setTabOrders] = useState<Order[]>([]);
+  const [tabOrdersLoading, setTabOrdersLoading] = useState(false);
+  useEffect(() => {
+    if (!['readyToOrder', 'ordered', 'waitingDelivery'].includes(activeTab)) {
+      setTabOrders([]);
+      setTabOrdersLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setTabOrdersLoading(true);
+    (async () => {
+      const params = activeTab === 'readyToOrder'
+        ? { scope: 'all' as const, statuses: ['genehmigt', 'freigegeben_kommandant'] as OrderStatus[], orderExecuted: false }
+        : activeTab === 'ordered'
+          ? { scope: 'all' as const, orderExecuted: true }
+          : { scope: 'all' as const, orderExecuted: true, orderReceived: false };
+      const all: Order[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { rows } = await queryOrders({ ...params, visibility: dashboardVisibility, from, to: from + 999 });
+        all.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      if (!cancelled) {
+        setTabOrders(all.filter(isVisibleForDashboard));
+        setTabOrdersLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, dashboardVisibility, queryOrders, orders]);
+
   const [showCompleted, setShowCompleted] = useState(false);
   const [showMyOrders, setShowMyOrders] = useState(false);
   const [completingId, setCompletingId] = useState<string | null>(null);
@@ -1363,28 +1423,28 @@ export default function Index() {
     id: 'readyToOrder' as const,
     label: 'Zur Bestellung freigegeben',
     icon: Package,
-    count: filteredOrders.filter((o) => (o.status === 'genehmigt' || o.status === 'freigegeben_kommandant') && !o.order_executed).length,
+    count: orderTabCounts.readyToOrder,
     show: canViewReadyToOrder
   },
   {
     id: 'ordered' as const,
     label: 'Bestellt',
     icon: PackageCheck,
-    count: filteredOrders.filter((o) => o.order_executed).length,
+    count: orderTabCounts.ordered,
     show: canViewOrdered
   },
   {
     id: 'waitingDelivery' as const,
     label: 'Warten auf Wareneingang',
     icon: Clock,
-    count: filteredOrders.filter((o) => o.order_executed && !o.order_received).length,
+    count: orderTabCounts.waitingDelivery,
     show: canViewOrdered
   },
   {
     id: 'all' as const,
     label: 'Alle Bestellungen',
     icon: List,
-    count: filteredOrders.filter((o) => !o.is_archived && o.status !== 'abgeschlossen').length,
+    count: orderTabCounts.all,
     show: true
   }].
   filter((tab) => tab.show);
@@ -1394,18 +1454,18 @@ export default function Index() {
       case 'pending':return allPendingForMe.filter((item) => 'status' in item && !('category' in item && 'severity' in item));
       case 'waiting':return effectiveWaitingForBL;
       case 'approved':return effectiveApprovedOrders;
-      case 'readyToOrder':return filteredOrders.filter((o) => (o.status === 'genehmigt' || o.status === 'freigegeben_kommandant') && !o.order_executed);
-      case 'ordered':return filteredOrders.filter((o) => o.order_executed);
-      case 'waitingDelivery':return filteredOrders.filter((o) => o.order_executed && !o.order_received);
+      case 'readyToOrder':return tabOrders;
+      case 'ordered':return tabOrders;
+      case 'waitingDelivery':return tabOrders;
       case 'all':return filteredOrders.filter((o) => !o.is_archived && o.status !== 'abgeschlossen');
       default:return [];
     }
   };
 
   // Unterlisten für "Bestellt" Tab (verwende gefilterte Bestellungen)
-  const orderedWaitingDelivery = filteredOrders.filter((o) => o.order_executed && !o.order_received && o.status !== 'abgeschlossen');
-  const orderedReceived = filteredOrders.filter((o) => o.order_executed && o.order_received && o.status !== 'abgeschlossen');
-  const orderedCompleted = archivedOrders.filter(isVisibleForDashboard).filter((o) => o.order_executed && o.status === 'abgeschlossen');
+  const orderedWaitingDelivery = tabOrders.filter((o) => o.order_executed && !o.order_received && o.status !== 'abgeschlossen');
+  const orderedReceived = tabOrders.filter((o) => o.order_executed && o.order_received && o.status !== 'abgeschlossen');
+  const orderedCompleted = tabOrders.filter((o) => o.order_executed && o.status === 'abgeschlossen');
 
   async function handleComplete(orderId: string) {
     setCompletingId(orderId);
@@ -2340,6 +2400,10 @@ export default function Index() {
                   </div>
                 }
               </div>
+            </div> :
+            tabOrdersLoading && ['readyToOrder', 'ordered', 'waitingDelivery'].includes(activeTab) ?
+            <div data-ev-id="ev_tab_orders_loading" className="flex items-center justify-center py-12">
+              <div data-ev-id="ev_tab_orders_spinner" className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
             </div> :
             getActiveOrders().length === 0 && openProblemReports.length === 0 ?
             <div data-ev-id="ev_4227edda81" className="text-center py-12 text-muted-foreground">

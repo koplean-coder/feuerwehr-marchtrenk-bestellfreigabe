@@ -30,6 +30,22 @@ export default function Orders() {
   const { suppliers } = useSuppliers();
   const { voteSummaries } = useOrderVotesSummary(orders);
 
+  // Alle Bestellungen inkl. Archiv für Sammelbestellungs-/Mindestwert-Hinweise (wie bisher)
+  const [allOrdersForHelpers, setAllOrdersForHelpers] = useState<Order[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const all: Order[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { rows } = await queryOrders({ scope: 'all', visibility: { kind: 'all' }, from, to: from + 999 });
+        all.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      if (!cancelled) setAllOrdersForHelpers(all);
+    })();
+    return () => { cancelled = true; };
+  }, [queryOrders]);
+
   // State for allowing orders below minimum
   const [allowBelowMinOrderSuppliers, setAllowBelowMinOrderSuppliers] = useState<Set<string>>(new Set());
 
@@ -37,7 +53,7 @@ export default function Orders() {
   const suppliersBelowMinimum = (() => {
     const supplierTotals = new Map<string, number>();
 
-    orders.forEach((order) => {
+    allOrdersForHelpers.forEach((order) => {
       if ((order.status === 'genehmigt' || order.status === 'freigegeben_kommandant') && !order.order_executed && order.supplier_id) {
         const current = supplierTotals.get(order.supplier_id) || 0;
         supplierTotals.set(order.supplier_id, current + order.amount);
@@ -83,7 +99,7 @@ export default function Orders() {
 
   // Get all approved orders for a supplier (for collective order detection)
   const getSupplierOrders = (supplierId: string): Order[] => {
-    return orders.filter((o) =>
+    return allOrdersForHelpers.filter((o) =>
     o.supplier_id === supplierId && (
     o.status === 'genehmigt' || o.status === 'freigegeben_kommandant') &&
     !o.order_executed
@@ -195,7 +211,7 @@ export default function Orders() {
       if (!cancelled) { setDbActiveCount(a); setDbArchiveCount(b); }
     })();
     return () => { cancelled = true; };
-  }, [debouncedSearch, statusFilter, visibility, countOrders]);
+  }, [debouncedSearch, statusFilter, visibility, countOrders, orders]);
 
   // Aktive Bestellungen serverseitig suchen/filtern
   useEffect(() => {
@@ -215,7 +231,7 @@ export default function Orders() {
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverMode, debouncedSearch, statusFilter, visibility, queryOrders]);
+  }, [serverMode, debouncedSearch, statusFilter, visibility, queryOrders, orders]);
 
   // Archiv erst beim Öffnen laden (seitenweise, mit Suche/Filter)
   useEffect(() => {
@@ -232,7 +248,7 @@ export default function Orders() {
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showArchive, debouncedSearch, statusFilter, visibility, queryOrders]);
+  }, [showArchive, debouncedSearch, statusFilter, visibility, queryOrders, orders]);
 
   const loadMoreActive = async () => {
     setServerActiveLoading(true);

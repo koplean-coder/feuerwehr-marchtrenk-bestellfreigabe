@@ -94,6 +94,7 @@ export type OrderVisibility =
   | { kind: 'all' }
   | { kind: 'kommandomitglied'; userId: string }
   | { kind: 'bereichsleiter'; userId: string }
+  | { kind: 'bereichsleiter_kommandomitglied'; userId: string }
   | { kind: 'own'; userId: string };
 
 export type OrderScope = 'active' | 'archive' | 'all';
@@ -102,6 +103,9 @@ export interface OrderQueryParams {
   scope: OrderScope;
   search?: string;
   status?: OrderStatus | 'all';
+  statuses?: OrderStatus[];
+  orderExecuted?: boolean;
+  orderReceived?: boolean;
   visibility: OrderVisibility;
   from?: number;
   to?: number;
@@ -150,6 +154,11 @@ function applyVisibility(q: any, visibility: OrderVisibility) {
   if (visibility.kind === 'bereichsleiter') {
     return q.or(`created_by.eq.${visibility.userId},bereichsleiter_id.eq.${visibility.userId}`);
   }
+  if (visibility.kind === 'bereichsleiter_kommandomitglied') {
+    return q.or(
+      `created_by.eq.${visibility.userId},bereichsleiter_id.eq.${visibility.userId},and(requires_kommandomitglied_approval.eq.true,kommandomitglied_approved_at.is.null,status.neq.entwurf,status.neq.abgeschlossen)`
+    );
+  }
   if (visibility.kind === 'own') return q.eq('created_by', visibility.userId);
   return q;
 }
@@ -159,6 +168,14 @@ function applySearchAndStatus(q: any, search?: string, status?: OrderStatus | 'a
   const term = (search || '').trim().replace(/[,()]/g, ' ');
   if (term) q = q.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
   if (status && status !== 'all') q = q.eq('status', status);
+  return q;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyExtraFilters(q: any, params: OrderQueryParams) {
+  if (params.statuses && params.statuses.length > 0) q = q.in('status', params.statuses);
+  if (params.orderExecuted !== undefined) q = q.eq('order_executed', params.orderExecuted);
+  if (params.orderReceived !== undefined) q = q.eq('order_received', params.orderReceived);
   return q;
 }
 
@@ -256,6 +273,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     q = applyScope(q, params.scope);
     q = applyVisibility(q, params.visibility);
     q = applySearchAndStatus(q, params.search, params.status);
+    q = applyExtraFilters(q, params);
     const { data, error, count } = await q.order('created_at', { ascending: false }).range(from, to);
     if (error) {
       console.error('[OrdersContext] Error querying orders:', error);
@@ -271,6 +289,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     q = applyScope(q, params.scope);
     q = applyVisibility(q, params.visibility);
     q = applySearchAndStatus(q, params.search, params.status);
+    q = applyExtraFilters(q, params as OrderQueryParams);
     const { count, error } = await q;
     if (error) {
       console.error('[OrdersContext] Error counting orders:', error);

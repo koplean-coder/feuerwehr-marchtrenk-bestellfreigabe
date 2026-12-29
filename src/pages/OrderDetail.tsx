@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
-import { useOrders, useOrderHistory, type InvoiceTo } from '@/hooks/useOrders';
+import { useOrders, useOrderHistory, type InvoiceTo, type Order } from '@/hooks/useOrders';
+import { supabase } from '@/integrations/supabase/client';
 import { Vote } from 'lucide-react';
 import { useSuppliers } from '@/hooks/useSuppliers';
 import { useProfiles } from '@/hooks/useProfiles';
@@ -64,7 +65,7 @@ export default function OrderDetail() {
     effectiveIsKdtStv,
     effectiveIsBereichsleiter
   } = useSimulation();
-  const { orders, approveByBereichsleiter, approveByKommandant, approveByKommandantDirect, rejectOrder, updateOrder, submitDraft, resetToDraft, requestKommandoVoting, changeOrderStatus, extendEscalationDeadline, fetchOrders, deleteOrderAttachment } = useOrders();
+  const { orders, queryOrders, approveByBereichsleiter, approveByKommandant, approveByKommandantDirect, rejectOrder, updateOrder, submitDraft, resetToDraft, requestKommandoVoting, changeOrderStatus, extendEscalationDeadline, fetchOrders, deleteOrderAttachment } = useOrders();
 
   // Verwende simulierte Werte wenn Simulation aktiv (v2)
   const isAdmin = effectiveIsAdmin;
@@ -120,14 +121,55 @@ export default function OrderDetail() {
   const [editLoading, setEditLoading] = useState(false);
   const [editFiles, setEditFiles] = useState<UploadedFile[]>([]);
 
-  const order = orders.find((o) => o.id === id);
+  // Archivierte/abgeschlossene Bestellungen sind nicht im Kontext – bei Direktlink einzeln nachladen
+  const [fallbackOrder, setFallbackOrder] = useState<Order | null>(null);
+  const contextOrder = orders.find((o) => o.id === id);
+  useEffect(() => {
+    if (!id || contextOrder || !supabase) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          creator:profiles!orders_created_by_fkey(full_name, email),
+          supplier:suppliers(name, minimum_order_value, order_days)
+        `)
+        .eq('id', id)
+        .maybeSingle();
+      if (error) {
+        console.error('Error loading order:', error);
+        return;
+      }
+      if (!cancelled) setFallbackOrder((data as Order | null) ?? null);
+    })();
+    return () => { cancelled = true; };
+  }, [id, contextOrder]);
+
+  const order = contextOrder ?? fallbackOrder;
+
+  // Alle Bestellungen inkl. Archiv für Sammelbestellungs-/Mindestwert-Berechnungen (wie bisher)
+  const [allOrders, setAllOrders] = useState<Order[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const all: Order[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { rows } = await queryOrders({ scope: 'all', visibility: { kind: 'all' }, from, to: from + 999 });
+        all.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      if (!cancelled) setAllOrders(all);
+    })();
+    return () => { cancelled = true; };
+  }, [queryOrders]);
 
   // Calculate if this order's supplier is below minimum order value
   const isOrderBelowMinOrderValue = (() => {
     if (!order || order.status !== 'genehmigt' && order.status !== 'eingereicht' && order.status !== 'ausstehend_bereichsleitung' && order.status !== 'ausstehend_kommandant' && order.status !== 'freigegeben_bereichsleitung' || !order.supplier_id) return false;
 
     // Sum up all genehmigt orders for the same supplier
-    const supplierTotal = orders.
+    const supplierTotal = allOrders.
     filter((o) => (o.status === 'genehmigt' || o.status === 'eingereicht' || o.status === 'ausstehend_bereichsleitung' || o.status === 'ausstehend_kommandant' || o.status === 'freigegeben_bereichsleitung') && o.supplier_id === order.supplier_id).
     reduce((sum, o) => sum + o.amount, 0);
 
@@ -146,7 +188,7 @@ export default function OrderDetail() {
 
     // If order is already executed, show other executed orders from same supplier
     if (order.order_executed) {
-      const supplierOrders = orders.filter((o) =>
+      const supplierOrders = allOrders.filter((o) =>
       o.supplier_id === order.supplier_id &&
       o.status === 'genehmigt' &&
       o.order_executed
@@ -171,7 +213,7 @@ export default function OrderDetail() {
     }
 
     // For not-executed orders: Get all approved, not-executed orders for this supplier
-    const supplierOrders = orders.filter((o) =>
+    const supplierOrders = allOrders.filter((o) =>
     o.supplier_id === order.supplier_id &&
     o.status === 'genehmigt' &&
     !o.order_executed
@@ -1101,7 +1143,7 @@ export default function OrderDetail() {
               {/* Mindestbestellwert Warnung */}
               {isOrderBelowMinOrderValue && (() => {
               const supplier = suppliers.find((s) => s.id === order.supplier_id);
-              const supplierTotal = orders.
+              const supplierTotal = allOrders.
               filter((o) => (o.status === 'genehmigt' || o.status === 'eingereicht' || o.status === 'ausstehend_bereichsleitung' || o.status === 'ausstehend_kommandant' || o.status === 'freigegeben_bereichsleitung') && o.supplier_id === order.supplier_id).
               reduce((sum, o) => sum + o.amount, 0);
               return (
@@ -1224,7 +1266,7 @@ export default function OrderDetail() {
               {/* Mindestbestellwert Warnung */}
               {isOrderBelowMinOrderValue && (() => {
               const supplier = suppliers.find((s) => s.id === order.supplier_id);
-              const supplierTotal = orders.
+              const supplierTotal = allOrders.
               filter((o) => (o.status === 'genehmigt' || o.status === 'eingereicht' || o.status === 'ausstehend_bereichsleitung' || o.status === 'ausstehend_kommandant' || o.status === 'freigegeben_bereichsleitung') && o.supplier_id === order.supplier_id).
               reduce((sum, o) => sum + o.amount, 0);
               return (
