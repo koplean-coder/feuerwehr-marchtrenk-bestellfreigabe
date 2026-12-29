@@ -182,7 +182,7 @@ export function useSettings() {
     'Das Kommando lehnt ab,'
   ]);
   // Sitzungen Einstellungen
-  const [sitzungenViewRoles, setSitzungenViewRoles] = useState<string[]>(['admin', 'kommandant', 'kommandomitglied', 'erweitertes_kommando']);
+  const [sitzungenViewRoles, setSitzungenViewRoles] = useState<string[]>(['admin', 'kommandant', 'kommandomitglied', 'erweitertes_kommando', 'kdt_stellvertreter', 'kommandant_stv', 'kommandant_stellvertreter']);
   const [sitzungenAbklaerungFarbe, setSitzungenAbklaerungFarbe] = useState<string>('sky'); // sky, blue, violet, purple, pink
   
   // Beschlussregister Einstellungen
