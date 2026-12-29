@@ -150,9 +150,10 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
   // Current year as default
   const currentYear = new Date().getFullYear();
 
-  // Period selection
+  // Period selection: aktuelles Quartal als Standard
+  const currentQuarter = (Math.floor(new Date().getMonth() / 3) + 1) as 1 | 2 | 3 | 4;
   const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>('Q1');
+  const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>(`Q${currentQuarter}` as PeriodType);
 
   // DB hooks
   const { categories: dbCategories, loading: catLoading, addCategory: dbAddCategory, updateCategory: dbUpdateCategory, deleteCategory: dbDeleteCategory } = useTrainingCategories();
@@ -459,7 +460,8 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
       setLastSavedAt(new Date());
     } catch (e) {
       console.error('Failed to save plan:', e);
-      setSaveError(e instanceof Error ? e.message : 'Speichern fehlgeschlagen');
+      const msg = e instanceof Error ? e.message : (e as { message?: string } | null)?.message;
+      setSaveError(msg || 'Speichern fehlgeschlagen');
     } finally {
       setSaving(false);
     }
@@ -498,6 +500,20 @@ export function TrainingPlanSection({ onBack }: TrainingPlanSectionProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessions]);
+
+  // Beim Öffnen: vorhandenen Plan des aktuellen Quartals laden
+  const initialPlanLoadedRef = useRef(false);
+  useEffect(() => {
+    if (initialPlanLoadedRef.current || plansLoading) return;
+    initialPlanLoadedRef.current = true;
+    const existing = dbPlans.find((p) => p.year === selectedYear && p.period === selectedPeriod);
+    if (existing) {
+      skipAutoSaveRef.current = true;
+      setSessions(existing.sessions.map((s) => ({ ...s, date: new Date(s.date) })));
+      setLastSavedAt(new Date());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbPlans, plansLoading]);
 
   // Load saved plan
   const loadPlan = (plan: typeof dbPlans[0]) => {

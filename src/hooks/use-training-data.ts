@@ -303,59 +303,40 @@ export function useTrainingPlans() {
   }, [fetchPlans]);
 
   const savePlan = async (plan: { name: string; year: number; period: string; sessions: TrainingSession[] }) => {
-    if (!supabase) return;
-    const { data: userData } = await supabase.auth.getUser();
-    if (!userData.user) return;
+    if (!supabase) throw new Error('Datenbank nicht verfügbar');
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) throw new Error('Nicht angemeldet');
 
     const payload = {
       name: plan.name,
       year: plan.year,
       period: plan.period,
       sessions: plan.sessions as unknown as Record<string, unknown>,
+      created_by: userData.user.id,
     };
 
     // Ein Plan pro Jahr + Quartal: bestehenden aktualisieren statt neu anlegen
-    const { data: existing } = await supabase
-      .from('training_plans')
-      .select('id')
-      .eq('year', plan.year)
-      .eq('period', plan.period)
-      .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (existing?.id) {
-      const { data, error: err } = await supabase
-        .from('training_plans')
-        .update(payload)
-        .eq('id', existing.id)
-        .select('*')
-        .single();
-      if (err) throw err;
-      if (data) {
-        setPlans(prev => prev.map(p => p.id === data.id ? { ...p, ...data, sessions: (data.sessions as TrainingSession[]) ?? [] } : p));
-      }
-      return data;
-    }
-
     const { data, error: err } = await supabase
       .from('training_plans')
-      .insert({ ...payload, created_by: userData.user.id })
+      .upsert(payload, { onConflict: 'year,period' })
       .select('*')
       .single();
-    if (err) throw err;
+    if (err) throw new Error(err.message || 'Speichern fehlgeschlagen');
     if (data) {
       const { data: profileData } = await supabase
         .from('profiles')
         .select('full_name')
         .eq('id', userData.user.id)
         .single();
-      const newPlan: TrainingPlan = {
+      const saved: TrainingPlan = {
         ...data,
         sessions: (data.sessions as TrainingSession[]) ?? [],
         creator_name: profileData?.full_name ?? 'Unbekannt'
       };
-      setPlans(prev => [newPlan, ...prev]);
+      setPlans(prev => {
+        const exists = prev.some(p => p.id === saved.id);
+        return exists ? prev.map(p => p.id === saved.id ? saved : p) : [saved, ...prev];
+      });
     }
     return data;
   };
