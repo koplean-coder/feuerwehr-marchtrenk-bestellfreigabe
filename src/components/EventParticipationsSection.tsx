@@ -885,52 +885,36 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
             </div>
           </div>
 
-          {/* Stats */}
+          {/* Stats – klickbare Schnellfilter */}
           <div data-ev-id="ev_0044a06145" className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div data-ev-id="ev_8f754b7993" className="bg-card border border-border rounded-lg p-4">
-              <div data-ev-id="ev_2550f8c066" className="flex items-center gap-3">
-                <div data-ev-id="ev_50563834b3" className="p-2 bg-gray-100 rounded-lg">
-                  <Clock className="w-5 h-5 text-gray-600" />
-                </div>
-                <div data-ev-id="ev_6fbffeb420">
-                  <p data-ev-id="ev_88e957358a" className="text-2xl font-bold">{eventParticipations.filter((e) => e.status === 'draft').length}</p>
-                  <p data-ev-id="ev_9cfc54b127" className="text-sm text-muted-foreground">Entwürfe</p>
-                </div>
-              </div>
-            </div>
-            <div data-ev-id="ev_cf843f84aa" className="bg-card border border-border rounded-lg p-4">
-              <div data-ev-id="ev_23ad0239ae" className="flex items-center gap-3">
-                <div data-ev-id="ev_211e031dd0" className="p-2 bg-orange-100 rounded-lg">
-                  <Send className="w-5 h-5 text-orange-600" />
-                </div>
-                <div data-ev-id="ev_0137c9e463">
-                  <p data-ev-id="ev_10fa3152cf" className="text-2xl font-bold">{eventParticipations.filter((e) => e.status === 'submitted').length}</p>
-                  <p data-ev-id="ev_b490e4b6c3" className="text-sm text-muted-foreground">Eingereicht</p>
-                </div>
-              </div>
-            </div>
-            <div data-ev-id="ev_70a1c45ade" className="bg-card border border-border rounded-lg p-4">
-              <div data-ev-id="ev_fd70a326cb" className="flex items-center gap-3">
-                <div data-ev-id="ev_ca941bc4eb" className="p-2 bg-green-100 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                </div>
-                <div data-ev-id="ev_fe4043bb4e">
-                  <p data-ev-id="ev_ce1d9aa3ab" className="text-2xl font-bold">{eventParticipations.filter((e) => e.status === 'approved').length}</p>
-                  <p data-ev-id="ev_0ebd4de148" className="text-sm text-muted-foreground">Genehmigt</p>
-                </div>
-              </div>
-            </div>
-            <div data-ev-id="ev_18e3d3e177" className="bg-card border border-border rounded-lg p-4">
-              <div data-ev-id="ev_c85babff79" className="flex items-center gap-3">
-                <div data-ev-id="ev_90b8b2b388" className="p-2 bg-red-100 rounded-lg">
-                  <XCircle className="w-5 h-5 text-red-600" />
-                </div>
-                <div data-ev-id="ev_090713a7a4">
-                  <p data-ev-id="ev_7e18847934" className="text-2xl font-bold">{eventParticipations.filter((e) => e.status === 'rejected').length}</p>
-                  <p data-ev-id="ev_9e2a39d8ba" className="text-sm text-muted-foreground">Abgelehnt</p>
-                </div>
-              </div>
-            </div>
+            {([
+              { status: 'draft' as FilterStatus, label: 'Entwürfe', icon: Clock, iconBg: 'bg-gray-100', iconColor: 'text-gray-600', ring: 'ring-gray-400' },
+              { status: 'submitted' as FilterStatus, label: 'Eingereicht', icon: Send, iconBg: 'bg-orange-100', iconColor: 'text-orange-600', ring: 'ring-orange-400' },
+              { status: 'approved' as FilterStatus, label: 'Genehmigt', icon: CheckCircle, iconBg: 'bg-green-100', iconColor: 'text-green-600', ring: 'ring-green-500' },
+              { status: 'rejected' as FilterStatus, label: 'Abgelehnt', icon: XCircle, iconBg: 'bg-red-100', iconColor: 'text-red-600', ring: 'ring-red-500' },
+            ]).map((card) => {
+              const active = filterStatus === card.status;
+              const Icon = card.icon;
+              const label = canApprove ? card.label : `Meine ${card.label.toLowerCase()}`;
+              return (
+                <button data-ev-id="ev_db713af0fb"
+                  key={card.status}
+                  type="button"
+                  onClick={() => setFilterStatus(active ? 'all' : card.status)}
+                  title={active ? 'Klicken, um den Filter aufzuheben' : `Klicken, um nur „${label}“ anzuzeigen`}
+                  className={`text-left bg-card border rounded-lg p-4 cursor-pointer transition-all hover:shadow-sm hover:border-primary/50 ${active ? `border-primary ring-2 ${card.ring}` : 'border-border'}`}>
+
+                  <div data-ev-id="ev_9bb692b151" className="flex items-center gap-3">
+                    <div data-ev-id="ev_3011a5d53a" className={`p-2 rounded-lg ${card.iconBg}`}>
+                      <Icon className={`w-5 h-5 ${card.iconColor}`} />
+                    </div>
+                    <div data-ev-id="ev_03417b21dc">
+                      <p data-ev-id="ev_9b9b13914c" className="text-2xl font-bold">{eventParticipations.filter((e) => e.status === card.status).length}</p>
+                      <p data-ev-id="ev_d98e67761a" className="text-sm text-muted-foreground">{label}</p>
+                    </div>
+                  </div>
+                </button>);
+            })}
           </div>
 
           {/* List */}
