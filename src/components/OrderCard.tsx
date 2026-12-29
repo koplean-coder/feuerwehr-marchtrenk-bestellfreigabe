@@ -4,7 +4,7 @@ import { StatusBadge, getRowBackgroundColor } from '@/components/StatusBadge';
 import { WorkflowBadge } from '@/components/WorkflowBadge';
 import { useProfiles } from '@/hooks/useProfiles';
 import { useSettings } from '@/hooks/useSettings';
-import { Calendar, Euro, User, Building2, AlertCircle, Receipt, TrendingUp, Clock, Layers, Package, PackageCheck } from 'lucide-react';
+import { Calendar, Euro, User, Building2, AlertCircle, Receipt, TrendingUp, Clock, Layers, Package, PackageCheck, MessageSquareWarning } from 'lucide-react';
 import { ORDER_DAY_OPTIONS } from '@/hooks/useSuppliers';
 
 interface VoteSummary {
@@ -21,10 +21,11 @@ interface OrderCardProps {
   isCollectiveOrder?: boolean;
   collectiveOrderCount?: number;
   onCollectiveOrderClick?: () => void;
+  onKlaerungClick?: () => void;
   voteSummary?: VoteSummary | null;
 }
 
-export function OrderCard({ order, showCreator = true, belowMinOrderValue = false, showSupplierDetails = true, isCollectiveOrder = false, collectiveOrderCount = 0, onCollectiveOrderClick, voteSummary }: OrderCardProps) {
+export function OrderCard({ order, showCreator = true, belowMinOrderValue = false, showSupplierDetails = true, isCollectiveOrder = false, collectiveOrderCount = 0, onCollectiveOrderClick, onKlaerungClick, voteSummary }: OrderCardProps) {
   const { profiles } = useProfiles();
   const { escalationTimeoutHours } = useSettings();
 
@@ -141,6 +142,19 @@ export function OrderCard({ order, showCreator = true, belowMinOrderValue = fals
           title="Sammelbestellung nötig">
               <Layers className="w-3.5 h-3.5" />
               Sammelbestellung ({collectiveOrderCount})
+            </button>
+          }
+          {onKlaerungClick &&
+          <button data-ev-id="ev_klaerung_card_btn"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onKlaerungClick();
+          }}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 transition-colors cursor-pointer"
+          title="Klärung ausständig">
+              <MessageSquareWarning className="w-3.5 h-3.5" />
+              Klärung ausständig
             </button>
           }
           {order.requires_kommandant_approval && order.status !== 'genehmigt' && order.status !== 'freigegeben_kommandant' && order.status !== 'abgelehnt' &&

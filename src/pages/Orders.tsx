@@ -315,25 +315,8 @@ export default function Orders() {
                   if (info) {
                     setCollectiveOrderInfo({ order, ...info });
                   }
-                }} />
-
-                  {/* Klärung ausständig – nur Kommandant, Kdt-Stv, Admin, nur bei Warten auf KDT */}
-                  {(isAdmin || isKommandant) && order.status === 'ausstehend_kommandant' &&
-              <div data-ev-id="ev_klaerung_bar" className="flex flex-wrap items-center gap-2 px-4 py-2 border-t border-border bg-amber-50/50 dark:bg-amber-900/10">
-                      <div data-ev-id="ev_klaerung_bar_spacer" className="flex-1" />
-                      <button data-ev-id={`ev_klaerung_btn_${order.id}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setKlaerungOrder(order);
                 }}
-                className="px-3 py-1.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors flex items-center gap-1.5"
-                title="Klärung ausständig">
-                        <MessageSquareWarning className="w-4 h-4" />
-                        Klärung ausständig
-                      </button>
-                    </div>
-              }
+                onKlaerungClick={(isAdmin || isKommandant) && order.status === 'ausstehend_kommandant' ? () => setKlaerungOrder(order) : undefined} />
 
                   {/* Action buttons for archiving - only for genehmigt, freigegeben_kommandant or abgelehnt */}
                   {canMarkOrder(order) && (order.status === 'genehmigt' || order.status === 'freigegeben_kommandant' || order.status === 'abgelehnt') &&
