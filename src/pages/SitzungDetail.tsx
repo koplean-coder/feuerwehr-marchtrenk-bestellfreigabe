@@ -653,7 +653,7 @@ export default function SitzungDetail() {
   // Check if user is Admin (mit Simulation)
   const isAdmin = effectiveIsAdmin;
   const isKommandant = effectiveIsKommandant;
-  const canEditMeetingDetails = isAdmin || isKommandant;
+  const canEditMeetingDetails = isAdmin || isKommandant || (profile?.functions || []).some((f) => ['schriftfuehrer', 'schriftfuehrer_stv'].includes(String(f).toLowerCase()));
   const canDeleteMeeting = isAdmin; // Nur Admin kann löschen
 
   // Handler: Meeting löschen (nur Admin, nur wenn nicht abgeschlossen)

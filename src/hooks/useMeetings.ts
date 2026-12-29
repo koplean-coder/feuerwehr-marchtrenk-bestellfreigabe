@@ -197,7 +197,8 @@ export function useMeetings() {
   const canManage = effectiveIsAdmin || 
                    effectiveIsKommandant || 
                    effectiveFunctionsLower.some(f => {
-                     return f === 'kdt_stellvertreter' || 
+                     return f === 'schriftfuehrer' ||
+                            f === 'kdt_stellvertreter' || 
                             f === 'kdt-stellvertreter' || 
                             (f.includes('kdt') && (f.includes('stv') || f.includes('stellvertreter')));
                    });
