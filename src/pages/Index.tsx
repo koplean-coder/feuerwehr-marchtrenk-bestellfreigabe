@@ -119,7 +119,8 @@ export default function Index() {
     rejectOrder,
     archiveOrder,
     deleteOrder,
-    loading
+    loading,
+    queryOrders
   } = useOrders();
   const { profiles } = useProfiles();
   const { tasks, loading: tasksLoading } = useTasks();
@@ -160,27 +161,41 @@ export default function Index() {
 
   // Gefilterte Bestellungen basierend auf Berechtigungen (Kommandomitglieder sehen nur relevante)
   const canViewAllOrdersDashboard = effectiveIsAdmin || effectiveIsKommandant || effectiveHasKassierFunction;
-  const filteredOrders = canViewAllOrdersDashboard ?
-  orders :
-  effectiveIsBereichsleiter ?
-  // Bereichsleiter: Eigene + zugewiesene + Abstimmungs-Bestellungen (falls auch Kommandomitglied)
-  orders.filter((order) =>
-  order.created_by === effectiveUserId ||
-  order.bereichsleiter_id === effectiveUserId ||
-  effectiveHasKommandomitgliedFunction && order.requires_kommandomitglied_approval &&
-  !order.kommandomitglied_approved_at && order.status !== 'entwurf' && order.status !== 'abgeschlossen'
-  ) :
-  effectiveHasKommandomitgliedFunction ?
-  // Kommandomitglieder: Eigene + Bestellungen zur Abstimmung (alle Status außer Entwurf)
-  orders.filter((order) =>
-  order.created_by === effectiveUserId ||
-  order.requires_kommandomitglied_approval &&
-  !order.kommandomitglied_approved_at &&
-  order.status !== 'entwurf' &&
-  order.status !== 'abgeschlossen'
-  ) :
-  // Mitglieder: Nur eigene
-  orders.filter((order) => order.created_by === effectiveUserId);
+  const isVisibleForDashboard = (order: Order): boolean => {
+    if (canViewAllOrdersDashboard) return true;
+    if (effectiveIsBereichsleiter) {
+      return order.created_by === effectiveUserId ||
+      order.bereichsleiter_id === effectiveUserId ||
+      effectiveHasKommandomitgliedFunction && order.requires_kommandomitglied_approval &&
+      !order.kommandomitglied_approved_at && order.status !== 'entwurf' && order.status !== 'abgeschlossen';
+    }
+    if (effectiveHasKommandomitgliedFunction) {
+      return order.created_by === effectiveUserId ||
+      order.requires_kommandomitglied_approval &&
+      !order.kommandomitglied_approved_at &&
+      order.status !== 'entwurf' &&
+      order.status !== 'abgeschlossen';
+    }
+    return order.created_by === effectiveUserId;
+  };
+  const filteredOrders = orders.filter(isVisibleForDashboard);
+
+  // Archivierte Bestellungen (abgeschlossen) werden erst bei Bedarf geladen
+  const [archivedOrders, setArchivedOrders] = useState<Order[]>([]);
+  useEffect(() => {
+    if (!showCompletedOrdered) return;
+    let cancelled = false;
+    (async () => {
+      const all: Order[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { rows } = await queryOrders({ scope: 'archive', visibility: { kind: 'all' }, from, to: from + 999 });
+        all.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      if (!cancelled) setArchivedOrders(all);
+    })();
+    return () => { cancelled = true; };
+  }, [showCompletedOrdered, queryOrders]);
 
   // === SIMULATION-AWARE FREIGABE-LISTEN ===
   // WICHTIG: pendingForMe und waitingForBereichsleiter aus useOrders basieren auf der ECHTEN Rolle,
@@ -1389,7 +1404,7 @@ export default function Index() {
   // Unterlisten für "Bestellt" Tab (verwende gefilterte Bestellungen)
   const orderedWaitingDelivery = filteredOrders.filter((o) => o.order_executed && !o.order_received && o.status !== 'abgeschlossen');
   const orderedReceived = filteredOrders.filter((o) => o.order_executed && o.order_received && o.status !== 'abgeschlossen');
-  const orderedCompleted = filteredOrders.filter((o) => o.order_executed && o.status === 'abgeschlossen');
+  const orderedCompleted = archivedOrders.filter(isVisibleForDashboard).filter((o) => o.order_executed && o.status === 'abgeschlossen');
 
   async function handleComplete(orderId: string) {
     setCompletingId(orderId);

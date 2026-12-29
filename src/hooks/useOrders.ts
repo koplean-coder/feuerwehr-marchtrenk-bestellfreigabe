@@ -11,7 +11,7 @@ export type { Order, OrderStatus, OrderHistory, EmailStatus, InvoiceTo };
 
 export function useOrders() {
   // Gemeinsamer State aus Context - alle Komponenten teilen dieselben Daten
-  const { orders, loading, fetchOrders } = useOrdersContext();
+  const { orders, loading, fetchOrders, activeCount, archivedCount, queryOrders, countOrders } = useOrdersContext();
   const { user, profile: authProfile } = useAuth();
   const { effectiveProfile, effectiveIsBereichsleiter, effectiveIsKommandant, effectiveIsAdmin } = useSimulation();
   const profile = effectiveProfile;
@@ -2817,6 +2817,10 @@ export function useOrders() {
   return {
     orders,
     loading,
+    activeCount,
+    archivedCount,
+    queryOrders,
+    countOrders,
     createOrder,
     updateOrder,
     submitDraft,

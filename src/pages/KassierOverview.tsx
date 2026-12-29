@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { Link } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -64,7 +64,7 @@ export default function KassierOverview() {
     effectiveHasKommandomitgliedFunction
   } = useSimulation();
   const { profiles } = useProfiles();
-  const { orders, loading: ordersLoading, markAsOrdered, unmarkAsOrdered, markAsExecuted, markAsReceived } = useOrders();
+  const { orders, loading: ordersLoading, markAsOrdered, unmarkAsOrdered, markAsExecuted, markAsReceived, queryOrders } = useOrders();
   const { suppliers, loading: suppliersLoading } = useSuppliers();
   const { sammelbestellungenUsers } = useSettings();
   const { hasModuleAccess } = useModulePermissions();
@@ -319,9 +319,25 @@ export default function KassierOverview() {
     link.click();
   };
 
+  // Alle Bestellungen inkl. Archiv für Auswertungen (vollständig, in 1000er-Blöcken)
+  const [allOrdersForReport, setAllOrdersForReport] = useState<Order[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const all: Order[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { rows } = await queryOrders({ scope: 'all', visibility: { kind: 'all' }, from, to: from + 999 });
+        all.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      if (!cancelled) setAllOrdersForReport(all);
+    })();
+    return () => { cancelled = true; };
+  }, [queryOrders]);
+
   // Jahresbericht
   const getYearlyReport = (year: number) => {
-    const yearOrders = orders.filter((o) => {
+    const yearOrders = allOrdersForReport.filter((o) => {
       const orderDate = new Date(o.created_at);
       return orderDate.getFullYear() === year && o.status !== 'entwurf';
     });
@@ -358,7 +374,7 @@ export default function KassierOverview() {
 
   const currentYear = new Date().getFullYear();
   const availableYears = [currentYear, currentYear - 1, currentYear - 2].filter((year) => {
-    return orders.some((o) => new Date(o.created_at).getFullYear() === year);
+    return allOrdersForReport.some((o) => new Date(o.created_at).getFullYear() === year);
   });
   const yearlyReport = getYearlyReport(selectedReportYear);
 

@@ -38,23 +38,33 @@ export function useKommandobeschluesse() {
     if (!silent) setLoading(true);
 
     try {
-      // Alle Bestellungen mit Kommandoabstimmung laden
-      const { data, error } = await supabase
-        .from('orders')
-        .select(`
-          *,
-          creator:profiles!orders_created_by_fkey(id, full_name, email),
-          supplier:suppliers(id, name),
-          bereichsleiter:profiles!orders_bereichsleiter_id_fkey(id, full_name)
-        `)
-        .eq('requires_kommandomitglied_approval', true)
-        .order('created_at', { ascending: false });
+      // Alle Bestellungen mit Kommandoabstimmung laden (in 1000er-Blöcken wegen Supabase-Zeilenlimit)
+      const allRows: Order[] = [];
+      let error: unknown = null;
+      for (let from = 0; ; from += 1000) {
+        const { data: chunk, error: chunkError } = await supabase
+          .from('orders')
+          .select(`
+            *,
+            creator:profiles!orders_created_by_fkey(id, full_name, email),
+            supplier:suppliers(id, name),
+            bereichsleiter:profiles!orders_bereichsleiter_id_fkey(id, full_name)
+          `)
+          .eq('requires_kommandomitglied_approval', true)
+          .order('created_at', { ascending: false })
+          .range(from, from + 999);
+        if (chunkError) { error = chunkError; break; }
+        const rows = (chunk ?? []) as Order[];
+        allRows.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      const data = allRows;
 
       if (error) {
         console.error('Error fetching Kommandobeschlüsse:', error);
         setBeschluesse([]);
       } else {
-        setBeschluesse((data ?? []) as Order[]);
+        setBeschluesse(data);
       }
     } catch (err) {
       console.error('Error:', err);

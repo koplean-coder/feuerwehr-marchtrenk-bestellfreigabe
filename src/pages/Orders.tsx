@@ -1,6 +1,6 @@
 import { withFunctionAliases } from '@/utils/functionAliases';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
@@ -13,6 +13,7 @@ import { OrderCard } from '@/components/OrderCard';
 import { OrderClarificationModal } from '@/components/OrderClarificationModal';
 import { Plus, Search, Filter, FileText, Archive, ArchiveRestore, X, Layers, ChevronDown, ChevronRight, MessageSquareWarning } from 'lucide-react';
 import type { OrderStatus, Order } from '@/hooks/useOrders';
+import { ORDERS_PAGE_SIZE, type OrderVisibility } from '@/contexts/OrdersContext';
 
 export default function Orders() {
   const { user, profile: authProfile } = useAuth();
@@ -23,7 +24,7 @@ export default function Orders() {
   const isKommandant = effectiveIsKommandant || effectiveIsKdtStv;
   const isBereichsleiter = effectiveIsBereichsleiter;
   const profile = isSimulationActive ? effectiveProfile : authProfile;
-  const { orders, loading, archiveOrder, unarchiveOrder } = useOrders();
+  const { orders, loading, archiveOrder, unarchiveOrder, activeCount, archivedCount, queryOrders, countOrders } = useOrders();
   const { allOrdersViewUsers, loading: settingsLoading } = useSettings();
   const { hasModuleAccess } = useModulePermissions();
   const { suppliers } = useSuppliers();
@@ -127,54 +128,131 @@ export default function Orders() {
   // Kommandant, Admin, Kassier dürfen alle sehen + Benutzer in allOrdersViewUsers
   const canViewAllOrders = isAdmin || isKommandant || hasKassierFunction || hasModuleAccess('extra_allorders') || allOrdersViewUsers.includes(currentUserId || '');
 
-  // Filter orders based on user permissions
-  const visibleOrders = canViewAllOrders ?
-  orders :
-  hasKommandomitgliedFunction ?
-  // Kommandomitglieder: Eigene + Bestellungen zur Abstimmung
-  orders.filter((order) =>
-  order.created_by === currentUserId ||
-  order.requires_kommandomitglied_approval &&
-  !order.kommandomitglied_approved_at &&
-  order.status !== 'entwurf' &&
-  order.status !== 'abgeschlossen'
-  ) :
-  isBereichsleiter ?
-  orders.filter((order) => {
-    // Eigene Bestellungen (inkl. Entwürfe)
-    if (order.created_by === currentUserId) {
-      return ['entwurf', 'eingereicht', 'ausstehend_bereichsleitung', 'ausstehend_kommandant', 'freigegeben_bereichsleitung', 'freigegeben_kommandant', 'genehmigt', 'abgelehnt', 'abgeschlossen'].includes(order.status);
+  // Sichtbarkeitskreis für serverseitige Abfragen (gleiche Regeln wie die Anzeige)
+  const visibility: OrderVisibility = useMemo(() => {
+    if (canViewAllOrders) return { kind: 'all' };
+    if (hasKommandomitgliedFunction) return { kind: 'kommandomitglied', userId: currentUserId || '' };
+    if (isBereichsleiter) return { kind: 'bereichsleiter', userId: currentUserId || '' };
+    return { kind: 'own', userId: currentUserId || '' };
+  }, [canViewAllOrders, hasKommandomitgliedFunction, isBereichsleiter, currentUserId]);
+
+  // Clientseitige Sichtbarkeitsprüfung (wie bisher)
+  const isVisibleOrder = (order: Order): boolean => {
+    if (canViewAllOrders) return true;
+    if (hasKommandomitgliedFunction) {
+      return order.created_by === currentUserId ||
+      order.requires_kommandomitglied_approval &&
+      !order.kommandomitglied_approved_at &&
+      order.status !== 'entwurf' &&
+      order.status !== 'abgeschlossen';
     }
-    // Als Bereichsleiter zugewiesene Bestellungen (ohne Entwürfe)
-    if (order.bereichsleiter_id === currentUserId) {
-      return ['eingereicht', 'ausstehend_bereichsleitung', 'ausstehend_kommandant', 'freigegeben_bereichsleitung', 'freigegeben_kommandant', 'genehmigt', 'abgelehnt', 'abgeschlossen'].includes(order.status);
+    if (isBereichsleiter) {
+      if (order.created_by === currentUserId) {
+        return ['entwurf', 'eingereicht', 'ausstehend_bereichsleitung', 'ausstehend_kommandant', 'freigegeben_bereichsleitung', 'freigegeben_kommandant', 'genehmigt', 'abgelehnt', 'abgeschlossen'].includes(order.status);
+      }
+      if (order.bereichsleiter_id === currentUserId) {
+        return ['eingereicht', 'ausstehend_bereichsleitung', 'ausstehend_kommandant', 'freigegeben_bereichsleitung', 'freigegeben_kommandant', 'genehmigt', 'abgelehnt', 'abgeschlossen'].includes(order.status);
+      }
+      return false;
     }
-    return false;
-  }) :
-  orders.filter((order) =>
-  order.created_by === currentUserId &&
-  ['entwurf', 'eingereicht', 'ausstehend_bereichsleitung', 'ausstehend_kommandant', 'ausstehend_kommandomitglieder', 'freigegeben_bereichsleitung', 'freigegeben_kommandant', 'genehmigt', 'abgelehnt', 'abgeschlossen'].includes(order.status)
-  );
+    return order.created_by === currentUserId &&
+    ['entwurf', 'eingereicht', 'ausstehend_bereichsleitung', 'ausstehend_kommandant', 'ausstehend_kommandomitglieder', 'freigegeben_bereichsleitung', 'freigegeben_kommandant', 'genehmigt', 'abgelehnt', 'abgeschlossen'].includes(order.status);
+  };
 
-  // Nicht-archivierte Bestellungen (auch abgeschlossene ausschließen)
-  const activeOrders = visibleOrders.filter((order) => !order.is_archived && order.status !== 'abgeschlossen');
+  // Aktive Bestellungen (nicht archiviert, nicht abgeschlossen) – vollständig aus dem Kontext
+  const visibleActiveOrders = orders.filter((order) => !order.is_archived && order.status !== 'abgeschlossen' && isVisibleOrder(order));
 
-  // Archivierte Bestellungen (inkl. abgeschlossene)
-  const archivedOrders = visibleOrders.filter((order) => order.is_archived || order.status === 'abgeschlossen');
+  // Suche/Statusfilter: serverseitig über alle Bestellungen (aktiv und Archiv)
+  const serverMode = search.trim().length > 0 || statusFilter !== 'all';
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
-  const filteredOrders = activeOrders.filter((order) => {
-    const matchesSearch = order.title.toLowerCase().includes(search.toLowerCase()) ||
-    order.description?.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const [serverActive, setServerActive] = useState<Order[]>([]);
+  const [serverActiveOffset, setServerActiveOffset] = useState(0);
+  const [serverActiveMore, setServerActiveMore] = useState(false);
+  const [serverActiveLoading, setServerActiveLoading] = useState(false);
 
-  const filteredArchivedOrders = archivedOrders.filter((order) => {
-    const matchesSearch = order.title.toLowerCase().includes(search.toLowerCase()) ||
-    order.description?.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const [archiveRows, setArchiveRows] = useState<Order[]>([]);
+  const [archiveOffset, setArchiveOffset] = useState(0);
+  const [archiveMore, setArchiveMore] = useState(false);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+
+  // Zähler direkt aus der Datenbank (mit Suche/Filter und Sichtbarkeitskreis)
+  const [dbActiveCount, setDbActiveCount] = useState(activeCount);
+  const [dbArchiveCount, setDbArchiveCount] = useState(archivedCount);
+  useEffect(() => { setDbActiveCount(activeCount); }, [activeCount]);
+  useEffect(() => { setDbArchiveCount(archivedCount); }, [archivedCount]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [a, b] = await Promise.all([
+        countOrders({ scope: 'active', search: debouncedSearch, status: statusFilter, visibility }),
+        countOrders({ scope: 'archive', search: debouncedSearch, status: statusFilter, visibility }),
+      ]);
+      if (!cancelled) { setDbActiveCount(a); setDbArchiveCount(b); }
+    })();
+    return () => { cancelled = true; };
+  }, [debouncedSearch, statusFilter, visibility, countOrders]);
+
+  // Aktive Bestellungen serverseitig suchen/filtern
+  useEffect(() => {
+    let cancelled = false;
+    if (!serverMode) {
+      setServerActive([]); setServerActiveOffset(0); setServerActiveMore(false); setServerActiveLoading(false);
+      return;
+    }
+    setServerActiveLoading(true);
+    (async () => {
+      const { rows } = await queryOrders({ scope: 'active', search: debouncedSearch, status: statusFilter, visibility, from: 0, to: ORDERS_PAGE_SIZE - 1 });
+      if (cancelled) return;
+      setServerActive(rows.filter(isVisibleOrder));
+      setServerActiveOffset(rows.length);
+      setServerActiveMore(rows.length === ORDERS_PAGE_SIZE);
+      setServerActiveLoading(false);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverMode, debouncedSearch, statusFilter, visibility, queryOrders]);
+
+  // Archiv erst beim Öffnen laden (seitenweise, mit Suche/Filter)
+  useEffect(() => {
+    let cancelled = false;
+    if (!showArchive) return;
+    setArchiveLoading(true);
+    (async () => {
+      const { rows } = await queryOrders({ scope: 'archive', search: debouncedSearch, status: statusFilter, visibility, from: 0, to: ORDERS_PAGE_SIZE - 1 });
+      if (cancelled) return;
+      setArchiveRows(rows.filter(isVisibleOrder));
+      setArchiveOffset(rows.length);
+      setArchiveMore(rows.length === ORDERS_PAGE_SIZE);
+      setArchiveLoading(false);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showArchive, debouncedSearch, statusFilter, visibility, queryOrders]);
+
+  const loadMoreActive = async () => {
+    setServerActiveLoading(true);
+    const { rows } = await queryOrders({ scope: 'active', search: debouncedSearch, status: statusFilter, visibility, from: serverActiveOffset, to: serverActiveOffset + ORDERS_PAGE_SIZE - 1 });
+    setServerActive((prev) => [...prev, ...rows.filter(isVisibleOrder)]);
+    setServerActiveOffset((o) => o + rows.length);
+    setServerActiveMore(rows.length === ORDERS_PAGE_SIZE);
+    setServerActiveLoading(false);
+  };
+
+  const loadMoreArchive = async () => {
+    setArchiveLoading(true);
+    const { rows } = await queryOrders({ scope: 'archive', search: debouncedSearch, status: statusFilter, visibility, from: archiveOffset, to: archiveOffset + ORDERS_PAGE_SIZE - 1 });
+    setArchiveRows((prev) => [...prev, ...rows.filter(isVisibleOrder)]);
+    setArchiveOffset((o) => o + rows.length);
+    setArchiveMore(rows.length === ORDERS_PAGE_SIZE);
+    setArchiveLoading(false);
+  };
+
+  const filteredOrders = serverMode ? serverActive : visibleActiveOrders;
 
   const statusOptions: {value: OrderStatus | 'all';label: string;}[] = [
   { value: 'all', label: 'Alle Status' },
@@ -236,7 +314,7 @@ export default function Orders() {
             </div>
             <div data-ev-id="ev_21c693546d">
               <h1 data-ev-id="ev_3d1948305f" className="text-xl font-bold">Bestellungen</h1>
-              <p data-ev-id="ev_8d3cbc1766" className="text-sm text-primary-foreground/80">{filteredOrders.length} aktive Bestellungen</p>
+              <p data-ev-id="ev_8d3cbc1766" className="text-sm text-primary-foreground/80">{dbActiveCount} aktive Bestellungen</p>
             </div>
           </div>
           <Link data-ev-id="ev_ef1abd87c8"
@@ -285,11 +363,15 @@ export default function Orders() {
           <FileText className="w-4 h-4 text-muted-foreground" />
           <h2 data-ev-id="ev_dfec348b54" className="font-medium text-sm text-foreground">Alle Bestellungen</h2>
           <span data-ev-id="ev_6a9fd054b4" className="ml-auto text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">
-            {filteredOrders.length}
+            {dbActiveCount}
           </span>
         </div>
         <div data-ev-id="ev_f4fa909456" className="p-4">
-          {filteredOrders.length === 0 ?
+          {serverMode && serverActiveLoading && filteredOrders.length === 0 ?
+          <div data-ev-id="ev_active_loading" className="flex items-center justify-center py-12">
+              <div data-ev-id="ev_active_spinner" className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+            </div> :
+          filteredOrders.length === 0 ?
           <div data-ev-id="ev_f365a6ce4f" className="text-center py-12 text-muted-foreground">
               <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
               <p data-ev-id="ev_02375317ef">Keine Bestellungen gefunden</p>
@@ -345,6 +427,18 @@ export default function Orders() {
         </div>
       </div>
       
+      {/* Mehr laden für serverseitige Suche/Filter in den aktiven Bestellungen */}
+      {serverMode && serverActiveMore &&
+      <div data-ev-id="ev_active_more_wrap" className="flex justify-center mt-4">
+          <button data-ev-id="ev_active_more"
+        onClick={loadMoreActive}
+        disabled={serverActiveLoading}
+        className="px-4 py-2 text-sm font-medium rounded-lg border border-border bg-background hover:bg-muted transition-colors disabled:opacity-50">
+            {serverActiveLoading ? 'Lädt …' : 'Mehr laden'}
+          </button>
+        </div>
+      }
+
       {/* Archiv Section */}
       <div data-ev-id="ev_98c7066154" className="mt-6">
         <div data-ev-id="ev_15c180579b" className="bg-card rounded-xl border border-border overflow-hidden">
@@ -356,20 +450,24 @@ export default function Orders() {
             <Archive className="w-4 h-4 text-muted-foreground" />
             <span data-ev-id="ev_c05475ef18" className="font-medium text-sm text-foreground">Archiv</span>
             <span data-ev-id="ev_ffe089e164" className="ml-auto text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full font-medium">
-              {filteredArchivedOrders.length}
+              {dbArchiveCount}
             </span>
           </button>
           
           {showArchive &&
           <div data-ev-id="ev_650fdeda1f" className="p-4">
-              {filteredArchivedOrders.length === 0 ?
+              {archiveLoading && archiveRows.length === 0 ?
+            <div data-ev-id="ev_archive_loading" className="flex items-center justify-center py-12">
+                  <div data-ev-id="ev_archive_spinner" className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+                </div> :
+            archiveRows.length === 0 ?
             <div data-ev-id="ev_03b34b0c09" className="text-center py-12 text-muted-foreground">
                   <Archive className="w-12 h-12 mx-auto mb-4 opacity-50" />
                   <p data-ev-id="ev_d28928c910">Keine archivierten Bestellungen</p>
                 </div> :
 
             <div data-ev-id="ev_77228c4462" className="flex flex-col gap-3">
-                  {filteredArchivedOrders.map((order) =>
+                  {archiveRows.map((order) =>
               <div data-ev-id="ev_ba14e1248c" key={order.id} className="rounded-lg overflow-hidden">
                       <OrderCard order={order} voteSummary={voteSummaries[order.id]} />
                       {canMarkOrder(order) &&
@@ -392,6 +490,16 @@ export default function Orders() {
                 }
                     </div>
               )}
+                  {archiveMore &&
+              <div data-ev-id="ev_archive_more_wrap" className="flex justify-center pt-2">
+                      <button data-ev-id="ev_archive_more"
+                onClick={loadMoreArchive}
+                disabled={archiveLoading}
+                className="px-4 py-2 text-sm font-medium rounded-lg border border-border bg-background hover:bg-muted transition-colors disabled:opacity-50">
+                        {archiveLoading ? 'Lädt …' : 'Mehr laden'}
+                      </button>
+                    </div>
+              }
                 </div>
             }
             </div>

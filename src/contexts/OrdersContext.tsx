@@ -7,8 +7,8 @@ export type OrderStatus =
   | 'entwurf'
   | 'eingereicht' 
   | 'ausstehend_bereichsleitung' 
-  | 'ausstehend_kommandant'
-  | 'ausstehend_kommandomitglieder'
+  | 'ausstehend_kommandant' 
+  | 'ausstehend_kommandomitglieder' 
   | 'freigegeben_bereichsleitung'
   | 'freigegeben_kommandant'
   | 'genehmigt' 
@@ -89,23 +89,85 @@ export interface OrderHistory {
   performer?: { full_name: string; email: string };
 }
 
+/** Sichtbarkeitskreis für serverseitige Abfragen (entspricht der Filterung in der Oberfläche) */
+export type OrderVisibility =
+  | { kind: 'all' }
+  | { kind: 'kommandomitglied'; userId: string }
+  | { kind: 'bereichsleiter'; userId: string }
+  | { kind: 'own'; userId: string };
+
+export type OrderScope = 'active' | 'archive' | 'all';
+
+export interface OrderQueryParams {
+  scope: OrderScope;
+  search?: string;
+  status?: OrderStatus | 'all';
+  visibility: OrderVisibility;
+  from?: number;
+  to?: number;
+}
+
 interface OrdersContextType {
+  /** Aktive Bestellungen (nicht archiviert, nicht abgeschlossen) – immer vollständig geladen */
   orders: Order[];
   loading: boolean;
-  fetchOrders: () => Promise<void>;
+  fetchOrders: (force?: boolean) => Promise<void>;
+  activeCount: number;
+  archivedCount: number;
+  queryOrders: (params: OrderQueryParams) => Promise<{ rows: Order[]; count: number }>;
+  countOrders: (params: Omit<OrderQueryParams, 'from' | 'to'>) => Promise<number>;
 }
 
 const OrdersContext = createContext<OrdersContextType | undefined>(undefined);
 
-// Performance: Limit für geladene Bestellungen
-const ORDERS_LIMIT = 200;
 // Minimum Zeit zwischen Refetches (in ms)
 const REFETCH_THROTTLE_MS = 30000;
+// Supabase liefert pro Abfrage höchstens 1000 Zeilen – aktive Bestellungen werden in Blöcken geladen
+const FETCH_CHUNK = 1000;
+// Seitengröße für Archiv und serverseitige Suche
+export const ORDERS_PAGE_SIZE = 50;
+
+const ORDER_SELECT = `
+  *,
+  creator:profiles!orders_created_by_fkey(full_name, email),
+  supplier:suppliers(name, minimum_order_value, order_days)
+`;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyScope(q: any, scope: OrderScope) {
+  if (scope === 'active') return q.eq('is_archived', false).neq('status', 'abgeschlossen');
+  if (scope === 'archive') return q.or('is_archived.eq.true,status.eq.abgeschlossen');
+  return q;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyVisibility(q: any, visibility: OrderVisibility) {
+  if (visibility.kind === 'kommandomitglied') {
+    return q.or(
+      `created_by.eq.${visibility.userId},and(requires_kommandomitglied_approval.eq.true,kommandomitglied_approved_at.is.null,status.neq.entwurf,status.neq.abgeschlossen)`
+    );
+  }
+  if (visibility.kind === 'bereichsleiter') {
+    return q.or(`created_by.eq.${visibility.userId},bereichsleiter_id.eq.${visibility.userId}`);
+  }
+  if (visibility.kind === 'own') return q.eq('created_by', visibility.userId);
+  return q;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applySearchAndStatus(q: any, search?: string, status?: OrderStatus | 'all') {
+  const term = (search || '').trim().replace(/[,()]/g, ' ');
+  if (term) q = q.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
+  if (status && status !== 'all') q = q.eq('status', status);
+  return q;
+}
 
 export function OrdersProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastFetchTime, setLastFetchTime] = useState<number>(0);
+  const [activeCount, setActiveCount] = useState(0);
+  const [archivedCount, setArchivedCount] = useState(0);
   const { user, profile, loading: authLoading } = useAuth();
 
   // Check for orders that need escalation - nur für Admins/Kommandant/Bereichsleiter
@@ -133,7 +195,6 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
 
   const fetchOrders = useCallback(async (force = false) => {
     if (!supabase || !user) {
-      console.log('[OrdersContext] Skipping fetch - no supabase or user', { hasSupabase: !!supabase, hasUser: !!user });
       setLoading(false);
       return;
     }
@@ -141,11 +202,9 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     // Throttle: Skip wenn letzter Fetch zu kürzlich war (außer force=true)
     const now = Date.now();
     if (!force && lastFetchTime > 0 && (now - lastFetchTime) < REFETCH_THROTTLE_MS) {
-      console.log('[OrdersContext] Skipping fetch - throttled');
       return;
     }
     
-    console.log('[OrdersContext] Fetching orders for user:', user.id);
     setLastFetchTime(now);
     
     // Check for escalations nur beim ersten Laden oder wenn force
@@ -153,35 +212,81 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       await checkEscalation();
     }
     
-    // Alle Bestellungen laden (Filterung erfolgt im Frontend)
-    const { data, error } = await supabase
-      .from('orders')
-      .select(`
-        *,
-        creator:profiles!orders_created_by_fkey(full_name, email),
-        supplier:suppliers(name, minimum_order_value, order_days)
-      `)
-      .order('created_at', { ascending: false })
-      .limit(ORDERS_LIMIT);
-    
-    if (error) {
-      console.error('[OrdersContext] Error fetching orders:', error);
-    } else {
-      console.log('[OrdersContext] Fetched orders:', data?.length || 0);
+    // Aktive Bestellungen vollständig laden (in 1000er-Blöcken wegen Supabase-Zeilenlimit)
+    const all: Order[] = [];
+    let from = 0;
+    let failed = false;
+    for (;;) {
+      const { data, error } = await supabase
+        .from('orders')
+        .select(ORDER_SELECT)
+        .eq('is_archived', false)
+        .neq('status', 'abgeschlossen')
+        .order('created_at', { ascending: false })
+        .range(from, from + FETCH_CHUNK - 1);
+      if (error) {
+        console.error('[OrdersContext] Error fetching orders:', error);
+        failed = true;
+        break;
+      }
+      const chunk = (data as Order[]) ?? [];
+      all.push(...chunk);
+      if (chunk.length < FETCH_CHUNK) break;
+      from += FETCH_CHUNK;
     }
-    
-    setOrders((data as Order[]) ?? []);
+    if (!failed) setOrders(all);
+
+    // Zähler direkt aus der Datenbank
+    const [activeRes, archivedRes] = await Promise.all([
+      supabase.from('orders').select('id', { count: 'exact', head: true }).eq('is_archived', false).neq('status', 'abgeschlossen'),
+      supabase.from('orders').select('id', { count: 'exact', head: true }).or('is_archived.eq.true,status.eq.abgeschlossen'),
+    ]);
+    if (!activeRes.error) setActiveCount(activeRes.count ?? 0);
+    if (!archivedRes.error) setArchivedCount(archivedRes.count ?? 0);
+
     setLoading(false);
   }, [checkEscalation, user, lastFetchTime, orders.length]);
+
+  const queryOrders = useCallback(async (params: OrderQueryParams) => {
+    if (!supabase) return { rows: [], count: 0 };
+    const from = params.from ?? 0;
+    const to = params.to ?? from + ORDERS_PAGE_SIZE - 1;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let q: any = supabase.from('orders').select(ORDER_SELECT, { count: 'exact' });
+    q = applyScope(q, params.scope);
+    q = applyVisibility(q, params.visibility);
+    q = applySearchAndStatus(q, params.search, params.status);
+    const { data, error, count } = await q.order('created_at', { ascending: false }).range(from, to);
+    if (error) {
+      console.error('[OrdersContext] Error querying orders:', error);
+      return { rows: [], count: 0 };
+    }
+    return { rows: (data as Order[]) ?? [], count: count ?? 0 };
+  }, []);
+
+  const countOrders = useCallback(async (params: Omit<OrderQueryParams, 'from' | 'to'>) => {
+    if (!supabase) return 0;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let q: any = supabase.from('orders').select('id', { count: 'exact', head: true });
+    q = applyScope(q, params.scope);
+    q = applyVisibility(q, params.visibility);
+    q = applySearchAndStatus(q, params.search, params.status);
+    const { count, error } = await q;
+    if (error) {
+      console.error('[OrdersContext] Error counting orders:', error);
+      return 0;
+    }
+    return count ?? 0;
+  }, []);
 
   useEffect(() => {
     // Warte auf Authentifizierung bevor Bestellungen geladen werden
     if (!authLoading && user) {
-      console.log('[OrdersContext] Auth ready, fetching orders');
       fetchOrders();
     } else if (!authLoading && !user) {
-      console.log('[OrdersContext] No user, clearing orders');
       setOrders([]);
+      setActiveCount(0);
+      setArchivedCount(0);
       setLoading(false);
     }
   }, [fetchOrders, authLoading, user]);
@@ -190,7 +295,6 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && user) {
-        // Throttle ist bereits in fetchOrders eingebaut
         fetchOrders();
       }
     };
@@ -207,7 +311,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const isLoading = authLoading || loading;
 
   return (
-    <OrdersContext.Provider value={{ orders, loading: isLoading, fetchOrders }}>
+    <OrdersContext.Provider value={{ orders, loading: isLoading, fetchOrders, activeCount, archivedCount, queryOrders, countOrders }}>
       {children}
     </OrdersContext.Provider>
   );

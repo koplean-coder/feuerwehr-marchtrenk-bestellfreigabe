@@ -551,11 +551,22 @@ export function useMeetingDetail(meetingId: string | undefined) {
       }> = [];
       
       try {
-        // Query all orders and filter in JS (avoids RLS/column issues)
-        const { data, error: ordersError } = await supabase
-          .from('orders')
-          .select('*')
-          .order('created_at', { ascending: false });
+        // Nur Bestellungen mit Kommandoabstimmung laden (in 1000er-Blöcken wegen Supabase-Zeilenlimit)
+        const allOrderRows: Record<string, unknown>[] = [];
+        let ordersError: unknown = null;
+        for (let from = 0; ; from += 1000) {
+          const { data: chunk, error: chunkError } = await supabase
+            .from('orders')
+            .select('*')
+            .eq('requires_kommandomitglied_approval', true)
+            .order('created_at', { ascending: false })
+            .range(from, from + 999);
+          if (chunkError) { ordersError = chunkError; break; }
+          const rows = (chunk ?? []) as Record<string, unknown>[];
+          allOrderRows.push(...rows);
+          if (rows.length < 1000) break;
+        }
+        const data = allOrderRows;
         
         if (!ordersError && data) {
           // Filter to only orders requiring kommandomitglied approval
