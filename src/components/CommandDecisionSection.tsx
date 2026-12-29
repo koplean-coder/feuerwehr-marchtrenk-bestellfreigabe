@@ -750,6 +750,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                       value={item.titel || ''}
                       maxLength={120}
                       onChange={(e) => handleUpdateItemTitel(index, e.target.value)}
+                      onFocus={() => setVorschauPunkt(index)}
                       className="mb-2 w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-medium"
                       placeholder={formItems.length === 1 && formTitle ? `Titel * (sonst: ${formTitle})` : 'Titel des Kommandobeschlusses *'} />
                           <label data-ev-id="ev_b8ea2c2aa4" className="mb-2 flex items-start gap-2 rounded-lg border border-slate-200 dark:border-slate-600 p-2 cursor-pointer">
@@ -769,6 +770,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                                 <select data-ev-id="ev_db3f9dbbb3"
                           value={item.vorlage_formel || ''}
                           onChange={(e) => handleUpdateItemFlag(index, 'vorlage_formel', e.target.value)}
+                          onFocus={() => setVorschauPunkt(index)}
                           className="w-full px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100">
                                   <option data-ev-id="ev_871c9b78d2" value="">Standard: Das Kommando möge beschließen,</option>
                                   {decisionTextTemplates.map((t, ti) => <option data-ev-id="ev_efccfde5b0" key={ti} value={t}>{t}</option>)}
@@ -777,6 +779,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                               <textarea data-ev-id="ev_064c99c5b6"
                           value={item.description}
                           onChange={(e) => handleUpdateItemForm(index, e.target.value)}
+                          onFocus={() => setVorschauPunkt(index)}
                           rows={3}
                           className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
                           placeholder="Beschreiben Sie den Beschluss..." />
@@ -788,6 +791,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                       <textarea data-ev-id="ev_064c99c5b6"
                           value={item.description}
                           onChange={(e) => handleUpdateItemForm(index, e.target.value)}
+                          onFocus={() => setVorschauPunkt(index)}
                           rows={3}
                           className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
                           placeholder="Antwort / Stellungnahme..." />
