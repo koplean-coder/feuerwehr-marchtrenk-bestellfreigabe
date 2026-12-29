@@ -10,7 +10,8 @@ import { useSuppliers } from '@/hooks/useSuppliers';
 import { useOrderVotesSummary } from '@/hooks/useOrderVotesSummary';
 import { Layout } from '@/components/Layout';
 import { OrderCard } from '@/components/OrderCard';
-import { Plus, Search, Filter, FileText, Archive, ArchiveRestore, X, Layers, ChevronDown, ChevronRight } from 'lucide-react';
+import { OrderClarificationModal } from '@/components/OrderClarificationModal';
+import { Plus, Search, Filter, FileText, Archive, ArchiveRestore, X, Layers, ChevronDown, ChevronRight, MessageSquareWarning } from 'lucide-react';
 import type { OrderStatus, Order } from '@/hooks/useOrders';
 
 export default function Orders() {
@@ -72,6 +73,7 @@ export default function Orders() {
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
   const [processingOrders, setProcessingOrders] = useState<Set<string>>(new Set());
   const [showArchive, setShowArchive] = useState(false);
+  const [klaerungOrder, setKlaerungOrder] = useState<Order | null>(null);
 
 
 
@@ -315,6 +317,24 @@ export default function Orders() {
                   }
                 }} />
 
+                  {/* Klärung ausständig – nur Kommandant, Kdt-Stv, Admin, nur bei Warten auf KDT */}
+                  {(isAdmin || isKommandant) && order.status === 'ausstehend_kommandant' &&
+              <div data-ev-id="ev_klaerung_bar" className="flex flex-wrap items-center gap-2 px-4 py-2 border-t border-border bg-amber-50/50 dark:bg-amber-900/10">
+                      <div data-ev-id="ev_klaerung_bar_spacer" className="flex-1" />
+                      <button data-ev-id={`ev_klaerung_btn_${order.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setKlaerungOrder(order);
+                }}
+                className="px-3 py-1.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors flex items-center gap-1.5"
+                title="Klärung ausständig">
+                        <MessageSquareWarning className="w-4 h-4" />
+                        Klärung ausständig
+                      </button>
+                    </div>
+              }
+
                   {/* Action buttons for archiving - only for genehmigt, freigegeben_kommandant or abgelehnt */}
                   {canMarkOrder(order) && (order.status === 'genehmigt' || order.status === 'freigegeben_kommandant' || order.status === 'abgelehnt') &&
               <div data-ev-id="ev_4c95438ece" className="flex flex-wrap items-center gap-2 px-4 py-2 border-t border-border bg-muted/30">
@@ -396,6 +416,13 @@ export default function Orders() {
         </div>
       </div>
       
+      {klaerungOrder &&
+      <OrderClarificationModal
+        orderId={klaerungOrder.id}
+        orderTitle={klaerungOrder.title}
+        onClose={() => setKlaerungOrder(null)} />
+      }
+
       {/* Sammelbestellung-Info Modal */}
       {collectiveOrderInfo &&
       <div data-ev-id="ev_869bf39df9" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">

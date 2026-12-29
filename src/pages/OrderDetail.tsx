@@ -72,7 +72,7 @@ export default function OrderDetail() {
   const isBereichsleiter = effectiveIsBereichsleiter;
   const currentUserId = effectiveUserId;
   const { history, loading: historyLoading } = useOrderHistory(id || '');
-  const { entries: klaerungEntries, addEntry: addKlaerungEntry } = useOrderClarifications(id);
+  const { entries: klaerungEntries, refresh: refreshKlaerung } = useOrderClarifications(id);
   const { suppliers } = useSuppliers();
   const { profiles } = useProfiles();
   const { functions } = useFunctions();
@@ -1015,10 +1015,10 @@ export default function OrderDetail() {
         {/* Reject Modal */}
         {showKlaerungModal &&
         <OrderClarificationModal
+          orderId={order.id}
           orderTitle={order.title}
-          entries={klaerungEntries}
-          onAdd={addKlaerungEntry}
-          onClose={() => setShowKlaerungModal(false)} />
+          onClose={() => setShowKlaerungModal(false)}
+          onChanged={refreshKlaerung} />
         }
 
         {showRejectModal &&

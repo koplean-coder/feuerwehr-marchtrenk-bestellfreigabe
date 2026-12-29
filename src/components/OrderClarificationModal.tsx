@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { X, MessageSquareWarning, Send } from 'lucide-react';
-import type { OrderClarification } from '@/hooks/useOrderClarifications';
+import { useOrderClarifications } from '@/hooks/useOrderClarifications';
 
 interface OrderClarificationModalProps {
+  orderId: string;
   orderTitle: string;
-  entries: OrderClarification[];
-  onAdd: (note: string) => Promise<{ error: Error | null }>;
   onClose: () => void;
+  onChanged?: () => void;
 }
 
 const fmt = (d: string) =>
   new Date(d).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-export function OrderClarificationModal({ orderTitle, entries, onAdd, onClose }: OrderClarificationModalProps) {
+export function OrderClarificationModal({ orderId, orderTitle, onClose, onChanged }: OrderClarificationModalProps) {
+  const { entries, addEntry } = useOrderClarifications(orderId);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -21,14 +22,15 @@ export function OrderClarificationModal({ orderTitle, entries, onAdd, onClose }:
     if (!note.trim()) { setError('Bitte beschreiben, was zu klären ist.'); return; }
     setSaving(true);
     setError('');
-    const res = await onAdd(note);
+    const res = await addEntry(note);
     setSaving(false);
     if (res.error) { setError(`Speichern fehlgeschlagen: ${res.error.message}`); return; }
     setNote('');
+    onChanged?.();
   };
 
   return (
-    <div data-ev-id="ev_klaerung_modal" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+    <div data-ev-id="ev_klaerung_modal" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={(e) => e.stopPropagation()}>
       <div data-ev-id="ev_klaerung_box" className="bg-card rounded-xl border border-border p-6 w-full max-w-lg max-h-[85vh] flex flex-col">
         <div data-ev-id="ev_klaerung_head" className="flex items-start justify-between gap-3 mb-4">
           <div data-ev-id="ev_klaerung_head_text" className="flex items-center gap-3">
