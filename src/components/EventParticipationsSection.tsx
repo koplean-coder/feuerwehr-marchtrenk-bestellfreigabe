@@ -132,7 +132,8 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const isKassier = effectiveHasKassierFunction || profileFunctionsLower.includes('kassier');
   const isSchriftfuehrer = profileFunctionsLower.includes('schriftfuehrer');
 
-  const canApprove = effectiveIsKommandant || effectiveIsAdmin;
+  const isKdtStv = profileFunctionsLower.some((f) => ['kdt_stellvertreter', 'kommandant_stv', 'kommandant_stellvertreter'].includes(String(f).toLowerCase()));
+  const canApprove = effectiveIsKommandant || effectiveIsAdmin || isKdtStv;
   // Verpflegungsgeld darf zusaetzlich der Kassier genehmigen/ablehnen
   const canApproveVerpflegung = canApprove || isKassier;
   const canDelete = effectiveIsAdmin;

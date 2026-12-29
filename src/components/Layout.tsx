@@ -285,7 +285,7 @@ export function Layout({ children }: LayoutProps) {
     navItems.push({ path: '/anleitung', label: 'Anleitung', icon: BookOpen, category: 'system' });
 
     // Dokumentation (PDF-Export) für Admin, Kommandant und Kassier (mit Simulation)
-    if (effectiveIsAdmin || effectiveIsKommandant || isKassier) {
+    if (effectiveIsAdmin || effectiveIsKommandant || isKassier || isKdtStellvertreter) {
       navItems.push({ path: '/dokumentation', label: 'Dokumentation', icon: FileText, category: 'system' });
     }
   }

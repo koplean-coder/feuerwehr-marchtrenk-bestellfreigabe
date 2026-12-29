@@ -93,7 +93,7 @@ export function RouteGuard({ module, children }: { module: GuardKey; children: R
     else if (module === 'benutzer') allowed = canManageUsers;
     else if (module === 'einstellungen') allowed = canAccessSettings || canAdminRentalItems;
     else if (module === 'online') allowed = hasModuleAccess('extra_online');
-    else if (module === 'dokumentation') allowed = effectiveIsAdmin || effectiveIsKommandant || isKassier;
+    else if (module === 'dokumentation') allowed = effectiveIsAdmin || effectiveIsKommandant || isKassier || isKdtStv;
     else if (key) allowed = hasModuleAccess(key);
   } else {
     switch (module) {
@@ -107,7 +107,7 @@ export function RouteGuard({ module, children }: { module: GuardKey; children: R
       case 'einstellungen': allowed = canAccessSettings || canAdminRentalItems; break;
       case 'ideen': allowed = canViewIdeasPool; break;
       case 'online': allowed = hasModuleAccess('extra_online') || effectiveIsAdmin || effectiveIsKommandant; break;
-      case 'dokumentation': allowed = effectiveIsAdmin || effectiveIsKommandant || isKassier; break;
+      case 'dokumentation': allowed = effectiveIsAdmin || effectiveIsKommandant || isKassier || isKdtStv; break;
     }
   }
 
