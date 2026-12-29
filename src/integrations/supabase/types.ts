@@ -2302,6 +2302,42 @@ export type Database = {
           },
         ]
       }
+      order_clarifications: {
+        Row: {
+          author_name: string
+          created_at: string
+          created_by: string
+          id: string
+          note: string
+          order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_name?: string
+          created_at?: string
+          created_by: string
+          id?: string
+          note: string
+          order_id: string
+        }
+        Update: {
+          author_name?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          note?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_clarifications_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_history: {
         Row: {
           action: string
@@ -4396,6 +4432,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      ist_kdt_stv_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       ist_kommandant_oder_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean

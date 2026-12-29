@@ -17,6 +17,8 @@ import { FileUpload, UploadedFile } from '@/components/FileUpload';
 import { SupplierSelect } from '@/components/SupplierSelect';
 import { KommandomitgliedVoting } from '@/components/KommandomitgliedVoting';
 import { EscalationExtensionModal } from '@/components/EscalationExtensionModal';
+import { OrderClarificationModal } from '@/components/OrderClarificationModal';
+import { useOrderClarifications } from '@/hooks/useOrderClarifications';
 import { EscalationCountdown } from '@/components/EscalationCountdown';
 import { generateOrderPdf } from '@/utils/generateOrderPdf';
 import {
@@ -45,7 +47,8 @@ import {
   Printer,
   Layers,
   Settings,
-  ChevronDown } from
+  ChevronDown,
+  MessageSquareWarning } from
 'lucide-react';
 import { Link } from 'react-router';
 
@@ -69,6 +72,7 @@ export default function OrderDetail() {
   const isBereichsleiter = effectiveIsBereichsleiter;
   const currentUserId = effectiveUserId;
   const { history, loading: historyLoading } = useOrderHistory(id || '');
+  const { entries: klaerungEntries, addEntry: addKlaerungEntry } = useOrderClarifications(id);
   const { suppliers } = useSuppliers();
   const { profiles } = useProfiles();
   const { functions } = useFunctions();
@@ -78,6 +82,7 @@ export default function OrderDetail() {
   const { pdfBackgroundUrl, pdfBackgroundOpacity, escalationTimeoutHours } = useSettings();
 
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [showKlaerungModal, setShowKlaerungModal] = useState(false);
   const [showApproveModal, setShowApproveModal] = useState(false);
   const [showDirectApproveModal, setShowDirectApproveModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
@@ -315,6 +320,9 @@ export default function OrderDetail() {
   // Nur Kommandant kann Bestellungen auf Entwurf zurücksetzen
   // Nicht für Entwürfe und abgeschlossene Bestellungen
   const canReset = isKommandant && !['entwurf', 'abgeschlossen'].includes(order.status);
+
+  // Klärung ausständig: nur Kommandant, Kdt-Stv und Admin
+  const canKlaerung = isAdmin || isKommandant;
 
   // Admin, Kommandant und Ersteller der Bestellung (Anforderer) können Eskalationsfrist verlängern
   // Nur für eingereichte Bestellungen relevant
@@ -594,6 +602,12 @@ export default function OrderDetail() {
                   </button>
                   }
                 <StatusBadge status={order.status} belowMinOrderValue={isOrderBelowMinOrderValue} />
+                {canKlaerung && order.status === 'ausstehend_kommandant' && klaerungEntries.length > 0 &&
+                <span data-ev-id="ev_klaerung_badge" className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full bg-amber-100 text-amber-800">
+                  <MessageSquareWarning className="w-3.5 h-3.5" />
+                  Klärung ausständig
+                </span>
+                }
               </div>
             </div>
 
@@ -781,6 +795,15 @@ export default function OrderDetail() {
 
                     <CheckCircle className="w-5 h-5" />
                     {canApproveAsBereichsleiter ? 'Freigeben (Bereichsleitung)' : 'Freigeben (Kommandant)'}
+                  </button>
+                }
+                {canKlaerung && order.status === 'ausstehend_kommandant' &&
+                <button data-ev-id="ev_klaerung_open"
+                onClick={() => setShowKlaerungModal(true)}
+                disabled={loading}
+                className="flex items-center gap-2 px-6 py-2.5 bg-amber-600 text-white rounded-lg font-medium hover:bg-amber-700 transition-colors disabled:opacity-50">
+                    <MessageSquareWarning className="w-5 h-5" />
+                    Klärung ausständig{klaerungEntries.length > 0 ? ` (${klaerungEntries.length})` : ''}
                   </button>
                 }
                 {canReject &&
@@ -990,6 +1013,14 @@ export default function OrderDetail() {
         </div>
 
         {/* Reject Modal */}
+        {showKlaerungModal &&
+        <OrderClarificationModal
+          orderTitle={order.title}
+          entries={klaerungEntries}
+          onAdd={addKlaerungEntry}
+          onClose={() => setShowKlaerungModal(false)} />
+        }
+
         {showRejectModal &&
         <div data-ev-id="ev_f4a1810070" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
             <div data-ev-id="ev_d10520fb00" className="bg-card rounded-xl border border-border p-6 w-full max-w-md">

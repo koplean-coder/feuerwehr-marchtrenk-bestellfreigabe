@@ -1,12 +1,3 @@
-
-## Offener Punkt (vom User zurückgestellt, nach Rollen-Tests umsetzen)
-- **Bestellungen: Button „Klärung ausständig“** bei offenen Bestellungen (Status „Warten auf KDT“) neben „Genehmigen“.
-  - Kommandant, Kdt-Stv und Admin können den Status setzen; Bestellung bleibt offen.
-  - Notizfeld: Auslöser schreibt, was zu klären ist; Kommandant, Kdt-Stv und Admin können Einträge ergänzen.
-  - Jeder Eintrag mit Name und Datum/Uhrzeit, vollständiger Verlauf nachvollziehbar.
-  - **Sichtbarkeit strikt nur Kommandant, Kdt-Stv, Admin** – nicht für den Ersteller der Bestellung und keine andere Rolle.
-  - Nach Abschluss der Rollen-Tests beim User an die Umsetzung erinnern.
-
 ## Offener Punkt (zurückgestellt, nach Rollen-/Funktionstests)
 - **Funktionen durchklicken (Browser-Test):** Für Funktionen mit Sonderrechten je ein QA-Testkonto anlegen und die Seiten wirklich durchklicken:
   - Kommandomitglied (Abstimmungen, Umlaufbeschlüsse)
@@ -16,3 +7,11 @@
   - Lieferanten erfassen (Lieferant anlegen/bearbeiten)
   - Modul-Funktion z. B. Gruppenkommandant (Bestellungen, Formulare, Freigaben)
   - Reine Sitzungsfunktionen (Atemschutzwart, Zeugwart, Zugskommandant, Jugendwart) brauchen keinen eigenen Durchklick.
+
+## Offener Punkt (DB-Lücke, noch nicht entschieden)
+- **Insert-Regel für Kommandoabstimmungen (`command_decisions`)** auf Datenbankebene auf denselben Kreis wie im UI einschränken: Kommandomitglied (Funktion), Kommandant, Kdt-Stv, Erweitertes Kommando, Admin. Aktuell erlaubt die Policy mehr Rollen als die Oberfläche.
+
+## Erledigt
+- [x] Bestellungen: Button „Klärung ausständig“ bei Status „Warten auf KDT“ (nur Kommandant, Kdt-Stv, Admin; Notizen mit Name/Datum, Verlauf, strikt nur für diesen Kreis sichtbar)
+- [x] Beschlussregister: „Stornieren“ für Kommandant, Kdt-Stv, Admin mit Pflichtgrund, Verlauf, Wasserzeichen „STORNIERT“ im Dokument; stornierte Einträge unter „Alle Status“ sichtbar
+- [x] Kommandoabstimmung: Vorschau folgt automatisch dem Beschlusspunkt, in dem gerade geschrieben wird
