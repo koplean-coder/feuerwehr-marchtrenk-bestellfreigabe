@@ -271,7 +271,7 @@ export default function Beschluesse() {
       if (statusFilter === 'storniert') {
         if (b.status !== 'storniert' && b.status !== 'gegenstandslos') return false;
       } else if (statusFilter === 'alle') {
-        if (b.status === 'storniert') return false;
+        // Alle Status: stornierte und gegenstandslose Einträge werden mit angezeigt
       } else {
         if (statusFilter === 'gueltig') {
           if (effektiverStatus !== 'genehmigt') return false;
@@ -720,8 +720,9 @@ export default function Beschluesse() {
                       // Ergebnis NUR auf Basis der tatsächlichen Stimmen
                       const jaStimmen = beschluss.abstimmung_ja || 0;
                       const neinStimmen = beschluss.abstimmung_nein || 0;
-                      const isGenehmigt = jaStimmen > neinStimmen;
-                      const isAbgelehnt = neinStimmen > jaStimmen;
+                      const istAbgeschlossen = beschluss.status === 'storniert' || beschluss.status === 'gegenstandslos';
+                      const isGenehmigt = !istAbgeschlossen && jaStimmen > neinStimmen;
+                      const isAbgelehnt = !istAbgeschlossen && neinStimmen > jaStimmen;
 
                       return (
                         <tr
@@ -770,7 +771,7 @@ export default function Beschluesse() {
                             isAbgelehnt ?
                             <span data-ev-id="ev_1e668b9463" className="px-2.5 py-1 text-xs font-medium rounded-full bg-red-100 text-red-700">Abgelehnt</span> :
 
-                            <span data-ev-id="ev_6877257c24" className="px-2.5 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-600">Offen</span>
+                            <span data-ev-id="ev_6877257c24" className="px-2.5 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-600">{beschluss.status === 'storniert' ? 'Storniert' : beschluss.status === 'gegenstandslos' ? 'Gegenstandslos' : 'Offen'}</span>
                             }
                                   </td>
                                   <td data-ev-id={`ev_td_datum_${beschluss.id}`} className="px-6 py-4">
