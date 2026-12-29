@@ -940,7 +940,8 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
           onReject={(entry) => openRejectModal(entry)}
           onDelete={handleDelete}
           onDownload={handleDownloadPdf}
-          onSubmit={handleSubmitEntry} /> :
+          onSubmit={handleSubmitEntry}
+          activeStatus={filterStatus === 'all' ? null : filterStatus} /> :
 
         <div data-ev-id="ev_4e96e6209d" className="bg-card border border-border rounded-lg overflow-hidden">
               <div data-ev-id="ev_09d170af14" className="overflow-x-auto">

@@ -18,6 +18,7 @@ interface Props {
   onDelete: (id: string) => void;
   onDownload: (entry: EventParticipation) => void;
   onSubmit: (id: string) => void;
+  activeStatus?: string | null;
 }
 
 type Chip = 'all' | 'mine' | 'approval';
@@ -34,7 +35,7 @@ const ACCENTS: Record<string, string> = {
 
 export function EventParticipationGroupedList({
   entries, currentUserId, isAdmin, canApprove, canDelete, canGeneratePdf,
-  onOpen, onApprove, onReject, onDelete, onDownload, onSubmit,
+  onOpen, onApprove, onReject, onDelete, onDownload, onSubmit, activeStatus,
 }: Props) {
   const [chip, setChip] = useState<Chip>('all');
   const [open, setOpen] = useState<Record<string, boolean>>({ approved: false, rejected: false });
@@ -128,7 +129,7 @@ export function EventParticipationGroupedList({
     opts: { collapsible?: boolean; dotClass: string; icon?: React.ReactNode } = { dotClass: 'bg-gray-400' },
   ) => {
     if (items.length === 0) return null;
-    const isOpen = opts.collapsible ? !!open[key] : true;
+    const isOpen = opts.collapsible ? (!!open[key] || activeStatus === key) : true;
     return (
       <div data-ev-id="ev_1f0f594efd" key={key} className="border border-border rounded-xl overflow-hidden bg-card">
         <button data-ev-id="ev_293d7e07fc"
