@@ -39,6 +39,7 @@ export function EventParticipationGroupedList({
 }: Props) {
   const [chip, setChip] = useState<Chip>('all');
   const [open, setOpen] = useState<Record<string, boolean>>({ approved: false, rejected: false });
+  const [onlyMineInGroups, setOnlyMineInGroups] = useState(false);
 
   const isMine = (e: EventParticipation) => !!currentUserId && e.created_by === currentUserId;
 
@@ -52,8 +53,10 @@ export function EventParticipationGroupedList({
   const myDrafts = visible.filter((e) => e.status === 'draft' && isMine(e));
   const mySubmitted = visible.filter((e) => e.status === 'submitted' && isMine(e));
   const toApprove = visible.filter((e) => e.status === 'submitted' && !isMine(e));
-  const approved = visible.filter((e) => e.status === 'approved');
-  const rejected = visible.filter((e) => e.status === 'rejected');
+  const approvedAll = visible.filter((e) => e.status === 'approved');
+  const rejectedAll = visible.filter((e) => e.status === 'rejected');
+  const approved = onlyMineInGroups ? approvedAll.filter(isMine) : approvedAll;
+  const rejected = onlyMineInGroups ? rejectedAll.filter(isMine) : rejectedAll;
 
   const renderRow = (entry: EventParticipation) => {
     const mine = isMine(entry);
@@ -141,6 +144,19 @@ export function EventParticipationGroupedList({
           isOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" /> :
           <span data-ev-id="ev_bd926ea5af" className={`w-2.5 h-2.5 rounded-full ${opts.dotClass}`} />}
           <h3 data-ev-id="ev_6058f22ca2" className="font-semibold">{title}</h3>
+          {opts.collapsible && canApprove &&
+          <span data-ev-id="ev_05b80fda07"
+            role="button"
+            tabIndex={0}
+            onClick={(e) => { e.stopPropagation(); setOnlyMineInGroups((v) => !v); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOnlyMineInGroups((v) => !v); } }}
+            title={onlyMineInGroups ? 'Klicken, um alle Anträge anzuzeigen' : 'Klicken, um nur meine eigenen Anträge anzuzeigen'}
+            className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+            onlyMineInGroups ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-muted-foreground hover:bg-muted'}`
+            }>
+              Nur meine
+            </span>
+          }
           <span data-ev-id="ev_c1a15a03e3" className="ml-auto text-sm text-muted-foreground">{items.length} {items.length === 1 ? 'Eintrag' : 'Einträge'}</span>
         </button>
         {isOpen && <div data-ev-id="ev_1f1d1c5773" className="divide-y divide-border">{items.map(renderRow)}</div>}
