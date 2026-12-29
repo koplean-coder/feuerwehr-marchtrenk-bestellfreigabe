@@ -40,9 +40,9 @@ export interface CreateProblemReportData {
 
 export function useProblemReports() {
   const { user } = useAuth();
-  const { effectiveIsAdmin, effectiveIsKommandant } = useSimulation();
+  const { effectiveIsAdmin, effectiveIsKommandant, effectiveIsKdtStv } = useSimulation();
   const isAdmin = effectiveIsAdmin;
-  const isKommandant = effectiveIsKommandant;
+  const isKommandant = effectiveIsKommandant || effectiveIsKdtStv;
   const [reports, setReports] = useState<ProblemReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

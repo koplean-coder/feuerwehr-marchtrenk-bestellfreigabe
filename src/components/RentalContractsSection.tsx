@@ -14,7 +14,7 @@ interface RentalContractsSectionProps {
 }
 
 export function RentalContractsSection({ onBack }: RentalContractsSectionProps) {
-  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant } = useSimulation();
+  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveIsKdtStv } = useSimulation();
   const profile = effectiveProfile;
   const { contracts, loading, calculateItemPrice, createContract, updateContract, deleteContract, markAsReturned, rentedItemIds, rentedItemsInfo, sendPendingNotifications } = useRentalContracts();
   const { updateConditionNotes, createItem: createRentalItem } = useRentalItems();
@@ -104,7 +104,7 @@ export function RentalContractsSection({ onBack }: RentalContractsSectionProps) 
   const archivedContracts = contracts.filter((c) => c.status === 'returned' || c.returned_at);
 
   // Admin check for delete functionality (mit Simulation)
-  const isAdmin = effectiveIsAdmin || effectiveIsKommandant;
+  const isAdmin = effectiveIsAdmin || effectiveIsKommandant || effectiveIsKdtStv;
 
   const resetForm = () => {
     setCustomerName('');

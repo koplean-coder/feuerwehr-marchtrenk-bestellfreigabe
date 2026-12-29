@@ -16,7 +16,7 @@ import {
 'lucide-react';
 
 export function MinOrderRequestsPanel() {
-  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant } = useSimulation();
+  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveIsKdtStv } = useSimulation();
   const profile = effectiveProfile;
   const { pendingRequests, approveRequest, rejectRequest, loading } = useMinOrderRequests();
 
@@ -27,7 +27,7 @@ export function MinOrderRequestsPanel() {
   const [rejectionLoading, setRejectionLoading] = useState(false);
 
   // Nur Kommandant/Admin können diese Komponente sehen (mit Simulation)
-  const canManageRequests = effectiveIsKommandant || effectiveIsAdmin;
+  const canManageRequests = effectiveIsKommandant || effectiveIsKdtStv || effectiveIsAdmin;
 
   if (!canManageRequests) return null;
   if (loading) return null;

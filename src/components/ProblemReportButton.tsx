@@ -16,9 +16,9 @@ const;
 
 export function ProblemReportButton() {
   const { user } = useAuth();
-  const { effectiveIsAdmin, effectiveIsKommandant } = useSimulation();
+  const { effectiveIsAdmin, effectiveIsKommandant, effectiveIsKdtStv } = useSimulation();
   const isAdmin = effectiveIsAdmin;
-  const isKommandant = effectiveIsKommandant;
+  const isKommandant = effectiveIsKommandant || effectiveIsKdtStv;
   const { createReport } = useProblemReports();
   const { problemReportEnabled } = useSettings();
 

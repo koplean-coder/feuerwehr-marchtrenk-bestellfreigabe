@@ -25,12 +25,12 @@ interface BeschlussCardProps {
 }
 
 export function BeschlussCard({ order, showVotingStatus = true, onVoteClick }: BeschlussCardProps) {
-  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveHasKommandomitgliedFunction } = useSimulation();
+  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveIsKdtStv, effectiveHasKommandomitgliedFunction } = useSimulation();
   const profile = effectiveProfile;
   const { voteSummary, loading, kommandomitgliederCount } = useOrderVotes(order.id);
 
   // Mit Simulation
-  const isKommandomitglied = effectiveHasKommandomitgliedFunction || effectiveIsKommandant || effectiveIsAdmin;
+  const isKommandomitglied = effectiveHasKommandomitgliedFunction || effectiveIsKommandant || effectiveIsKdtStv || effectiveIsAdmin;
 
   const wasOverridden = !!order.kommandomitglied_override_by;
   const isKommandantApproved = order.status === 'freigegeben_kommandant' || !!order.kommandant_approved_at;

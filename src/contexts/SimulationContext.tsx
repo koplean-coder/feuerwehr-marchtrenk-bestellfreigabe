@@ -30,6 +30,7 @@ interface SimulationContextType {
   effectiveProfile: SimulatedProfile | null;
   effectiveIsAdmin: boolean;
   effectiveIsKommandant: boolean;
+  effectiveIsKdtStv: boolean;
   effectiveIsBereichsleiter: boolean;
   effectiveIsMitglied: boolean;
   effectiveHasKassierFunction: boolean;
@@ -116,11 +117,12 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
   const effectiveHasLieferantenErfassenFunction = isSimulationActive
     ? effectiveFunctionsLower.includes('lieferanten_erfassen')
     : profileFunctionsLower.includes('lieferanten_erfassen');
+  const effectiveIsKdtStv = effectiveIsKommandant || effectiveFunctionsLower.includes('kdt_stellvertreter') || effectiveFunctionsLower.includes('kommandant_stv') || effectiveFunctionsLower.includes('kommandant_stellvertreter');
   
   // Permission helpers
-  const canViewAllOrders = effectiveIsAdmin || effectiveIsKommandant || effectiveHasKassierFunction;
-  const canApproveOrders = effectiveIsKommandant || effectiveIsBereichsleiter;
-  const canApproveApplications = effectiveIsKommandant || effectiveIsAdmin;
+  const canViewAllOrders = effectiveIsAdmin || effectiveIsKommandant || effectiveIsKdtStv || effectiveHasKassierFunction;
+  const canApproveOrders = effectiveIsKommandant || effectiveIsKdtStv || effectiveIsBereichsleiter;
+  const canApproveApplications = effectiveIsKommandant || effectiveIsKdtStv || effectiveIsAdmin;
   const canProcessPayments = effectiveHasKassierFunction;
   const canManageUsers = effectiveIsAdmin || effectiveIsKommandant;
   const canManageSuppliers = effectiveIsAdmin || effectiveIsKommandant || effectiveHasLieferantenErfassenFunction;
@@ -139,6 +141,7 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
     effectiveProfile,
     effectiveIsAdmin,
     effectiveIsKommandant,
+    effectiveIsKdtStv,
     effectiveIsBereichsleiter,
     effectiveIsMitglied,
     effectiveHasKassierFunction,

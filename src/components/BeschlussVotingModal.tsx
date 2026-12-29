@@ -29,7 +29,7 @@ interface BeschlussVotingModalProps {
 }
 
 export function BeschlussVotingModal({ order, onClose }: BeschlussVotingModalProps) {
-  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveHasKommandomitgliedFunction } = useSimulation();
+  const { effectiveProfile, effectiveIsAdmin, effectiveIsKommandant, effectiveIsKdtStv, effectiveHasKommandomitgliedFunction } = useSimulation();
   const profile = effectiveProfile;
   const {
     votes,
@@ -65,7 +65,7 @@ export function BeschlussVotingModal({ order, onClose }: BeschlussVotingModalPro
   const [deleting, setDeleting] = useState(false);
 
   // Mit Simulation
-  const isKommandant = effectiveIsKommandant || effectiveIsAdmin;
+  const isKommandant = effectiveIsKommandant || effectiveIsKdtStv || effectiveIsAdmin;
   const isKommandomitglied = effectiveHasKommandomitgliedFunction || isKommandant;
 
   const wasOverridden = !!order.kommandomitglied_override_by;

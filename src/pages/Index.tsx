@@ -91,7 +91,8 @@ export default function Index() {
   const {
     effectiveUserId,
     effectiveIsAdmin,
-    effectiveIsKommandant,
+    effectiveIsKommandant: rawEffectiveIsKommandant,
+    effectiveIsKdtStv,
     effectiveIsBereichsleiter,
     effectiveHasKassierFunction,
     effectiveHasKommandomitgliedFunction,
@@ -101,6 +102,7 @@ export default function Index() {
   // Use effective (simulated) values
   const profile = effectiveProfile;
   const isBereichsleiter = effectiveIsBereichsleiter;
+  const effectiveIsKommandant = rawEffectiveIsKommandant || effectiveIsKdtStv;
   const isKommandant = effectiveIsKommandant;
   const isAdmin = effectiveIsAdmin;
   const {

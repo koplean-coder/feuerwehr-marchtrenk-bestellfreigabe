@@ -58,13 +58,14 @@ export default function OrderDetail() {
     effectiveUserId,
     effectiveIsAdmin,
     effectiveIsKommandant,
+    effectiveIsKdtStv,
     effectiveIsBereichsleiter
   } = useSimulation();
   const { orders, approveByBereichsleiter, approveByKommandant, approveByKommandantDirect, rejectOrder, updateOrder, submitDraft, resetToDraft, requestKommandoVoting, changeOrderStatus, extendEscalationDeadline, fetchOrders, deleteOrderAttachment } = useOrders();
 
   // Verwende simulierte Werte wenn Simulation aktiv (v2)
   const isAdmin = effectiveIsAdmin;
-  const isKommandant = effectiveIsKommandant;
+  const isKommandant = effectiveIsKommandant || effectiveIsKdtStv;
   const isBereichsleiter = effectiveIsBereichsleiter;
   const currentUserId = effectiveUserId;
   const { history, loading: historyLoading } = useOrderHistory(id || '');

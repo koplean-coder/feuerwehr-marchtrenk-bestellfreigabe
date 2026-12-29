@@ -147,10 +147,12 @@ export function CompactDashboard({
   const {
     effectiveUserId,
     effectiveIsAdmin,
-    effectiveIsKommandant,
+    effectiveIsKommandant: rawEffectiveIsKommandant,
+    effectiveIsKdtStv,
     effectiveIsBereichsleiter,
     effectiveHasKassierFunction
   } = useSimulation();
+  const effectiveIsKommandant = rawEffectiveIsKommandant || effectiveIsKdtStv;
   const { escalationTimeoutHours, systemHomepageUrl } = useSettings();
   const { voteSummaries } = useOrderVotesSummary(orders);
   const { pendingVoteOrders, canVote: canVoteOnOrders } = usePendingVotesForUser(orders);

@@ -15,11 +15,11 @@ import type { OrderStatus, Order } from '@/hooks/useOrders';
 
 export default function Orders() {
   const { user, profile: authProfile } = useAuth();
-  const { isSimulationActive, effectiveIsAdmin, effectiveIsKommandant, effectiveIsBereichsleiter, effectiveProfile, effectiveUserId, effectiveFunctions } = useSimulation();
+  const { isSimulationActive, effectiveIsAdmin, effectiveIsKommandant, effectiveIsKdtStv, effectiveIsBereichsleiter, effectiveProfile, effectiveUserId, effectiveFunctions } = useSimulation();
 
   // Verwende simulierte Werte wenn Simulation aktiv
   const isAdmin = effectiveIsAdmin;
-  const isKommandant = effectiveIsKommandant;
+  const isKommandant = effectiveIsKommandant || effectiveIsKdtStv;
   const isBereichsleiter = effectiveIsBereichsleiter;
   const profile = isSimulationActive ? effectiveProfile : authProfile;
   const { orders, loading, archiveOrder, unarchiveOrder } = useOrders();
