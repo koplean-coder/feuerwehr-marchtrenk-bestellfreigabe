@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { suggestTitel } from '@/utils/decisionText';
+import { suggestTitel, composeDecisionText, cleanFormula } from '@/utils/decisionText';
 import { BeschlussVorschau, VorschauToggle } from '@/components/beschluesse/BeschlussVorschau';
 import { useVorschauAnzeige } from '@/hooks/useVorschauAnzeige';
 import { useCommandDecisions, type CommandDecisionWithCreator } from '@/hooks/useCommandDecisions';
@@ -38,12 +38,14 @@ interface ItemFormData {
   id?: string;
   titel?: string;
   description: string;
+  requires_decision?: boolean;
+  vorlage_formel?: string;
 }
 
 export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) {
   const { profile } = useAuth();
   const { profiles } = useProfiles();
-  const { pdfBackgroundUrl, pdfBackgroundOpacity, commanderSignatureUrl, commanderStampUrl } = useSettings();
+  const { pdfBackgroundUrl, pdfBackgroundOpacity, commanderSignatureUrl, commanderStampUrl, decisionTextTemplates } = useSettings();
   const {
     decisions,
     loading,
@@ -63,7 +65,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
 
   // Form state
   const [formTitle, setFormTitle] = useState('');
-  const [formItems, setFormItems] = useState<ItemFormData[]>([{ description: '' }]);
+  const [formItems, setFormItems] = useState<ItemFormData[]>([{ description: '', requires_decision: true, vorlage_formel: '' }]);
   const [submitting, setSubmitting] = useState(false);
   const [vorschauAn, setVorschauAn] = useVorschauAnzeige();
   const [vorschauPunkt, setVorschauPunkt] = useState(0);
@@ -75,7 +77,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
   // Sync items when editing
   useEffect(() => {
     if (editingDecision && existingItems.length > 0) {
-      setFormItems(existingItems.map((i) => ({ id: i.id, titel: i.titel || '', description: i.description })));
+      setFormItems(existingItems.map((i) => ({ id: i.id, titel: i.titel || '', description: i.description, requires_decision: i.requires_decision !== false, vorlage_formel: i.vorlage_formel || '' })));
     }
   }, [editingDecision, existingItems]);
 
@@ -147,6 +149,9 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
   const handleUpdateItemTitel = (index: number, titel: string) => {
     setFormItems((prev) => prev.map((item, i) => i === index ? { ...item, titel } : item));
   };
+  const handleUpdateItemFlag = (index: number, key: 'requires_decision' | 'vorlage_formel', value: boolean | string) => {
+    setFormItems((prev) => prev.map((item, i) => i === index ? { ...item, [key]: value } : item));
+  };
   const titelFehlt = formItems.filter((i) => i.description.trim()).length > 1 &&
     formItems.some((i) => i.description.trim() && !i.titel?.trim());
 
@@ -172,7 +177,9 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
               decision_id: newDecision.id,
               item_number: 1,
               titel: itemTitel(validItems, 0),
-              description: validItems[0].description.trim()
+              description: validItems[0].description.trim(),
+              requires_decision: validItems[0].requires_decision !== false,
+              vorlage_formel: validItems[0].vorlage_formel || null
             });
 
             // Add remaining items
@@ -181,7 +188,9 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                 decision_id: newDecision.id,
                 item_number: i + 1,
                 titel: itemTitel(validItems, i),
-                description: validItems[i].description.trim()
+                description: validItems[i].description.trim(),
+                requires_decision: validItems[i].requires_decision !== false,
+                vorlage_formel: validItems[i].vorlage_formel || null
               });
             }
           }
@@ -193,7 +202,9 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
               decision_id: newDecision.id,
               item_number: 1,
               titel: itemTitel(validItems, 0),
-              description: validItems[0].description.trim()
+              description: validItems[0].description.trim(),
+              requires_decision: validItems[0].requires_decision !== false,
+              vorlage_formel: validItems[0].vorlage_formel || null
             });
           }
         }
@@ -240,7 +251,9 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
             decision_id: editingDecision.id,
             item_number: i + 1,
             titel: itemTitel(validItems, i),
-            description: validItems[i].description.trim()
+            description: validItems[i].description.trim(),
+            requires_decision: validItems[i].requires_decision !== false,
+            vorlage_formel: validItems[i].vorlage_formel || null
           });
         }
       }
@@ -271,10 +284,10 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
       order('item_number');
 
       if (items && items.length > 0) {
-        setFormItems(items.map((i) => ({ id: i.id, titel: i.titel || '', description: i.description })));
+        setFormItems(items.map((i) => ({ id: i.id, titel: i.titel || '', description: i.description, requires_decision: i.requires_decision !== false, vorlage_formel: i.vorlage_formel || '' })));
       } else {
         // Fallback to description
-        setFormItems([{ description: decision.description || '' }]);
+        setFormItems([{ description: decision.description || '', requires_decision: true, vorlage_formel: '' }]);
       }
     }
     setActiveTab('new');
@@ -739,19 +752,46 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                       onChange={(e) => handleUpdateItemTitel(index, e.target.value)}
                       className="mb-2 w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-medium"
                       placeholder={formItems.length === 1 && formTitle ? `Titel * (sonst: ${formTitle})` : 'Titel des Kommandobeschlusses *'} />
-                          <div data-ev-id="ev_b48ca9799d" className="text-xs text-violet-600 dark:text-violet-400 mb-1 font-medium">
-                            Das Kommando möge beschließen:
-                          </div>
-                          <textarea data-ev-id="ev_064c99c5b6"
-                      value={item.description}
-                      onChange={(e) => handleUpdateItemForm(index, e.target.value)}
-                      rows={3}
-                      className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
-                      placeholder="Beschreiben Sie den Beschluss..." />
+                          <label data-ev-id="ev_b8ea2c2aa4" className="mb-2 flex items-start gap-2 rounded-lg border border-slate-200 dark:border-slate-600 p-2 cursor-pointer">
+                            <input data-ev-id="ev_f549945465"
+                      type="checkbox"
+                      checked={item.requires_decision !== false}
+                      onChange={(e) => handleUpdateItemFlag(index, 'requires_decision', e.target.checked)}
+                      className="mt-0.5 h-4 w-4" />
+                            <span data-ev-id="ev_8f14fe497e" className="text-xs text-slate-600 dark:text-slate-300">
+                              <span data-ev-id="ev_83b4d9e837" className="font-medium block">Kommandobeschluss erforderlich</span>
+                              <span data-ev-id="ev_dcade934ce" className="block text-slate-400">Ohne Haken: nur Antwort/Stellungnahme – kein Eintrag im Beschluss-Register.</span>
+                            </span>
+                          </label>
+                          {item.requires_decision !== false ?
+                      <>
+                              <div data-ev-id="ev_af5116220a" className="mb-1">
+                                <select data-ev-id="ev_db3f9dbbb3"
+                          value={item.vorlage_formel || ''}
+                          onChange={(e) => handleUpdateItemFlag(index, 'vorlage_formel', e.target.value)}
+                          className="w-full px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100">
+                                  <option data-ev-id="ev_871c9b78d2" value="">Standard: Das Kommando möge beschließen,</option>
+                                  {decisionTextTemplates.map((t, ti) => <option data-ev-id="ev_efccfde5b0" key={ti} value={t}>{t}</option>)}
+                                </select>
+                              </div>
+                              <textarea data-ev-id="ev_064c99c5b6"
+                          value={item.description}
+                          onChange={(e) => handleUpdateItemForm(index, e.target.value)}
+                          rows={3}
+                          className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                          placeholder="Beschreiben Sie den Beschluss..." />
+                              <div data-ev-id="ev_5d97333df9" className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                {cleanFormula(item.vorlage_formel || 'Das Kommando möge beschließen,')} {item.description.trim()}
+                              </div>
+                            </> :
 
-                          <div data-ev-id="ev_5fb40a029e" className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                            zu beschließen.
-                          </div>
+                      <textarea data-ev-id="ev_064c99c5b6"
+                          value={item.description}
+                          onChange={(e) => handleUpdateItemForm(index, e.target.value)}
+                          rows={3}
+                          className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                          placeholder="Antwort / Stellungnahme..." />
+                      }
                         </div>
                         {formItems.length > 1 &&
                     <button data-ev-id="ev_354e06d799"
@@ -841,7 +881,7 @@ export function CommandDecisionSection({ onBack }: CommandDecisionSectionProps) 
                 <BeschlussVorschau
                 typ="umlauf"
                 titel={itemTitel(formItems, idx) || formTitle}
-                text={punkt?.description.trim() ? `Das Kommando möge beschließen, ${punkt.description.trim()}` : ''} />
+                text={punkt?.description.trim() ? composeDecisionText(punkt.vorlage_formel, punkt.description, decisionTextTemplates) : ''} />
               </div>);
         })()}
         </div>

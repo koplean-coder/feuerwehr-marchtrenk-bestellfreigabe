@@ -5,6 +5,7 @@ import { useSimulation } from '@/contexts/SimulationContext';
 import { useSettings } from '@/hooks/useSettings';
 import type { Database } from '@/integrations/supabase/types';
 import { withFunctionAliases } from '@/utils/functionAliases';
+import { composeDecisionText, suggestTitel } from '@/utils/decisionText';
 
 export type MeetingType = Database['public']['Enums']['meeting_type'];
 export type MeetingStatus = Database['public']['Enums']['meeting_status'];
@@ -156,6 +157,8 @@ export interface PendingCommandDecisionItem {
   item_number: number;
   titel: string | null;
   description: string;
+  requires_decision: boolean | null;
+  vorlage_formel: string | null;
   status: string;
   voting_result: string | null;
   voting_closed_at: string | null;
@@ -662,6 +665,8 @@ export function useMeetingDetail(meetingId: string | undefined) {
           item_number,
           titel,
           description,
+          requires_decision,
+          vorlage_formel,
           status,
           voting_result,
           voting_closed_at,
@@ -687,6 +692,8 @@ export function useMeetingDetail(meetingId: string | undefined) {
         item_number: item.item_number,
         titel: item.titel,
         description: item.description,
+        requires_decision: item.requires_decision,
+        vorlage_formel: item.vorlage_formel,
         status: item.status,
         voting_result: item.voting_result,
         voting_closed_at: item.voting_closed_at,
@@ -1539,7 +1546,8 @@ export function useMeetingDetail(meetingId: string | undefined) {
     try {
       console.log('[confirmCommandDecisionItem] Creating decision...');
       const resultLabel = item.status === 'approved' ? 'Genehmigt' : 'Abgelehnt';
-      const decisionText = `${item.decision_reference} Pkt. ${item.item_number}: ${item.description}${notes ? ` - ${notes}` : ''}`;
+      const beschlussText = composeDecisionText(item.vorlage_formel, item.description);
+      const decisionText = `${item.decision_reference} Pkt. ${item.item_number}: ${beschlussText}${notes ? ` - ${notes}` : ''}`;
       const confirmedAt = new Date().toISOString();
       
       // Get vote counts from the item
@@ -1580,9 +1588,12 @@ export function useMeetingDetail(meetingId: string | undefined) {
       }
       console.log('[confirmCommandDecisionItem] Decision created:', decisionData?.id);
 
-      // Auto-register in beschluss_register
+      // Auto-register in beschluss_register (nur wenn ein Beschluss nötig ist)
+      if (item.requires_decision !== false) {
       const beschlussNummer = await generateBeschlussNummer();
       const registerStatus = item.status === 'approved' ? 'genehmigt' : 'abgelehnt';
+      const registerTitel = item.titel?.trim() || suggestTitel(item.description);
+      const registerText = `${item.decision_reference} Pkt. ${item.item_number}: ${beschlussText}`;
 
       const { data: registerData, error: registerError } = await supabase
         .from('beschluss_register')
@@ -1590,8 +1601,8 @@ export function useMeetingDetail(meetingId: string | undefined) {
           beschluss_nummer: beschlussNummer,
           jahr: new Date().getFullYear(),
           typ: 'umlauf',
-          titel: item.titel?.trim() || item.description,
-          beschreibung: `${item.decision_reference} Pkt. ${item.item_number}: ${item.description}`,
+          titel: registerTitel,
+          beschreibung: registerText,
           status: registerStatus,
           abstimmung_ja: votesFor,
           abstimmung_nein: votesAgainst,
@@ -1657,6 +1668,8 @@ export function useMeetingDetail(meetingId: string | undefined) {
           result: registerStatus,
           meetingNumber: meeting?.meeting_number,
         });
+      }
+
       }
 
       // Mark the command decision item as confirmed

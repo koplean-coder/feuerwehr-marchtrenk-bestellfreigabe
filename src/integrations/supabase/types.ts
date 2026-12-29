@@ -426,9 +426,11 @@ export type Database = {
           item_number: number
           meeting_confirmed_at: string | null
           meeting_confirmed_in: string | null
+          requires_decision: boolean
           status: string
           titel: string | null
           updated_at: string
+          vorlage_formel: string | null
           voting_closed_at: string | null
           voting_closed_by: string | null
           voting_opened_at: string | null
@@ -447,9 +449,11 @@ export type Database = {
           item_number?: number
           meeting_confirmed_at?: string | null
           meeting_confirmed_in?: string | null
+          requires_decision?: boolean
           status?: string
           titel?: string | null
           updated_at?: string
+          vorlage_formel?: string | null
           voting_closed_at?: string | null
           voting_closed_by?: string | null
           voting_opened_at?: string | null
@@ -467,9 +471,11 @@ export type Database = {
           item_number?: number
           meeting_confirmed_at?: string | null
           meeting_confirmed_in?: string | null
+          requires_decision?: boolean
           status?: string
           titel?: string | null
           updated_at?: string
+          vorlage_formel?: string | null
           voting_closed_at?: string | null
           voting_closed_by?: string | null
           voting_opened_at?: string | null
