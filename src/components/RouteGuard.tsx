@@ -83,12 +83,13 @@ export function RouteGuard({ module, children }: { module: GuardKey; children: R
       einstellungen: null, online: null, dokumentation: null,
     };
     const key = moduleMap[module];
-    if (module === 'antragsformulare') allowed = canAccessForms;
+    // Menü zeigt Formulare/Ideen-Pool für Mitglieder auch über das Standardrecht (formulare/ideen_pool)
+    if (module === 'antragsformulare') allowed = canAccessForms || hasModuleAccess('formulare');
     else if (module === 'kassier') allowed = canViewAllFreigaben;
     else if (module === 'beschluesse') allowed = canViewBeschlussRegister;
     else if (module === 'sitzungen') allowed = canViewSitzungen;
     else if (module === 'kommandobeschluesse') allowed = canViewKommandobeschluesse;
-    else if (module === 'ideen') allowed = canViewIdeasPool;
+    else if (module === 'ideen') allowed = canViewIdeasPool || hasModuleAccess('ideen_pool');
     else if (module === 'benutzer') allowed = canManageUsers;
     else if (module === 'einstellungen') allowed = canAccessSettings || canAdminRentalItems;
     else if (module === 'online') allowed = hasModuleAccess('extra_online');
