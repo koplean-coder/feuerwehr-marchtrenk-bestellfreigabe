@@ -73,6 +73,7 @@ export function RouteGuard({ module, children }: { module: GuardKey; children: R
     const key = map[module];
     if (key) allowed = hasModuleAccess(key);
     else if (module === 'beschluesse') allowed = darfRegisterSehen(effectiveProfile, settings.beschlussRegisterViewRoles);
+    else if (module === 'sitzungen') allowed = canViewSitzungen;
     else allowed = false;
   } else if (role === 'mitglied') {
     const moduleMap: Record<GuardKey, string | null> = {

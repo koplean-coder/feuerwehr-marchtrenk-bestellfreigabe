@@ -207,6 +207,9 @@ export function Layout({ children }: LayoutProps) {
     if (hasModuleAccess('ideen_pool')) {
       navItems.push({ path: '/ideen', label: 'Ideen-Pool', icon: Lightbulb, category: 'system' });
     }
+    if (hasMeetingInvitations) {
+      navItems.push({ path: '/sitzungen', label: 'Sitzungen', icon: CalendarCheck, category: 'verwaltung' });
+    }
 
     // Anleitung always available
     navItems.push({ path: '/anleitung', label: 'Anleitung', icon: BookOpen, category: 'system' });
@@ -289,9 +292,12 @@ export function Layout({ children }: LayoutProps) {
 
   // Mitglieder: Standardrechte + Rechte ihrer Funktionen (individuell vergebene Rechte bleiben erhalten)
   if (effectiveProfile?.role === 'mitglied') {
+    const mitgliedApproved = isSimulationActive
+      ? (profiles.find((p) => p.id === effectiveUserId) as { approved?: boolean } | undefined)?.approved ?? false
+      : (profile as { approved?: boolean } | null)?.approved;
     const individual: Record<string, boolean> = {
-      '/antragsformulare': hasModuleAccess('extra_antraege') || !!effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId),
-      '/kassier': isKassier || hasModuleAccess('extra_freigaben') || !!effectiveUserId && freigabenViewUsers.includes(effectiveUserId)
+      '/antragsformulare': !!mitgliedApproved || hasModuleAccess('extra_antraege') || !!effectiveUserId && antragsformulareViewUsers.includes(effectiveUserId),
+      '/kassier': isKassier || isKdtStellvertreter || hasModuleAccess('extra_freigaben') || !!effectiveUserId && freigabenViewUsers.includes(effectiveUserId)
     };
     const gated: Record<string, string> = { '/bestellungen': 'bestellungen', '/lieferanten': 'lieferanten', '/antragsformulare': 'formulare', '/kassier': 'freigaben' };
     for (let i = navItems.length - 1; i >= 0; i--) {
@@ -301,7 +307,7 @@ export function Layout({ children }: LayoutProps) {
     if (!navItems.some((n) => n.path === '/antragsformulare') && hasModuleAccess('formulare')) {
       navItems.push({ path: '/antragsformulare', label: 'Formulare', icon: FileText, category: 'arbeit' });
     }
-    if (!navItems.some((n) => n.path === '/ideen') && hasModuleAccess('ideen_pool')) {
+    if (!navItems.some((n) => n.path === '/ideen') && (hasModuleAccess('ideen_pool') || canViewIdeasPool)) {
       navItems.push({ path: '/ideen', label: 'Ideen-Pool', icon: Lightbulb, category: 'system' });
     }
   }
