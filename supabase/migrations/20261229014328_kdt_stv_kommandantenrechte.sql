@@ -2,7 +2,6 @@
 -- Bestellungen (sehen + genehmigen), Problemberichte, Mindestbestellwert-Anträge.
 -- Leihverträge und Beschluss-Register sind über ist_kommandant_oder_admin()/ist_beschluss_kommando() bereits abgedeckt.
 
--- 1) Bestellungen: UPDATE (Genehmigung/Ablehnung/Zurücksetzen) auch für Kdt-Stv
 DROP POLICY IF EXISTS "Bestellungen änderbar für berechtigte Benutzer" ON public.orders;
 CREATE POLICY "Bestellungen änderbar für berechtigte Benutzer" ON public.orders FOR UPDATE TO authenticated
 USING (
@@ -26,7 +25,6 @@ WITH CHECK (
   )
 );
 
--- 2) Problemberichte: alle sehen und bearbeiten auch für Kdt-Stv
 DROP POLICY IF EXISTS "Admins can view all problem reports" ON public.problem_reports;
 CREATE POLICY "Admins can view all problem reports" ON public.problem_reports FOR SELECT TO authenticated
 USING (
@@ -60,7 +58,6 @@ WITH CHECK (
   )
 );
 
--- 3) Mindestbestellwert-Anträge: UPDATE auch für Kdt-Stv
 DROP POLICY IF EXISTS "min_order_value_requests_update" ON public.min_order_value_requests;
 CREATE POLICY "min_order_value_requests_update" ON public.min_order_value_requests FOR UPDATE TO authenticated
 USING (
