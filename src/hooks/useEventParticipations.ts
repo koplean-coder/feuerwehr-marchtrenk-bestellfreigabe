@@ -483,16 +483,22 @@ export function useEventParticipations() {
   const approveVerpflegungInternal = async (entry: {
     id: string; reference_number: string; event_name: string; created_by: string;
     verpflegung_amount: number | null;
-  }) => {
+  }, approvedAmount?: number) => {
     if (!supabase || !user) return;
     const now = new Date().toISOString();
+    const finalAmount = approvedAmount !== undefined ? Math.round(approvedAmount * 100) / 100 : Number(entry.verpflegung_amount) || 0;
     const { error: updErr } = await supabase
       .from('event_participations')
-      .update({ verpflegung_status: 'approved', verpflegung_approved_by: user.id, verpflegung_approved_at: now })
+      .update({
+        verpflegung_status: 'approved',
+        verpflegung_approved_by: user.id,
+        verpflegung_approved_at: now,
+        verpflegung_amount: finalAmount,
+      })
       .eq('id', entry.id);
     if (updErr) throw updErr;
 
-    const draft = await createVerpflegungDraftOrder(entry, { approverId: user.id });
+    const draft = await createVerpflegungDraftOrder({ ...entry, verpflegung_amount: finalAmount }, { approverId: user.id });
     await supabase
       .from('event_participations')
       .update({ verpflegung_payment_order_id: draft.id })
@@ -509,11 +515,11 @@ export function useEventParticipations() {
     });
   };
 
-  const approveVerpflegung = async (id: string): Promise<void> => {
+  const approveVerpflegung = async (id: string, approvedAmount?: number): Promise<void> => {
     if (!supabase || !user) return;
     const { data: entry, error } = await supabase.from('event_participations').select('*').eq('id', id).single();
     if (error || !entry) throw error ?? new Error('Eintrag nicht gefunden');
-    await approveVerpflegungInternal(entry as { id: string; reference_number: string; event_name: string; created_by: string; verpflegung_amount: number | null });
+    await approveVerpflegungInternal(entry as { id: string; reference_number: string; event_name: string; created_by: string; verpflegung_amount: number | null }, approvedAmount);
     await fetchEventParticipations();
   };
 

@@ -55,6 +55,7 @@ export default function Antragsformulare() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grouped'>('grouped');
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [editingIsVerpflegung, setEditingIsVerpflegung] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState<PaymentOrderInsert>({
@@ -134,6 +135,7 @@ export default function Antragsformulare() {
           is_advance: orderToEdit.is_advance
         });
         setEditingOrderId(orderToEdit.id);
+        setEditingIsVerpflegung(!!(orderToEdit as { is_verpflegung?: boolean }).is_verpflegung);
         setActiveTab('new');
         // Parameter aus URL entfernen
         setSearchParams({}, { replace: true });
@@ -336,6 +338,7 @@ export default function Antragsformulare() {
       is_advance: order.is_advance
     });
     setEditingOrderId(order.id);
+    setEditingIsVerpflegung(!!(order as { is_verpflegung?: boolean }).is_verpflegung);
     setActiveTab('new');
   };
 
@@ -343,6 +346,7 @@ export default function Antragsformulare() {
   const cancelEditing = () => {
     resetForm();
     setEditingOrderId(null);
+    setEditingIsVerpflegung(false);
     setActiveTab('overview');
   };
 
@@ -410,6 +414,7 @@ export default function Antragsformulare() {
 
       resetForm();
       setEditingOrderId(null);
+    setEditingIsVerpflegung(false);
       setActiveTab('overview');
     } catch (err) {
       console.error('[Antragsformulare] Speichern fehlgeschlagen:', err);
@@ -1504,8 +1509,13 @@ export default function Antragsformulare() {
                   min="0"
                   value={formData.amount || ''}
                   onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
-                  className="w-full pl-8 pr-4 py-2 border border-input rounded-lg bg-background"
+                  disabled={editingIsVerpflegung}
+                  readOnly={editingIsVerpflegung}
+                  className={`w-full pl-8 pr-4 py-2 border border-input rounded-lg bg-background ${editingIsVerpflegung ? 'bg-muted text-muted-foreground cursor-not-allowed' : ''}`}
                   placeholder="0,00" />
+                  {editingIsVerpflegung &&
+                <p data-ev-id="ev_ec1f2636dc" className="text-xs text-muted-foreground mt-1">Genehmigter Betrag – kann in der Auszahlungsanweisung nicht geändert werden.</p>
+                }
 
                 </div>
               </div>

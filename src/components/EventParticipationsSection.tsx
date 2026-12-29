@@ -92,6 +92,8 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const [verpflegungDays, setVerpflegungDays] = useState(1);
   const [verpflegungAmount, setVerpflegungAmount] = useState(0);
   const [verpflegungTouched, setVerpflegungTouched] = useState(false);
+  const [verpflegungEditAmount, setVerpflegungEditAmount] = useState<number>(0);
+  const [dragActive, setDragActive] = useState(false);
 
   const selectedRate = verpflegungRates.find((r) => r.id === verpflegungCategory);
   const verpflegungSuggested = selectedRate ? calcVerpflegung(selectedRate.rate, formData.max_participants, verpflegungDays) : 0;
@@ -270,9 +272,8 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     setActiveTab('new');
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !supabase) return;
+  const uploadAttachmentFile = async (file: File) => {
+    if (!supabase) return;
 
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
     if (!allowedTypes.includes(file.type)) {
@@ -310,9 +311,36 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
       alert('Fehler beim Hochladen der Datei.');
     } finally {
       setUploadingFile(false);
-      e.target.value = '';
     }
   };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) await uploadAttachmentFile(file);
+    e.target.value = '';
+  };
+
+  // Einfügen aus der Zwischenablage (Strg+V) im Antragsformular
+  useEffect(() => {
+    if (activeTab !== 'new' || formData.attachment_url) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.kind === 'file') {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            void uploadAttachmentFile(file);
+            return;
+          }
+        }
+      }
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, formData.attachment_url]);
 
   const removeAttachment = async () => {
     if (!formData.attachment_url || !supabase) return;
@@ -408,11 +436,21 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     }
   };
 
+  useEffect(() => {
+    if (selectedEntry) {
+      setVerpflegungEditAmount(Number(selectedEntry.verpflegung_amount) || 0);
+    }
+  }, [selectedEntry]);
+
   const handleApproveVerpflegung = async (id: string) => {
+    if (!(verpflegungEditAmount > 0)) {
+      alert('Bitte einen Betrag größer 0 eingeben.');
+      return;
+    }
     if (!confirm('Verpflegungsgeld genehmigen? Es wird ein bearbeitbarer Entwurf für den Einreicher erstellt.')) return;
     try {
-      await approveVerpflegung(id);
-      setSelectedEntry((prev) => prev ? { ...prev, verpflegung_status: 'approved' } : prev);
+      await approveVerpflegung(id, verpflegungEditAmount);
+      setSelectedEntry((prev) => prev ? { ...prev, verpflegung_status: 'approved', verpflegung_amount: verpflegungEditAmount } : prev);
     } catch (err) {
       alert('Verpflegungsgeld konnte nicht genehmigt werden: ' + (err instanceof Error ? err.message : String(err)));
     }
@@ -1609,7 +1647,16 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                   </button>
                 </div> :
 
-            <label data-ev-id="ev_e557643878" className="flex items-center justify-center gap-2 p-4 border-2 border-dashed border-input rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+            <label data-ev-id="ev_74a9db9190"
+              onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragActive(false);
+                const file = e.dataTransfer.files?.[0];
+                if (file) void uploadAttachmentFile(file);
+              }}
+              className={`flex items-center justify-center gap-2 p-4 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${dragActive ? 'border-primary bg-primary/10' : 'border-input hover:bg-muted/50'}`}>
                   <input data-ev-id="ev_6edb8ac13b"
               type="file"
               className="hidden"
@@ -1623,7 +1670,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
               <Upload className="w-5 h-5 text-muted-foreground" />
               }
                   <span data-ev-id="ev_00aefa431e" className="text-sm text-muted-foreground">
-                    {uploadingFile ? 'Wird hochgeladen...' : 'Datei hochladen (max. 5 MB)'}
+                    {uploadingFile ? 'Wird hochgeladen...' : dragActive ? 'Datei hier ablegen' : 'Datei hierher ziehen, einfügen (Strg+V) oder klicken (max. 5 MB)'}
                   </span>
                 </label>
             }
@@ -1774,7 +1821,20 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                     </div>
                     <div data-ev-id="ev_d7e64f92e3">
                       <p data-ev-id="ev_4448c6b92b" className="text-muted-foreground">Betrag</p>
-                      <p data-ev-id="ev_27388df0d4" className="font-medium">{formatCurrency(Number(selectedEntry.verpflegung_amount) || 0)}</p>
+                      {selectedEntry.verpflegung_status === 'pending' && canApprove && (selectedEntry.created_by !== user?.id || effectiveIsAdmin) ?
+                  <div data-ev-id="ev_f890da2c15" className="relative mt-1 w-[150px]">
+                          <Euro className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                          <input data-ev-id="ev_10cd14f001"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={verpflegungEditAmount || ''}
+                    onChange={(e) => setVerpflegungEditAmount(parseFloat(e.target.value) || 0)}
+                    className="w-full pl-9 pr-3 py-1.5 border border-input rounded-lg bg-background text-sm" />
+
+                        </div> :
+                  <p data-ev-id="ev_27388df0d4" className="font-medium">{formatCurrency(Number(selectedEntry.verpflegung_amount) || 0)}</p>
+                  }
                     </div>
                   </div>
                   {selectedEntry.verpflegung_status === 'rejected' && selectedEntry.verpflegung_rejection_reason &&
