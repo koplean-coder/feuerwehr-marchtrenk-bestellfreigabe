@@ -180,6 +180,8 @@ export default function Index() {
   };
   const filteredOrders = orders.filter(isVisibleForDashboard);
 
+  const [showCompletedOrdered, setShowCompletedOrdered] = useState(false);
+
   // Archivierte Bestellungen (abgeschlossen) werden erst bei Bedarf geladen
   const [archivedOrders, setArchivedOrders] = useState<Order[]>([]);
   useEffect(() => {
@@ -263,7 +265,6 @@ export default function Index() {
   // State für "Bestellt" Unterlisten
   const [showWaitingDelivery, setShowWaitingDelivery] = useState(true);
   const [showReceived, setShowReceived] = useState(true);
-  const [showCompletedOrdered, setShowCompletedOrdered] = useState(false);
 
   // State für Dashboard-Ansicht (kompakt vs erweitert)
   const [dashboardView, setDashboardView] = useState<'compact' | 'extended'>('compact');
