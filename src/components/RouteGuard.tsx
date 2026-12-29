@@ -66,12 +66,13 @@ export function RouteGuard({ module, children }: { module: GuardKey; children: R
   if (role === 'nutzer') {
     const map: Record<GuardKey, string | null> = {
       bestellungen: 'bestellungen', lieferanten: 'lieferanten', antragsformulare: 'formulare',
-      kassier: 'freigaben', aufgaben: 'aufgaben', kommandobeschluesse: 'beschluesse',
+      kassier: 'freigaben', aufgaben: 'aufgaben', kommandobeschluesse: null,
       ideen: 'ideen_pool', beschluesse: null, sitzungen: null, benutzer: null,
       einstellungen: null, online: null, dokumentation: null,
     };
     const key = map[module];
     if (key) allowed = hasModuleAccess(key);
+    else if (module === 'kommandobeschluesse') allowed = canViewKommandobeschluesse;
     else if (module === 'beschluesse') allowed = darfRegisterSehen(effectiveProfile, settings.beschlussRegisterViewRoles);
     else if (module === 'sitzungen') allowed = canViewSitzungen;
     else allowed = false;

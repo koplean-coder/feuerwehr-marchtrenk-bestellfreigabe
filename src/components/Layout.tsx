@@ -197,7 +197,9 @@ export function Layout({ children }: LayoutProps) {
     if (hasModuleAccess('aufgaben')) {
       navItems.push({ path: '/aufgaben', label: 'Aufgaben', icon: ListTodo, category: 'arbeit' });
     }
-    if (hasModuleAccess('beschluesse')) {
+    const nutzerFunctionsLower = withFunctionAliases(effectiveProfile?.functions);
+    const canViewKommandobeschluesseNutzer = effectiveIsAdmin || effectiveIsKommandant || nutzerFunctionsLower.includes('kommandomitglied');
+    if (hasModuleAccess('beschluesse') && canViewKommandobeschluesseNutzer) {
       navItems.push({ path: '/kommandobeschluesse', label: 'Beschlüsse', icon: Vote, category: 'verwaltung', badge: offeneAbstimmungen });
     }
     // Beschluss-Register für Nutzer wenn in Settings freigeschaltet
