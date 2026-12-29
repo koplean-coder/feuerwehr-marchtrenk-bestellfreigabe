@@ -95,6 +95,14 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const [verpflegungEditAmount, setVerpflegungEditAmount] = useState<number>(0);
   const [dragActive, setDragActive] = useState(false);
 
+  // Freigabefenster (Übersicht)
+  const [approveDialogEntry, setApproveDialogEntry] = useState<EventParticipation | null>(null);
+  const [approveCostAmount, setApproveCostAmount] = useState(0);
+  const [approveVerpflegungDecision, setApproveVerpflegungDecision] = useState<'approve' | 'reject'>('approve');
+  const [approveVerpflegungAmount, setApproveVerpflegungAmount] = useState(0);
+  const [approveVerpflegungReason, setApproveVerpflegungReason] = useState('');
+  const [approveBusy, setApproveBusy] = useState(false);
+
   const selectedRate = verpflegungRates.find((r) => r.id === verpflegungCategory);
   const verpflegungSuggested = selectedRate ? calcVerpflegung(selectedRate.rate, formData.max_participants, verpflegungDays) : 0;
   const totalCost = costMode === 'per_participant'
@@ -467,9 +475,53 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
     }
   };
 
+  const openApproveDialog = (entry: EventParticipation) => {
+    setApproveDialogEntry(entry);
+    setApproveCostAmount(Number(entry.confirmed_amount ?? entry.estimated_costs) || 0);
+    setApproveVerpflegungDecision('approve');
+    setApproveVerpflegungAmount(Number(entry.verpflegung_amount) || 0);
+    setApproveVerpflegungReason('');
+  };
+
   const handleApproveEntry = async (id: string) => {
-    if (confirm('Möchten Sie diesen Antrag genehmigen?')) {
-      await approveEventParticipation(id);
+    const entry = eventParticipations.find((e) => e.id === id);
+    if (entry) openApproveDialog(entry);
+  };
+
+  const confirmApproveDialog = async () => {
+    const entry = approveDialogEntry;
+    if (!entry || approveBusy) return;
+    if (!(approveCostAmount >= 0)) {
+      alert('Bitte einen gültigen Betrag eingeben.');
+      return;
+    }
+    const verpflegungPending = !!entry.verpflegung_requested && entry.verpflegung_status === 'pending';
+    if (verpflegungPending && approveVerpflegungDecision === 'approve' && !(approveVerpflegungAmount > 0)) {
+      alert('Bitte einen Betrag für das Verpflegungsgeld größer 0 eingeben.');
+      return;
+    }
+    if (verpflegungPending && approveVerpflegungDecision === 'reject' && !approveVerpflegungReason.trim()) {
+      alert('Bitte einen Grund für die Ablehnung des Verpflegungsgelds angeben.');
+      return;
+    }
+    setApproveBusy(true);
+    try {
+      if (roundMoney(approveCostAmount) !== roundMoney(Number(entry.estimated_costs) || 0)) {
+        await updateEventParticipation(entry.id, { estimated_costs: roundMoney(approveCostAmount) });
+      }
+      if (verpflegungPending) {
+        if (approveVerpflegungDecision === 'approve') {
+          await approveVerpflegung(entry.id, roundMoney(approveVerpflegungAmount));
+        } else {
+          await rejectVerpflegung(entry.id, approveVerpflegungReason.trim());
+        }
+      }
+      await approveEventParticipation(entry.id);
+      setApproveDialogEntry(null);
+    } catch (err) {
+      alert('Freigabe fehlgeschlagen: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setApproveBusy(false);
     }
   };
 
@@ -915,6 +967,19 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                         <span data-ev-id="ev_76f557d21f" className="flex items-center gap-1"><Calendar className="w-3 h-3" />{formatDate(entry.event_date)}</span>
                         <span data-ev-id="ev_6a2c66bdf7" className="flex items-center gap-1"><Users className="w-3 h-3" />{entry.max_participants} TN</span>
                         {renderAmount(entry)}
+                        {entry.verpflegung_requested &&
+                      <span data-ev-id="ev_f41eee3417" className="flex items-center gap-1">
+                            Verpflegung {formatCurrency(Number(entry.verpflegung_amount) || 0)}
+                            <span data-ev-id="ev_9079fe0bc2" className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                        entry.verpflegung_status === 'approved' ? 'bg-green-100 text-green-700' :
+                        entry.verpflegung_status === 'rejected' ? 'bg-red-100 text-red-700' :
+                        'bg-amber-100 text-amber-700'}`
+                        }>
+                              {entry.verpflegung_status === 'approved' ? `Genehmigt – ${formatCurrency(Number(entry.verpflegung_amount) || 0)}` :
+                        entry.verpflegung_status === 'rejected' ? 'Abgelehnt' : 'Genehmigung ausständig'}
+                            </span>
+                          </span>
+                      }
                         {renderAmountConfirmedBadge(entry)}
                         {entry.email_status && entry.email_status !== 'none' &&
                       <span data-ev-id="ev_a506619423" className={`flex items-center gap-1 ${
@@ -1807,7 +1872,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                 selectedEntry.verpflegung_status === 'rejected' ? 'bg-red-100 text-red-700' :
                 'bg-amber-100 text-amber-700'}`
                 }>
-                      {selectedEntry.verpflegung_status === 'approved' ? 'Genehmigt' : selectedEntry.verpflegung_status === 'rejected' ? 'Abgelehnt' : 'Offen'}
+                      {selectedEntry.verpflegung_status === 'approved' ? `Genehmigt – ${formatCurrency(Number(selectedEntry.verpflegung_amount) || 0)}` : selectedEntry.verpflegung_status === 'rejected' ? 'Abgelehnt' : 'Genehmigung ausständig'}
                     </span>
                   </div>
                   <div data-ev-id="ev_15d8b66061" className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
@@ -2175,6 +2240,114 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
 
                 <XCircle className="w-4 h-4" />
                 Ablehnen
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      {/* Freigabefenster */}
+      {approveDialogEntry &&
+      <div data-ev-id="ev_32f4908ee3" className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => !approveBusy && setApproveDialogEntry(null)}>
+          <div data-ev-id="ev_0e625260ad" className="bg-card rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div data-ev-id="ev_d2be3c315e" className="p-4 border-b border-border flex items-center justify-between">
+              <div data-ev-id="ev_ed2770b029">
+                <h3 data-ev-id="ev_c230209ab3" className="font-semibold">Antrag freigeben – {approveDialogEntry.reference_number}</h3>
+                <p data-ev-id="ev_a0d2b7370b" className="text-sm text-muted-foreground">{approveDialogEntry.event_name}</p>
+              </div>
+              <button data-ev-id="ev_2f61a5e437" onClick={() => !approveBusy && setApproveDialogEntry(null)} className="p-2 hover:bg-muted rounded-lg">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div data-ev-id="ev_0de0f9f88c" className="p-4 space-y-4">
+              <div data-ev-id="ev_dacd80bca1" className="p-4 border border-border rounded-lg space-y-2">
+                <p data-ev-id="ev_211e18cec0" className="font-medium">Kosten</p>
+                <label data-ev-id="ev_cb67bc6ded" className="block text-sm text-muted-foreground">Betrag</label>
+                <div data-ev-id="ev_dbd4d1f888" className="relative w-[200px]">
+                  <Euro className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <input data-ev-id="ev_fb0af9fc6d"
+                type="number"
+                min="0"
+                step="0.01"
+                value={approveCostAmount || ''}
+                onChange={(e) => setApproveCostAmount(parseFloat(e.target.value) || 0)}
+                className="w-full pl-9 pr-3 py-2 border border-input rounded-lg bg-background" />
+
+                </div>
+                <p data-ev-id="ev_5528298c6a" className="text-xs text-muted-foreground">Einreichsumme: {formatCurrency(Number(approveDialogEntry.estimated_costs) || 0)}</p>
+              </div>
+
+              {approveDialogEntry.verpflegung_requested && approveDialogEntry.verpflegung_status === 'pending' &&
+            <div data-ev-id="ev_f188c96dd9" className="p-4 border border-border rounded-lg space-y-3">
+                  <p data-ev-id="ev_ff2becacde" className="font-medium">Verpflegungsgeld</p>
+                  <p data-ev-id="ev_5acd522ba6" className="text-sm text-muted-foreground">
+                    {approveDialogEntry.verpflegung_category || '–'} · {approveDialogEntry.verpflegung_days ?? 1} {(approveDialogEntry.verpflegung_days ?? 1) === 1 ? 'Tag' : 'Tage'}
+                  </p>
+                  <div data-ev-id="ev_afc19129bb" className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <button data-ev-id="ev_e3fefbddd5"
+                  type="button"
+                  onClick={() => setApproveVerpflegungDecision('approve')}
+                  className={`p-3 rounded-lg border text-left transition-all ${approveVerpflegungDecision === 'approve' ? 'border-green-500 bg-green-50' : 'border-input hover:bg-muted/50'}`}>
+
+                      <span data-ev-id="ev_4ec3065df1" className="font-medium text-green-700">Mitgenehmigen</span>
+                    </button>
+                    <button data-ev-id="ev_ae4cea5bc5"
+                  type="button"
+                  onClick={() => setApproveVerpflegungDecision('reject')}
+                  className={`p-3 rounded-lg border text-left transition-all ${approveVerpflegungDecision === 'reject' ? 'border-red-500 bg-red-50' : 'border-input hover:bg-muted/50'}`}>
+
+                      <span data-ev-id="ev_bd0f81093f" className="font-medium text-red-700">Ablehnen</span>
+                    </button>
+                  </div>
+                  {approveVerpflegungDecision === 'approve' ?
+              <div data-ev-id="ev_98be63da29">
+                      <label data-ev-id="ev_2bfa369d15" className="block text-sm text-muted-foreground mb-1">Betrag Verpflegungsgeld</label>
+                      <div data-ev-id="ev_bdff2afcc1" className="relative w-[200px]">
+                        <Euro className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                        <input data-ev-id="ev_4857998bdd"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={approveVerpflegungAmount || ''}
+                    onChange={(e) => setApproveVerpflegungAmount(parseFloat(e.target.value) || 0)}
+                    className="w-full pl-9 pr-3 py-2 border border-input rounded-lg bg-background" />
+
+                      </div>
+                    </div> :
+
+              <div data-ev-id="ev_ea81577c50">
+                      <label data-ev-id="ev_fe883ef2c5" className="block text-sm text-muted-foreground mb-1">Grund der Ablehnung *</label>
+                      <textarea data-ev-id="ev_3aec341378"
+                    value={approveVerpflegungReason}
+                    onChange={(e) => setApproveVerpflegungReason(e.target.value)}
+                    rows={2}
+                    className="w-full px-3 py-2 border border-input rounded-lg bg-background resize-none"
+                    placeholder="Grund angeben..." />
+
+                    </div>
+              }
+                </div>
+            }
+
+              <p data-ev-id="ev_e73d11885c" className="text-xs text-muted-foreground">
+                Der Betrag wird mit der Freigabe fixiert und kann in der Auszahlungsanweisung nicht mehr geändert werden.
+              </p>
+            </div>
+            <div data-ev-id="ev_3fff9ea00a" className="p-4 border-t border-border flex gap-2">
+              <button data-ev-id="ev_61052ef8ee"
+              onClick={() => setApproveDialogEntry(null)}
+              disabled={approveBusy}
+              className="flex-1 px-4 py-2 border border-input rounded-lg hover:bg-muted transition-colors disabled:opacity-50">
+
+                Abbrechen
+              </button>
+              <button data-ev-id="ev_194c02a01a"
+              onClick={confirmApproveDialog}
+              disabled={approveBusy}
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50">
+
+                <CheckCircle className="w-4 h-4" />
+                {approveBusy ? 'Wird freigegeben...' : 'Freigeben'}
               </button>
             </div>
           </div>
