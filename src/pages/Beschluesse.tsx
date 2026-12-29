@@ -3,7 +3,7 @@ import { Layout } from '@/components/Layout';
 import { useBeschlussRegister, type BeschlussRegister, type BeschlussHistorie } from '@/hooks/useBeschlussRegister';
 import { useSettings } from '@/hooks/useSettings';
 import { useSimulation } from '@/contexts/SimulationContext';
-import { darfRegisterSehen, istBeschlussVerwalter, istBeschlussKommando, registerCardsFuer } from '@/utils/beschlussRechte';
+import { darfRegisterSehen, istBeschlussVerwalter, istBeschlussKommando, istKdtOderAdmin, registerCardsFuer } from '@/utils/beschlussRechte';
 import {
   FileText,
   CheckCircle,
@@ -66,7 +66,7 @@ const TYP_CONFIG: Record<string, {label: string;color: string;}> = {
 };
 
 export default function Beschluesse() {
-  const { beschluesse, alleBeschluesse, loading, stats, fetchHistorie, gueltigeBeschluesse, createHistorischenBeschluss, generateBeschlussNummerForYear, canCreate, canManage, updateNurKommando, isAdmin, isKommandant, aufhebenBeschluss, verknuepfungLoesen, abschliessenOhneBeschluss, freigebenBeschluss, updateKategorien, fetchBeschluesse } = useBeschlussRegister();
+  const { beschluesse, alleBeschluesse, loading, stats, fetchHistorie, gueltigeBeschluesse, createHistorischenBeschluss, generateBeschlussNummerForYear, canCreate, canManage, updateNurKommando, isAdmin, isKommandant, aufhebenBeschluss, verknuepfungLoesen, abschliessenOhneBeschluss, stornierenBeschluss, freigebenBeschluss, updateKategorien, fetchBeschluesse } = useBeschlussRegister();
   const { beschlussRegisterViewRoles, beschlussRegisterCardsByRole, commanderSignatureUrl, commanderStampUrl } = useSettings();
   const { kategorien } = useBeschlussKategorien();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -219,6 +219,9 @@ export default function Beschluesse() {
   const [loadingHistorie, setLoadingHistorie] = useState(false);
   const [abschlussForm, setAbschlussForm] = useState<{art: 'storniert' | 'gegenstandslos';grund: string;ersetztDurch: string;} | null>(null);
   const [abschlussSaving, setAbschlussSaving] = useState(false);
+  const [stornoForm, setStornoForm] = useState<{grund: string;doppeltZu: string;} | null>(null);
+  const [stornoSaving, setStornoSaving] = useState(false);
+  const canStorno = istKdtOderAdmin(profile);
 
   // Verfügbare Jahre ermitteln
   const availableYears = useMemo(() => {
@@ -394,7 +397,7 @@ export default function Beschluesse() {
       freigegeben: 'Altbestand freigegeben',
       verknuepfung_geloest: 'Verknüpfung gelöst',
       abgelaufen: 'Abgelaufen',
-      storniert: 'Storniert (Doppelerfassung)',
+      storniert: 'Storniert',
       gegenstandslos: 'Als gegenstandslos abgeschlossen',
       erinnerung_gesendet: 'Erinnerung gesendet'
     };
@@ -1062,6 +1065,47 @@ export default function Beschluesse() {
                             {abschlussSaving ? 'Speichert …' : 'Bestätigen'}
                           </button>
                           <button data-ev-id="ev_bc2771aad1" onClick={() => setAbschlussForm(null)} className="rounded-lg bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200">Abbrechen</button>
+                        </div>
+                      </div>
+                }
+                  </div>
+              }
+
+                {/* Stornieren (nur Kommandant, Kdt-Stv, Admin) */}
+                {canStorno && !['storniert', 'gegenstandslos'].includes(selectedBeschluss.status) &&
+              <div data-ev-id="ev_storno_section" className="mb-6 rounded-lg border border-red-200 bg-red-50/40 p-4">
+                    {!stornoForm ?
+                <div data-ev-id="ev_storno_start" className="flex flex-wrap items-center justify-between gap-2">
+                        <div data-ev-id="ev_storno_info">
+                          <p data-ev-id="ev_storno_title" className="text-sm font-medium text-foreground">Eintrag stornieren</p>
+                          <p data-ev-id="ev_storno_hint" className="text-xs text-muted-foreground">Bleibt mit Nummer im Register, wird als „STORNIERT“ gekennzeichnet und im Dokument mit Wasserzeichen versehen.</p>
+                        </div>
+                        <button data-ev-id="ev_storno_open" onClick={() => setStornoForm({ grund: '', doppeltZu: '' })} className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">Stornieren</button>
+                      </div> :
+                <div data-ev-id="ev_storno_form" className="flex flex-col gap-3">
+                        <p data-ev-id="ev_storno_form_title" className="text-sm font-medium text-foreground">Beschluss {selectedBeschluss.beschluss_nummer} stornieren</p>
+                        <textarea data-ev-id="ev_storno_grund" value={stornoForm.grund} onChange={(e) => setStornoForm({ ...stornoForm, grund: e.target.value })} rows={2} placeholder="Grund der Stornierung (Pflichtfeld), z. B. Doppelerfassung – bereits als KB-2026-0011 beschlossen" className="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                        <select data-ev-id="ev_storno_doppelt" value={stornoForm.doppeltZu} onChange={(e) => setStornoForm({ ...stornoForm, doppeltZu: e.target.value })} className="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                          <option data-ev-id="ev_storno_doppelt_none" value="">Doppelt zu … (optional)</option>
+                          {alleBeschluesse.filter((x) => x.id !== selectedBeschluss.id && x.status !== 'storniert').map((x) =>
+                    <option data-ev-id={`ev_storno_doppelt_${x.id}`} key={x.id} value={x.id}>{x.beschluss_nummer} – {x.titel.slice(0, 70)}</option>
+                    )}
+                        </select>
+                        <div data-ev-id="ev_storno_actions" className="flex gap-2">
+                          <button data-ev-id="ev_storno_confirm"
+                      disabled={stornoSaving || !stornoForm.grund.trim()}
+                      onClick={async () => {
+                        setStornoSaving(true);
+                        const { error } = await stornierenBeschluss(selectedBeschluss.id, stornoForm.grund.trim(), stornoForm.doppeltZu || null);
+                        setStornoSaving(false);
+                        if (error) { alert(`Stornieren fehlgeschlagen: ${error.message}`); return; }
+                        setStornoForm(null);
+                        setSelectedBeschluss(null);
+                      }}
+                      className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+                            {stornoSaving ? 'Speichert …' : 'Stornierung bestätigen'}
+                          </button>
+                          <button data-ev-id="ev_storno_cancel" onClick={() => setStornoForm(null)} className="rounded-lg bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200">Abbrechen</button>
                         </div>
                       </div>
                 }

@@ -10,11 +10,13 @@ export const fmtDate = (d: string | null | undefined) =>
 export function beschlussDokStatus(b: BeschlussRegister) {
   const abgelaufen = !!b.gueltig_bis && new Date(b.gueltig_bis) < new Date() && b.status !== 'aufgehoben';
   const aufgehoben = b.status === 'aufgehoben';
+  const storniert = b.status === 'storniert';
+  const gegenstandslos = b.status === 'gegenstandslos';
   const zuPruefen = b.pruef_status === 'zu_pruefen';
   const ja = b.abstimmung_ja || 0;
   const nein = b.abstimmung_nein || 0;
   const abgelehnt = b.status === 'abgelehnt';
   const genehmigt = b.status === 'genehmigt' || b.status === 'aufgehoben' || b.status === 'abgelaufen' || (!abgelehnt && ja > nein);
-  const gueltig = genehmigt && !aufgehoben && !abgelaufen && !zuPruefen && !abgelehnt;
-  return { abgelaufen, aufgehoben, zuPruefen, ja, nein, abgelehnt, genehmigt, gueltig };
+  const gueltig = genehmigt && !aufgehoben && !abgelaufen && !zuPruefen && !abgelehnt && !storniert && !gegenstandslos;
+  return { abgelaufen, aufgehoben, storniert, gegenstandslos, zuPruefen, ja, nein, abgelehnt, genehmigt, gueltig };
 }

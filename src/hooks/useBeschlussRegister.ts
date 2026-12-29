@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSimulation } from '@/contexts/SimulationContext';
-import { istBeschlussVerwalter, istBeschlussKommando } from '@/utils/beschlussRechte';
+import { istBeschlussVerwalter, istBeschlussKommando, istKdtOderAdmin } from '@/utils/beschlussRechte';
 import { withFunctionAliases } from '@/utils/functionAliases';
 
 export interface BeschlussRegister {
@@ -771,6 +771,37 @@ export function useBeschlussRegister() {
     return { error: null };
   }, [user, canManage, beschluesse, fetchBeschluesse]);
 
+  // Beschluss stornieren (nur Kommandant, Kdt-Stv, Admin) – revisionssicher mit Pflichtgrund
+  const stornierenBeschluss = useCallback(async (
+    id: string,
+    grund: string,
+    doppeltZuId?: string | null
+  ) => {
+    if (!supabase || !user) return { error: new Error('Keine Berechtigung') };
+    if (!istKdtOderAdmin(profile)) return { error: new Error('Keine Berechtigung') };
+    const alt = beschluesse.find((b) => b.id === id);
+    const { error } = await supabase
+      .from('beschluss_register')
+      .update({
+        status: 'storniert',
+        aufgehoben_am: new Date().toISOString(),
+        aufgehoben_durch_id: doppeltZuId || null,
+        aufhebung_notiz: grund,
+      })
+      .eq('id', id);
+    if (error) return { error };
+    await supabase.from('beschluss_historie').insert({
+      beschluss_id: id,
+      aktion: 'storniert',
+      von_status: alt?.status || null,
+      nach_status: 'storniert',
+      durchgefuehrt_von: user.id,
+      notizen: grund,
+    });
+    await fetchBeschluesse();
+    return { error: null };
+  }, [user, profile, beschluesse, fetchBeschluesse]);
+
   // Verknüpfung wieder lösen
   const verknuepfungLoesen = useCallback(async (neuerBeschlussId: string) => {
     if (!supabase || !user || !canManage) return { error: new Error('Keine Berechtigung') };
@@ -894,6 +925,7 @@ export function useBeschlussRegister() {
     aufhebenBeschluss,
     verknuepfungLoesen,
     abschliessenOhneBeschluss,
+    stornierenBeschluss,
     freigebenBeschluss,
     updateKategorien,
     isBeschlussGueltig,

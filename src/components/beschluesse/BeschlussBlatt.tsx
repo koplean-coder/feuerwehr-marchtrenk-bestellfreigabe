@@ -66,8 +66,8 @@ export function BeschlussBlatt({
   entwurf = false,
   sheetRef,
 }: BeschlussBlattProps) {
-  const { abgelaufen, aufgehoben, zuPruefen, ja, nein, abgelehnt, genehmigt, gueltig } = beschlussDokStatus(b);
-  const watermark = entwurf ? 'ENTWURF' : zuPruefen ? 'ZU PRÜFEN' : aufgehoben ? 'AUFGEHOBEN' : abgelaufen ? 'ABGELAUFEN' : abgelehnt ? 'ABGELEHNT' : null;
+  const { abgelaufen, aufgehoben, storniert, gegenstandslos, zuPruefen, ja, nein, abgelehnt, genehmigt, gueltig } = beschlussDokStatus(b);
+  const watermark = entwurf ? 'ENTWURF' : storniert ? 'STORNIERT' : gegenstandslos ? 'GEGENSTANDSLOS' : zuPruefen ? 'ZU PRÜFEN' : aufgehoben ? 'AUFGEHOBEN' : abgelaufen ? 'ABGELAUFEN' : abgelehnt ? 'ABGELEHNT' : null;
   const sichtbareDokumente = dokumente.filter((d) => d.im_register_sichtbar);
   const openDokument = (d: BeschlussDokumentDatei) => onOpenDokument?.(d);
 
@@ -135,7 +135,7 @@ export function BeschlussBlatt({
         {kats.length > 0 && <Field label="Kategorie" value={kats.map((k) => k.name).join(', ')} />}
         <Field
           label="Gültigkeit"
-          value={aufgehoben ? `Aufgehoben${b.aufgehoben_am ? ' am ' + fmtDate(b.aufgehoben_am) : ''}` : abgelaufen ? `Abgelaufen am ${fmtDate(b.gueltig_bis)}` : b.gueltig_bis ? `Gültig bis ${fmtDate(b.gueltig_bis)}` : 'Unbefristet'}
+          value={storniert ? `Storniert${b.aufgehoben_am ? ' am ' + fmtDate(b.aufgehoben_am) : ''}` : gegenstandslos ? `Gegenstandslos${b.aufgehoben_am ? ' am ' + fmtDate(b.aufgehoben_am) : ''}` : aufgehoben ? `Aufgehoben${b.aufgehoben_am ? ' am ' + fmtDate(b.aufgehoben_am) : ''}` : abgelaufen ? `Abgelaufen am ${fmtDate(b.gueltig_bis)}` : b.gueltig_bis ? `Gültig bis ${fmtDate(b.gueltig_bis)}` : 'Unbefristet'}
         />
         {fmtCurrency(b.betrag) && <Field label="Betrag" value={fmtCurrency(b.betrag)} />}
         {b.original_nummer && <Field label="Original-Nr. (Altbestand)" value={b.original_nummer} />}
@@ -258,7 +258,11 @@ export function BeschlussBlatt({
           </p>
         ) : (
           <p data-ev-id="ev_a2e450d2b5" className="border-l-[1mm] pl-[3mm] text-[9.5pt] font-bold" style={{ borderColor: RED, color: RED }}>
-            {aufgehoben
+            {storniert
+              ? `Dieser Kommandobeschluss wurde storniert${b.aufhebung_notiz ? ` – ${b.aufhebung_notiz}` : ''}.`
+              : gegenstandslos
+                ? `Dieser Kommandobeschluss ist gegenstandslos${b.aufhebung_notiz ? ` – ${b.aufhebung_notiz}` : ''}.`
+                : aufgehoben
               ? `Dieser Kommandobeschluss ist nicht mehr gültig${aufgehobenDurch ? ` – ersetzt durch ${aufgehobenDurch.beschluss_nummer}` : ''}.`
               : abgelaufen
                 ? `Dieser Kommandobeschluss ist am ${fmtDate(b.gueltig_bis)} abgelaufen.`
