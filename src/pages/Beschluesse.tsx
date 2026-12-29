@@ -320,8 +320,9 @@ export default function Beschluesse() {
     setExpandedYears(newExpanded);
   };
 
-  const openDetail = async (beschluss: BeschlussRegister) => {
+  const openDetail = async (beschluss: BeschlussRegister, storno = false) => {
     setSelectedBeschluss(beschluss);
+    setStornoForm(storno ? { grund: '', doppeltZu: '' } : null);
     setLoadingHistorie(true);
     const hist = await fetchHistorie(beschluss.id);
     setHistorie(hist);
@@ -806,6 +807,15 @@ export default function Beschluesse() {
                                 title="Details anzeigen">
 
                                         <Eye className="w-4 h-4 text-muted-foreground" />
+                                      </button>
+                              }
+                                      {canStorno && !['storniert', 'gegenstandslos'].includes(beschluss.status) &&
+                              <button
+                                data-ev-id={`ev_storno_btn_${beschluss.id}`}
+                                onClick={() => openDetail(beschluss, true)}
+                                className="p-2 hover:bg-red-50 rounded-lg transition-colors"
+                                title="Eintrag stornieren">
+                                        <Ban className="w-4 h-4 text-red-600" />
                                       </button>
                               }
                                       {beschluss.pdf_url &&

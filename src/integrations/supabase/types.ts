@@ -4380,6 +4380,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      ist_beschluss_storno_berechtigt: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       ist_beschluss_verwalter: {
         Args: Record<PropertyKey, never>
         Returns: boolean
