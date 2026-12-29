@@ -133,6 +133,8 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
   const isSchriftfuehrer = profileFunctionsLower.includes('schriftfuehrer');
 
   const canApprove = effectiveIsKommandant || effectiveIsAdmin;
+  // Verpflegungsgeld darf zusaetzlich der Kassier genehmigen/ablehnen
+  const canApproveVerpflegung = canApprove || isKassier;
   const canDelete = effectiveIsAdmin;
 
   // Nur Kassier, Admin, Kommandant und Schriftführer dürfen PDFs generieren
@@ -1699,7 +1701,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                     </div>
                     <div data-ev-id="ev_d7e64f92e3">
                       <p data-ev-id="ev_4448c6b92b" className="text-muted-foreground">Betrag</p>
-                      {selectedEntry.verpflegung_status === 'pending' && canApprove && (selectedEntry.created_by !== user?.id || effectiveIsAdmin) ?
+                      {selectedEntry.verpflegung_status === 'pending' && canApproveVerpflegung && (selectedEntry.created_by !== user?.id || effectiveIsAdmin) ?
                   <div data-ev-id="ev_f890da2c15" className="relative mt-1 w-[150px]">
                           <Euro className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                           <input data-ev-id="ev_10cd14f001"
@@ -1718,7 +1720,7 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
                   {selectedEntry.verpflegung_status === 'rejected' && selectedEntry.verpflegung_rejection_reason &&
               <p data-ev-id="ev_18d6b6220a" className="text-sm text-red-700">Grund: {selectedEntry.verpflegung_rejection_reason}</p>
               }
-                  {selectedEntry.verpflegung_status === 'pending' && canApprove && (selectedEntry.created_by !== user?.id || effectiveIsAdmin) &&
+                  {selectedEntry.verpflegung_status === 'pending' && canApproveVerpflegung && (selectedEntry.created_by !== user?.id || effectiveIsAdmin) &&
               <div data-ev-id="ev_0d45162b75" className="flex gap-2 pt-1">
                       <button data-ev-id="ev_0baae6f102"
                   onClick={() => handleApproveVerpflegung(selectedEntry.id)}
