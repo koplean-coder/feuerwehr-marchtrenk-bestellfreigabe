@@ -2,6 +2,7 @@ import { withFunctionAliases } from '@/utils/functionAliases';
 import { useState, useEffect } from 'react';
 import { ParticipationProgress } from '@/components/payment/ParticipationProgress';
 import { createLinkedPaymentOrder, type ParticipationForPayment } from '@/utils/linkedPaymentOrder';
+import { EventParticipationGroupedList } from '@/components/EventParticipationGroupedList';
 import { calcVerpflegung, roundMoney } from '@/utils/verpflegung';
 import { useEventParticipations, EventParticipation, EventParticipationInsert, PaymentMethod } from '@/hooks/useEventParticipations';
 import { usePaymentOrders } from '@/hooks/usePaymentOrders';
@@ -943,192 +944,19 @@ export function EventParticipationsSection({ onBack }: EventParticipationsSectio
               <p data-ev-id="ev_d9c084231a">Keine Anträge gefunden</p>
             </div> :
         viewMode === 'grouped' ?
-        <div data-ev-id="ev_4ad69d936d" className="space-y-6">
-          {/* Eingereicht */}
-          {filteredEntries.filter((e) => e.status === 'submitted').length > 0 &&
-          <div data-ev-id="ev_abbffda4db" className="border border-orange-200 rounded-lg overflow-hidden bg-orange-50">
-            <div data-ev-id="ev_914c8d97c4" className="px-4 py-3 flex items-center gap-3 border-b border-orange-200 bg-white/50">
-              <Send className="w-5 h-5 text-orange-600" />
-              <h3 data-ev-id="ev_3648733503" className="font-semibold">Eingereicht</h3>
-              <span data-ev-id="ev_38c2c1ee7f" className="ml-auto text-sm text-muted-foreground">
-                {filteredEntries.filter((e) => e.status === 'submitted').length} {filteredEntries.filter((e) => e.status === 'submitted').length === 1 ? 'Eintrag' : 'Einträge'}
-              </span>
-            </div>
-            <div data-ev-id="ev_5337bd890d" className="divide-y divide-orange-200/50">
-              {filteredEntries.filter((e) => e.status === 'submitted').map((entry) =>
-              <div data-ev-id="ev_dfc2344444" key={entry.id} className="p-4 bg-white/80 hover:bg-white transition-colors cursor-pointer" onClick={() => {setSelectedEntry(entry);setShowDetail(true);}}>
-                  <div data-ev-id="ev_76305ad639" className="flex items-center justify-between">
-                    <div data-ev-id="ev_da1737cb8f" className="flex-1">
-                      <div data-ev-id="ev_28f789a4cd" className="flex items-center gap-3">
-                        <span data-ev-id="ev_87b0a5888e" className="font-mono text-sm text-muted-foreground">{entry.reference_number}</span>
-                        <span data-ev-id="ev_cd880b90d6" className="font-medium">{entry.event_name}</span>
-                      </div>
-                      <div data-ev-id="ev_5cc879cdfb" className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
-                        <span data-ev-id="ev_76f557d21f" className="flex items-center gap-1"><Calendar className="w-3 h-3" />{formatDate(entry.event_date)}</span>
-                        <span data-ev-id="ev_6a2c66bdf7" className="flex items-center gap-1"><Users className="w-3 h-3" />{entry.max_participants} TN</span>
-                        {renderAmount(entry)}
-                        {entry.verpflegung_requested &&
-                      <span data-ev-id="ev_f41eee3417" className="flex items-center gap-1">
-                            Verpflegung {formatCurrency(Number(entry.verpflegung_amount) || 0)}
-                            <span data-ev-id="ev_9079fe0bc2" className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                        entry.verpflegung_status === 'approved' ? 'bg-green-100 text-green-700' :
-                        entry.verpflegung_status === 'rejected' ? 'bg-red-100 text-red-700' :
-                        'bg-amber-100 text-amber-700'}`
-                        }>
-                              {entry.verpflegung_status === 'approved' ? `Genehmigt – ${formatCurrency(Number(entry.verpflegung_amount) || 0)}` :
-                        entry.verpflegung_status === 'rejected' ? 'Abgelehnt' : 'Genehmigung ausständig'}
-                            </span>
-                          </span>
-                      }
-                        {renderAmountConfirmedBadge(entry)}
-                        {entry.email_status && entry.email_status !== 'none' &&
-                      <span data-ev-id="ev_a506619423" className={`flex items-center gap-1 ${
-                      entry.email_status === 'sent' ? 'text-green-600' :
-                      entry.email_status === 'failed' ? 'text-red-500' :
-                      entry.email_status === 'pending' ? 'text-amber-500' : ''}`
-                      }>
-                            {entry.email_status === 'sent' && <MailCheck className="w-3 h-3" />}
-                            {entry.email_status === 'failed' && <MailX className="w-3 h-3" />}
-                            {entry.email_status === 'pending' && <Loader2 className="w-3 h-3 animate-spin" />}
-                            {entry.email_status === 'sent' ? 'E-Mail gesendet' : entry.email_status === 'failed' ? 'E-Mail Fehler' : 'Senden...'}
-                          </span>
-                      }
-                      </div>
-                    </div>
-                    <div data-ev-id="ev_6d03865529" className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      {canApprove && entry.created_by === user?.id && !effectiveIsAdmin && <span data-ev-id="ev_00bce891b7" className="text-xs text-muted-foreground">Eigener Antrag – Freigabe durch andere Person</span>}
-                      {canApprove && (entry.created_by !== user?.id || effectiveIsAdmin) && <>
-                        <button data-ev-id="ev_03ae764eba" onClick={() => handleApproveEntry(entry.id)} className="p-2 hover:bg-green-100 rounded-lg transition-colors text-green-600" title="Genehmigen"><CheckCircle className="w-4 h-4" /></button>
-                        <button data-ev-id="ev_679cb62241" onClick={() => openRejectModal(entry)} className="p-2 hover:bg-red-100 rounded-lg transition-colors text-red-600" title="Ablehnen"><XCircle className="w-4 h-4" /></button>
-                      </>}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          }
-          {/* Genehmigt */}
-          {filteredEntries.filter((e) => e.status === 'approved').length > 0 &&
-          <div data-ev-id="ev_3d1dc97ad0" className="border border-green-200 rounded-lg overflow-hidden bg-green-50">
-            <div data-ev-id="ev_915b751513" className="px-4 py-3 flex items-center gap-3 border-b border-green-200 bg-white/50">
-              <CheckCircle className="w-5 h-5 text-green-600" />
-              <h3 data-ev-id="ev_b470ef8eb9" className="font-semibold">Genehmigt</h3>
-              <span data-ev-id="ev_3c613ab731" className="ml-auto text-sm text-muted-foreground">
-                {filteredEntries.filter((e) => e.status === 'approved').length} {filteredEntries.filter((e) => e.status === 'approved').length === 1 ? 'Eintrag' : 'Einträge'}
-              </span>
-            </div>
-            <div data-ev-id="ev_621b228d93" className="divide-y divide-green-200/50">
-              {filteredEntries.filter((e) => e.status === 'approved').map((entry) =>
-              <div data-ev-id="ev_25574b99e8" key={entry.id} className="p-4 bg-white/80 hover:bg-white transition-colors cursor-pointer" onClick={() => {setSelectedEntry(entry);setShowDetail(true);}}>
-                  <div data-ev-id="ev_bdc18d6dda" className="flex items-center justify-between">
-                    <div data-ev-id="ev_25aad7393a" className="flex-1">
-                      <div data-ev-id="ev_3a8094fdc5" className="flex items-center gap-3">
-                        <span data-ev-id="ev_8db52f8c0a" className="font-mono text-sm text-muted-foreground">{entry.reference_number}</span>
-                        <span data-ev-id="ev_38dcd645ae" className="font-medium">{entry.event_name}</span>
-                      </div>
-                      <div data-ev-id="ev_2117edbf10" className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
-                        <span data-ev-id="ev_d3a4910cdd" className="flex items-center gap-1"><Calendar className="w-3 h-3" />{formatDate(entry.event_date)}</span>
-                        <span data-ev-id="ev_2351075f88" className="flex items-center gap-1"><Users className="w-3 h-3" />{entry.max_participants} TN</span>
-                        {renderAmount(entry)}
-                        {renderAmountConfirmedBadge(entry)}
-                        {entry.email_status && entry.email_status !== 'none' &&
-                      <span data-ev-id="ev_b9ebef5e21" className={`flex items-center gap-1 ${
-                      entry.email_status === 'sent' ? 'text-green-600' :
-                      entry.email_status === 'failed' ? 'text-red-500' :
-                      entry.email_status === 'pending' ? 'text-amber-500' : ''}`
-                      }>
-                            {entry.email_status === 'sent' && <MailCheck className="w-3 h-3" />}
-                            {entry.email_status === 'failed' && <MailX className="w-3 h-3" />}
-                            {entry.email_status === 'pending' && <Loader2 className="w-3 h-3 animate-spin" />}
-                            {entry.email_status === 'sent' ? 'E-Mail gesendet' : entry.email_status === 'failed' ? 'E-Mail Fehler' : 'Senden...'}
-                          </span>
-                      }
-                      </div>
-                    </div>
-                    <div data-ev-id="ev_fc53008132" className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      {canGeneratePdf && <button data-ev-id="ev_588bddf995" onClick={() => handleDownloadPdf(entry)} className="p-2 hover:bg-muted rounded-lg transition-colors" title="PDF herunterladen"><Download className="w-4 h-4" /></button>}
-                      {canDelete && <button data-ev-id="ev_29e48007aa" onClick={() => handleDelete(entry.id)} className="p-2 hover:bg-red-100 rounded-lg transition-colors text-red-600" title="Löschen"><Trash2 className="w-4 h-4" /></button>}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          }
-          {/* Abgelehnt */}
-          {filteredEntries.filter((e) => e.status === 'rejected').length > 0 &&
-          <div data-ev-id="ev_01840f14e9" className="border border-red-200 rounded-lg overflow-hidden bg-red-50">
-            <div data-ev-id="ev_797da9c1e7" className="px-4 py-3 flex items-center gap-3 border-b border-red-200 bg-white/50">
-              <XCircle className="w-5 h-5 text-red-600" />
-              <h3 data-ev-id="ev_9f344679c5" className="font-semibold">Abgelehnt</h3>
-              <span data-ev-id="ev_c35bcbaadd" className="ml-auto text-sm text-muted-foreground">
-                {filteredEntries.filter((e) => e.status === 'rejected').length} {filteredEntries.filter((e) => e.status === 'rejected').length === 1 ? 'Eintrag' : 'Einträge'}
-              </span>
-            </div>
-            <div data-ev-id="ev_e53951b878" className="divide-y divide-red-200/50">
-              {filteredEntries.filter((e) => e.status === 'rejected').map((entry) =>
-              <div data-ev-id="ev_42fccaf009" key={entry.id} className="p-4 bg-white/80 hover:bg-white transition-colors cursor-pointer" onClick={() => {setSelectedEntry(entry);setShowDetail(true);}}>
-                  <div data-ev-id="ev_122146aa00" className="flex items-center justify-between">
-                    <div data-ev-id="ev_5efdc35b69" className="flex-1">
-                      <div data-ev-id="ev_53b210a828" className="flex items-center gap-3">
-                        <span data-ev-id="ev_a92576a0d7" className="font-mono text-sm text-muted-foreground">{entry.reference_number}</span>
-                        <span data-ev-id="ev_1ee522e522" className="font-medium">{entry.event_name}</span>
-                      </div>
-                      <div data-ev-id="ev_569902bab9" className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
-                        <span data-ev-id="ev_3f921de2a2" className="flex items-center gap-1"><Calendar className="w-3 h-3" />{formatDate(entry.event_date)}</span>
-                        <span data-ev-id="ev_1bd03872a1" className="flex items-center gap-1"><Users className="w-3 h-3" />{entry.max_participants} TN</span>
-                        {renderAmount(entry)}
-                        {renderAmountConfirmedBadge(entry)}
-                      </div>
-                      {entry.rejection_reason && <p data-ev-id="ev_84aa2332b1" className="text-sm text-red-600 mt-1">Grund: {entry.rejection_reason}</p>}
-                    </div>
-                    <div data-ev-id="ev_661895bd12" className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      {canDelete && <button data-ev-id="ev_6049a254c8" onClick={() => handleDelete(entry.id)} className="p-2 hover:bg-red-100 rounded-lg transition-colors text-red-600" title="Löschen"><Trash2 className="w-4 h-4" /></button>}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          }
-          {/* Entwürfe */}
-          {filteredEntries.filter((e) => e.status === 'draft').length > 0 &&
-          <div data-ev-id="ev_2305453513" className="border border-gray-200 rounded-lg overflow-hidden bg-gray-50">
-            <div data-ev-id="ev_b6b5c6a0f7" className="px-4 py-3 flex items-center gap-3 border-b border-gray-200 bg-white/50">
-              <Clock className="w-5 h-5 text-gray-600" />
-              <h3 data-ev-id="ev_cb9ec7820b" className="font-semibold">Entwürfe</h3>
-              <span data-ev-id="ev_de6fadf1ef" className="ml-auto text-sm text-muted-foreground">
-                {filteredEntries.filter((e) => e.status === 'draft').length} {filteredEntries.filter((e) => e.status === 'draft').length === 1 ? 'Eintrag' : 'Einträge'}
-              </span>
-            </div>
-            <div data-ev-id="ev_23fce820a6" className="divide-y divide-gray-200/50">
-              {filteredEntries.filter((e) => e.status === 'draft').map((entry) =>
-              <div data-ev-id="ev_21a3ef5385" key={entry.id} className="p-4 bg-white/80 hover:bg-white transition-colors cursor-pointer" onClick={() => {setSelectedEntry(entry);setShowDetail(true);}}>
-                  <div data-ev-id="ev_238351449c" className="flex items-center justify-between">
-                    <div data-ev-id="ev_c52c209669" className="flex-1">
-                      <div data-ev-id="ev_1b55e6b050" className="flex items-center gap-3">
-                        <span data-ev-id="ev_936d40ab0c" className="font-mono text-sm text-muted-foreground">{entry.reference_number}</span>
-                        <span data-ev-id="ev_f57d65bac6" className="font-medium">{entry.event_name}</span>
-                      </div>
-                      <div data-ev-id="ev_54b66d8384" className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
-                        <span data-ev-id="ev_e648945afb" className="flex items-center gap-1"><Calendar className="w-3 h-3" />{formatDate(entry.event_date)}</span>
-                        <span data-ev-id="ev_20281b7316" className="flex items-center gap-1"><Users className="w-3 h-3" />{entry.max_participants} TN</span>
-                        {renderAmount(entry)}
-                        {renderAmountConfirmedBadge(entry)}
-                      </div>
-                    </div>
-                    <div data-ev-id="ev_d2280a5f5a" className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <button data-ev-id="ev_27ce3b02dc" onClick={() => handleSubmitEntry(entry.id)} className="p-2 hover:bg-orange-100 rounded-lg transition-colors text-orange-600" title="Einreichen"><Send className="w-4 h-4" /></button>
-                      <button data-ev-id="ev_d2c08306bd" onClick={() => handleDelete(entry.id)} className="p-2 hover:bg-red-100 rounded-lg transition-colors text-red-600" title="Löschen"><Trash2 className="w-4 h-4" /></button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          }
-        </div> :
+        <EventParticipationGroupedList
+          entries={filteredEntries}
+          currentUserId={user?.id}
+          isAdmin={effectiveIsAdmin}
+          canApprove={canApprove}
+          canDelete={canDelete}
+          canGeneratePdf={canGeneratePdf}
+          onOpen={(entry) => { setSelectedEntry(entry); setShowDetail(true); }}
+          onApprove={(entry) => handleApproveEntry(entry.id)}
+          onReject={(entry) => openRejectModal(entry)}
+          onDelete={handleDelete}
+          onDownload={handleDownloadPdf}
+          onSubmit={handleSubmitEntry} /> :
 
         <div data-ev-id="ev_4e96e6209d" className="bg-card border border-border rounded-lg overflow-hidden">
               <div data-ev-id="ev_09d170af14" className="overflow-x-auto">
