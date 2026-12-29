@@ -87,7 +87,7 @@ export function RouteGuard({ module, children }: { module: GuardKey; children: R
     // Menü zeigt Formulare/Ideen-Pool für Mitglieder auch über das Standardrecht (formulare/ideen_pool)
     if (module === 'antragsformulare') allowed = canAccessForms || hasModuleAccess('formulare');
     else if (module === 'bestellungen') allowed = hasModuleAccess('bestellungen') || isKdtStv;
-    else if (module === 'kassier') allowed = canViewAllFreigaben;
+    else if (module === 'kassier') allowed = canViewAllFreigaben || hasModuleAccess('freigaben');
     else if (module === 'beschluesse') allowed = canViewBeschlussRegister;
     else if (module === 'sitzungen') allowed = canViewSitzungen;
     else if (module === 'kommandobeschluesse') allowed = canViewKommandobeschluesse;
