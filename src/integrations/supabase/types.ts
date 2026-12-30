@@ -782,6 +782,148 @@ export type Database = {
         }
         Relationships: []
       }
+      event_activity_log: {
+        Row: {
+          acting_as: string | null
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: Json | null
+          entity_id: string | null
+          entity_type: string | null
+          event_id: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acting_as?: string | null
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json | null
+          entity_id?: string | null
+          entity_type?: string | null
+          event_id: string
+          id?: string
+        }
+        Update: {
+          acting_as?: string | null
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json | null
+          entity_id?: string | null
+          entity_type?: string | null
+          event_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_activity_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_activity_log_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_areas: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          event_id: string
+          id: string
+          name: string
+          responsible_id: string | null
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          event_id: string
+          id?: string
+          name: string
+          responsible_id?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          event_id?: string
+          id?: string
+          name?: string
+          responsible_id?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_areas_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_areas_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_areas_responsible_id_fkey"
+            columns: ["responsible_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_creator_grants: {
+        Row: {
+          granted_at: string
+          granted_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          granted_at?: string
+          granted_by?: string | null
+          user_id: string
+        }
+        Update: {
+          granted_at?: string
+          granted_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_creator_grants_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_creator_grants_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_form_templates: {
         Row: {
           adjustment: string
@@ -833,6 +975,190 @@ export type Database = {
           vehicles?: string | null
         }
         Relationships: []
+      }
+      event_members: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          event_id: string
+          id: string
+          invited_at: string
+          invited_by: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id: string
+          id?: string
+          invited_at?: string
+          invited_by?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id?: string
+          id?: string
+          invited_at?: string
+          invited_by?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_members_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_members_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_members_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_module_settings: {
+        Row: {
+          id: boolean
+          module_visible: boolean
+          notifications_enabled: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          module_visible?: boolean
+          notifications_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          module_visible?: boolean
+          notifications_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      event_need_items: {
+        Row: {
+          area_id: string | null
+          buyer_id: string | null
+          created_at: string
+          created_by: string | null
+          days_before: number | null
+          due_date: string | null
+          due_date_clamped: boolean
+          event_id: string
+          id: string
+          notes: string | null
+          quantity: number | null
+          sort_order: number
+          source: string | null
+          status: string
+          storage_location: string | null
+          supplier: string | null
+          unit: string | null
+          updated_at: string
+          what: string
+        }
+        ComputedFields: never
+        Insert: {
+          area_id?: string | null
+          buyer_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          days_before?: number | null
+          due_date?: string | null
+          due_date_clamped?: boolean
+          event_id: string
+          id?: string
+          notes?: string | null
+          quantity?: number | null
+          sort_order?: number
+          source?: string | null
+          status?: string
+          storage_location?: string | null
+          supplier?: string | null
+          unit?: string | null
+          updated_at?: string
+          what: string
+        }
+        Update: {
+          area_id?: string | null
+          buyer_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          days_before?: number | null
+          due_date?: string | null
+          due_date_clamped?: boolean
+          event_id?: string
+          id?: string
+          notes?: string | null
+          quantity?: number | null
+          sort_order?: number
+          source?: string | null
+          status?: string
+          storage_location?: string | null
+          supplier?: string | null
+          unit?: string | null
+          updated_at?: string
+          what?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_need_items_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "event_areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_need_items_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_need_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_need_items_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       event_participation_amount_history: {
         Row: {
@@ -1056,6 +1382,533 @@ export type Database = {
           {
             foreignKeyName: "event_participations_payment_settled_by_fkey"
             columns: ["payment_settled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_photos: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          storage_path: string
+          task_id: string | null
+          uploaded_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          storage_path: string
+          task_id?: string | null
+          uploaded_by?: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          storage_path?: string
+          task_id?: string | null
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_photos_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_photos_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "event_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_photos_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_reminders: {
+        Row: {
+          channel: string
+          created_at: string
+          event_id: string
+          id: string
+          kind: string
+          need_item_id: string | null
+          recipient_id: string
+          scheduled_for: string
+          sent_at: string | null
+          status: string
+          task_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          channel?: string
+          created_at?: string
+          event_id: string
+          id?: string
+          kind: string
+          need_item_id?: string | null
+          recipient_id: string
+          scheduled_for: string
+          sent_at?: string | null
+          status?: string
+          task_id?: string | null
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          kind?: string
+          need_item_id?: string | null
+          recipient_id?: string
+          scheduled_for?: string
+          sent_at?: string | null
+          status?: string
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_reminders_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_reminders_need_item_id_fkey"
+            columns: ["need_item_id"]
+            isOneToOne: false
+            referencedRelation: "event_need_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_reminders_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_reminders_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "event_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_task_helpers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          event_id: string
+          id: string
+          task_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          event_id: string
+          id?: string
+          task_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          event_id?: string
+          id?: string
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_task_helpers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_task_helpers_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_task_helpers_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "event_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_task_helpers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_tasks: {
+        Row: {
+          area_id: string | null
+          assignee_id: string | null
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          created_by: string | null
+          days_before: number | null
+          due_date: string | null
+          due_date_clamped: boolean
+          event_id: string
+          id: string
+          notes: string | null
+          parent_task_id: string | null
+          sort_order: number
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          area_id?: string | null
+          assignee_id?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          days_before?: number | null
+          due_date?: string | null
+          due_date_clamped?: boolean
+          event_id: string
+          id?: string
+          notes?: string | null
+          parent_task_id?: string | null
+          sort_order?: number
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          area_id?: string | null
+          assignee_id?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          days_before?: number | null
+          due_date?: string | null
+          due_date_clamped?: boolean
+          event_id?: string
+          id?: string
+          notes?: string | null
+          parent_task_id?: string | null
+          sort_order?: number
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_tasks_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "event_areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_tasks_assignee_id_fkey"
+            columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_tasks_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_tasks_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_tasks_parent_task_id_fkey"
+            columns: ["parent_task_id"]
+            isOneToOne: false
+            referencedRelation: "event_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_template_areas: {
+        Row: {
+          id: string
+          name: string
+          sort_order: number
+          template_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          name: string
+          sort_order?: number
+          template_id: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          sort_order?: number
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_template_areas_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "event_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_template_need_items: {
+        Row: {
+          id: string
+          notes: string | null
+          quantity: number | null
+          sort_order: number
+          source: string | null
+          template_id: string
+          unit: string | null
+          what: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          notes?: string | null
+          quantity?: number | null
+          sort_order?: number
+          source?: string | null
+          template_id: string
+          unit?: string | null
+          what: string
+        }
+        Update: {
+          id?: string
+          notes?: string | null
+          quantity?: number | null
+          sort_order?: number
+          source?: string | null
+          template_id?: string
+          unit?: string | null
+          what?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_template_need_items_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "event_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_template_tasks: {
+        Row: {
+          area_id: string | null
+          days_before: number
+          id: string
+          sort_order: number
+          template_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          area_id?: string | null
+          days_before?: number
+          id?: string
+          sort_order?: number
+          template_id: string
+          title: string
+        }
+        Update: {
+          area_id?: string | null
+          days_before?: number
+          id?: string
+          sort_order?: number
+          template_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_template_tasks_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "event_template_areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_template_tasks_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "event_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_system: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_system?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_system?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string
+          deputy_id: string | null
+          description: string | null
+          ends_at: string | null
+          expected_visitors: number | null
+          id: string
+          kind: string | null
+          location: string
+          name: string
+          responsible_id: string
+          starts_at: string
+          status: string
+          template_source_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          created_by?: string
+          deputy_id?: string | null
+          description?: string | null
+          ends_at?: string | null
+          expected_visitors?: number | null
+          id?: string
+          kind?: string | null
+          location: string
+          name: string
+          responsible_id: string
+          starts_at: string
+          status?: string
+          template_source_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          created_by?: string
+          deputy_id?: string | null
+          description?: string | null
+          ends_at?: string | null
+          expected_visitors?: number | null
+          id?: string
+          kind?: string | null
+          location?: string
+          name?: string
+          responsible_id?: string
+          starts_at?: string
+          status?: string
+          template_source_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_deputy_id_fkey"
+            columns: ["deputy_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_responsible_id_fkey"
+            columns: ["responsible_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -4380,6 +5233,37 @@ export type Database = {
           escalated_orders: string[]
         }[]
       }
+      event_abschliessen: { Args: { p_event: string }; Returns: undefined }
+      event_darf_aufgabe: { Args: { p_task: string }; Returns: boolean }
+      event_darf_bearbeiten: { Args: { p_event: string }; Returns: boolean }
+      event_darf_bereich: {
+        Args: { p_area: string; p_event: string }
+        Returns: boolean
+      }
+      event_darf_sehen: { Args: { p_event: string }; Returns: boolean }
+      event_darf_verwalten: { Args: { p_event: string }; Returns: boolean }
+      event_ist_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      event_ist_admin_oder_kdt: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      event_ist_anleger: { Args: Record<PropertyKey, never>; Returns: boolean }
+      event_ist_freigegeben: {
+        Args: { p_event: string; p_user: string }
+        Returns: boolean
+      }
+      event_ist_fuehrung: { Args: Record<PropertyKey, never>; Returns: boolean }
+      event_ist_teilnehmer: {
+        Args: { p_event: string; p_user: string }
+        Returns: boolean
+      }
+      event_modul_sichtbar: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      event_offen: { Args: { p_event: string }; Returns: boolean }
+      event_pfad_id: { Args: { p_name: string }; Returns: string }
+      event_wiedereroeffnen: { Args: { p_event: string }; Returns: undefined }
       generate_expense_report_number: {
         Args: Record<PropertyKey, never>
         Returns: string
