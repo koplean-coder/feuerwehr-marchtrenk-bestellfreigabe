@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Card } from '@/components/veranstaltungen/ui';
 import {
   AKTION_LABEL, BEDARF_STATUS_LABEL, ENTITY_LABEL, TASK_STATUS_LABEL,
-  formatDatum, formatUhrzeit, type LogRow,
+  formatDatum, formatUhrzeit, type AreaRow, type LogRow,
 } from '@/components/veranstaltungen/utils';
 
 const PLURAL: Record<string, string> = {
@@ -18,6 +18,7 @@ interface Gruppe {
   action: string;
   entityType: string;
   actingAs: string | null;
+  areaName: string | null;
   created: string;
   items: { id: string; bezeichnung: string; status: string | null }[];
 }
@@ -30,8 +31,8 @@ function statusWort(entityType: string, status: string | null): string {
 }
 
 export function VerlaufTab({
-  log, profileName,
-}: { log: LogRow[]; profileName: (id: string | null | undefined) => string }) {
+  log, profileName, areas = [],
+}: { log: LogRow[]; profileName: (id: string | null | undefined) => string; areas?: AreaRow[] }) {
   const [offen, setOffen] = useState<Record<string, boolean>>({});
 
   if (log.length === 0) {
@@ -46,7 +47,8 @@ export function VerlaufTab({
   for (const e of log) {
     const details = (e.details ?? {}) as { bezeichnung?: string; status?: string };
     const minute = `${formatDatum(e.created_at)} ${formatUhrzeit(e.created_at)}`;
-    const key = `${e.actor_id ?? 'system'}|${minute}|${e.action}|${e.entity_type ?? ''}`;
+    const areaName = e.area_name ?? (e.area_id ? areas.find((a) => a.id === e.area_id)?.name ?? null : null);
+    const key = `${e.actor_id ?? 'system'}|${minute}|${e.action}|${e.entity_type ?? ''}|${areaName ?? ''}`;
     const letzte = gruppen[gruppen.length - 1];
     const item = { id: e.id, bezeichnung: details.bezeichnung ?? '', status: details.status ?? null };
     if (letzte && letzte.key === key) {
@@ -54,7 +56,7 @@ export function VerlaufTab({
     } else {
       gruppen.push({
         key, actorId: e.actor_id, minute, action: e.action, entityType: e.entity_type ?? '',
-        actingAs: e.acting_as, created: e.created_at, items: [item],
+        actingAs: e.acting_as, areaName, created: e.created_at, items: [item],
       });
     }
   }
@@ -87,6 +89,7 @@ export function VerlaufTab({
             <p data-ev-id="ev_49ac0e1f16" className="text-sm text-pretty">
               <span data-ev-id="ev_1fb162b09b" className="font-medium">{wer}</span> {satz}
               {g.actingAs === 'vertreter' ? <span data-ev-id="ev_aeee27cdf9" className="text-muted-foreground"> (als Vertreter)</span> : null}.
+              {g.areaName ? <span data-ev-id="ev_verlauf_bereich" className="text-muted-foreground"> · Bereich: {g.areaName}</span> : null}
             </p>
             <p data-ev-id="ev_8fccb671c1" className="mt-0.5 text-xs text-muted-foreground">{g.minute}</p>
             {mehrfach ? (

@@ -411,10 +411,10 @@ const FUNKTION_LABEL: Record<string, string> = {
   zugskommandant: 'Zugskommandant',
 };
 
-export function funktionText(p: ProfileLite): string {
+export function funktionText(p: ProfileLite, portalLabels?: Record<string, string>): string {
   const fns = (p.functions ?? []).map((f) => {
     const k = String(f).toLowerCase();
-    return FUNKTION_LABEL[k] ?? k.replace(/_/g, ' ');
+    return portalLabels?.[k] ?? FUNKTION_LABEL[k] ?? k.replace(/_/g, ' ');
   });
   const teile: string[] = [];
   if (p.role === 'admin') teile.push('Admin');

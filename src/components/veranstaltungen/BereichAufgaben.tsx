@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, GripVertical, MoreVertical, Plus } from 'lucide-react';
 import { Badge, Bestaetigung, Btn, Card, EingabeDialog, Progress, Sheet, inputClass } from '@/components/veranstaltungen/ui';
 import { BereichSymbol } from '@/components/veranstaltungen/BereichSymbol';
@@ -35,6 +35,23 @@ export function BereichAufgaben({
   const [erledigtOffen, setErledigtOffen] = useState(false);
   const [moveTask, setMoveTask] = useState<TaskRow | null>(null);
   const [moveMenuId, setMoveMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && el.closest('[data-bereichsmenu]')) return;
+      setMenu(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onDown);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', onDown); };
+  }, [menu]);
+
+  useEffect(() => {
+    if (picker || umbenennen || loeschenFrage || moveTask) setMenu(false);
+  }, [picker, umbenennen, loeschenFrage, moveTask]);
 
   const bereichTasks = tasks.filter((t) => (area ? t.area_id === area.id : !t.area_id));
   const topLevel = bereichTasks.filter((t) => !t.parent_task_id);
@@ -256,7 +273,7 @@ export function BereichAufgaben({
           ) : null}
         </div>
         {area && darfVerwalten ? (
-          <div data-ev-id="ev_bf7976775f" className="relative shrink-0">
+          <div data-ev-id="ev_bf7976775f" data-bereichsmenu className="relative shrink-0">
             <button data-ev-id="ev_5198b865c3" type="button" aria-label="Bereichsmenü" onClick={() => setMenu((m) => !m)}
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
               <MoreVertical className="h-5 w-5" />

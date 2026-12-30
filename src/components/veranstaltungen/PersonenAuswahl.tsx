@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Btn, Sheet, inputClass } from '@/components/veranstaltungen/ui';
+import { useFunktionLabels } from '@/components/veranstaltungen/funktionen';
 import {
   funktionText, initialen, istErweitertesKommando, istKommandoPerson, normalisiere,
   type ProfileLite,
@@ -36,6 +37,7 @@ export function PersonenAuswahl({
   const [inaktive, setInaktive] = useState(false);
   const [frueherId, setFrueherId] = useState('');
   const [laedtFrueher, setLaedtFrueher] = useState(false);
+  const funktionLabels = useFunktionLabels();
 
   useEffect(() => {
     if (!open) return;
@@ -208,7 +210,7 @@ export function PersonenAuswahl({
                 <span data-ev-id="ev_pa_txt" className="min-w-0 flex-1">
                   <span data-ev-id="ev_pa_name" className="block truncate text-sm font-medium">{p.full_name}</span>
                   <span data-ev-id="ev_pa_fn" className="block truncate text-xs text-muted-foreground">
-                    {funktionText(p) || 'Mitglied'}
+                    {funktionText(p, funktionLabels) || 'Mitglied'}
                   </span>
                 </span>
                 {locked ? (

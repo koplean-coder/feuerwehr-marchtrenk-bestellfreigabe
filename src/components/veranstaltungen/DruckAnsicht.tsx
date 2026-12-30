@@ -1,39 +1,82 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import QRCode from 'qrcode';
-import logoImage from '@/assets/uploads/logo.png';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
+import { QRCodeSVG } from 'qrcode.react';
+import { FileDown, Printer, X } from 'lucide-react';
+import ffLogo from '@/assets/uploads/ff-marchtrenk-logo.png';
+import { RED, A4_WIDTH_PX } from '@/utils/beschlussDok';
 import {
-  formatDatumKurz, formatTermin, gruppiereAufgaben, todayVienna,
-  type AreaRow, type EventRow, type HelperRow, type TaskRow,
+  druckName, formatDatumKurz, formatTermin, teamText, todayVienna,
+  type AreaRow, type BereichUebersicht, type ContactRow, type EventRow, type HelperRow, type TaskRow,
 } from '@/components/veranstaltungen/utils';
-import { OEFFENTLICHE_ADRESSE } from '@/components/veranstaltungen/WerMachtWas';
+import { OEFFENTLICHE_ADRESSE, type DruckOptionen } from '@/components/veranstaltungen/WerMachtWas';
+import { baueAbhakSeiten, type Seite } from '@/components/veranstaltungen/druckSeiten';
+
+const ART_LABEL: Record<DruckOptionen['mode'], string> = {
+  aushang: 'Aushang',
+  intern: 'Interne Liste',
+  abhakliste: 'Abhakliste',
+};
+
+const TITEL: Record<DruckOptionen['mode'], string> = {
+  aushang: 'Wer macht was?',
+  intern: 'Wer macht was? – Intern',
+  abhakliste: 'Abhakliste',
+};
+
+
+function Heading({ children }: { children: ReactNode }) {
+  return (
+    <div data-ev-id="ev_dr_heading" className="mt-[5mm] mb-[2mm] flex items-end gap-[2mm]">
+      <span data-ev-id="ev_dr_heading_t" className="text-[11pt] font-bold" style={{ color: RED }}>{children}</span>
+      <span data-ev-id="ev_dr_heading_l" className="mb-[1.2mm] h-px flex-1" style={{ backgroundColor: RED }} />
+    </div>
+  );
+}
 
 export function DruckAnsicht({
-  mode, areaId, event, areas, tasks, helpers, profileName, onClose,
+  optionen, event, areas, tasks, helpers, contacts, overview, profileName, onClose,
 }: {
-  mode: 'uebersicht' | 'abhakliste'; areaId: string | null;
+  optionen: DruckOptionen;
   event: EventRow; areas: AreaRow[]; tasks: TaskRow[]; helpers: HelperRow[];
+  contacts: ContactRow[]; overview: BereichUebersicht[];
   profileName: (id: string | null | undefined) => string;
   onClose: () => void;
 }) {
-  const [qr, setQr] = useState('');
+  const containerRef = useRef<HTMLDivElement>(null);
+  const sheetRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [scale, setScale] = useState(1);
   const [stand, setStand] = useState('');
+  const [exporting, setExporting] = useState(false);
   const heute = todayVienna();
 
   useEffect(() => {
     setStand(new Date().toLocaleString('de-AT', {
       day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
     }));
-    QRCode.toDataURL(`${OEFFENTLICHE_ADRESSE}/veranstaltungen/${event.id}`, { margin: 0, width: 200 })
-      .then(setQr).catch(() => undefined);
-  }, [event.id]);
+  }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => window.print(), 350);
-    const nachDruck = () => onClose();
-    window.addEventListener('afterprint', nachDruck);
-    return () => { clearTimeout(t); window.removeEventListener('afterprint', nachDruck); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useLayoutEffect(() => {
+    const update = () => {
+      const w = containerRef.current?.clientWidth || window.innerWidth;
+      setScale(Math.min(1, (w - 24) / A4_WIDTH_PX));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    if (containerRef.current) ro.observe(containerRef.current);
+    return () => ro.disconnect();
+  }, []);
+
+  const sichtbar = overview.length > 0
+    ? areas.filter((a) => overview.find((o) => o.area_id === a.id)?.full_access)
+    : areas;
 
   const teamGroesse = (a: AreaRow) => {
     const ids = new Set<string>();
@@ -44,135 +87,241 @@ export function DruckAnsicht({
     return ids.size;
   };
 
-  const kopf = (
-    <div data-ev-id="ev_5bb1713989" className="mb-4 flex items-start justify-between gap-4 border-b border-black pb-3">
-      <div data-ev-id="ev_d32164144c" className="flex items-center gap-3">
-        <img data-ev-id="ev_14cff5389d" src={logoImage} alt="Feuerwehr Marchtrenk" className="h-14 w-auto" />
-        <div data-ev-id="ev_d85d819cb8">
-          <p data-ev-id="ev_8ad569b1b0" className="text-[11px] uppercase tracking-wide">Freiwillige Feuerwehr Marchtrenk</p>
-          <p data-ev-id="ev_60a93b0814" className="text-lg font-bold">{event.name}</p>
-          <p data-ev-id="ev_a9cd6a184e" className="text-xs">{formatTermin(event.starts_at)}{event.location ? ` · ${event.location}` : ''}</p>
+  const telefonVon = (userId: string | null | undefined) => {
+    if (!userId) return null;
+    return contacts.find((c) => c.user_id === userId && c.consent_at)?.phone ?? null;
+  };
+
+  const name = (id: string | null | undefined) => (id ? druckName(profileName(id)) : '');
+  const offen = <span data-ev-id="ev_dr_offen" className="italic">noch offen</span>;
+  const personZelle = (id: string | null | undefined) => (id ? name(id) : offen);
+
+  const kopfBlock = (
+    <>
+      <div data-ev-id="ev_dr_kopf" className="flex items-start justify-between gap-[6mm]">
+        <div data-ev-id="ev_dr_kopf_links" className="text-[9pt] leading-snug text-[#505050]">
+          <p data-ev-id="ev_dr_art" className="font-bold text-black">{ART_LABEL[optionen.mode]}</p>
+          <p data-ev-id="ev_dr_veranstaltung">{event.name}</p>
+          <p data-ev-id="ev_dr_stand">Stand: {stand || '–'}</p>
+        </div>
+        <img data-ev-id="ev_dr_logo" src={ffLogo} alt="Freiwillige Feuerwehr Marchtrenk"
+          className="h-[19mm] w-[75mm] shrink-0 object-contain object-right" crossOrigin="anonymous" />
+      </div>
+      <div data-ev-id="ev_dr_linie" className="mt-[3mm] h-[0.3mm]" style={{ backgroundColor: RED }} />
+      <h1 data-ev-id="ev_dr_titel" className="mt-[7mm] inline-block self-start border-b-[0.5mm] text-[16pt] font-bold uppercase leading-none"
+        style={{ color: RED, borderColor: RED }}>
+        {TITEL[optionen.mode]}
+      </h1>
+      <p data-ev-id="ev_dr_evname" className="mt-[4mm] text-[13pt] font-bold leading-snug">{event.name}</p>
+      <p data-ev-id="ev_dr_termin" className="mt-[1mm] text-[10pt] text-[#3c3c3c]">
+        {formatTermin(event.starts_at)}{event.location ? ` · ${event.location}` : ''}
+      </p>
+    </>
+  );
+
+  const fussBlock = (nr: number, gesamt: number) => (
+    <div data-ev-id="ev_dr_fuss" className="mt-auto flex items-end justify-between gap-[6mm] border-t border-[#dcdcdc] pt-[3mm] text-[8pt] text-[#505050]">
+      <div data-ev-id="ev_dr_fuss_links" className="flex items-center gap-[3mm]">
+        <QRCodeSVG value={`${OEFFENTLICHE_ADRESSE}/veranstaltungen/${event.id}`} size={44} level="M" />
+        <div data-ev-id="ev_dr_fuss_txt">
+          <p data-ev-id="ev_dr_fuss_portal" className="font-bold text-[#3c3c3c]">Aktuelle Liste im Portal</p>
+          <p data-ev-id="ev_dr_fuss_stand">Stand: {stand || '–'}</p>
         </div>
       </div>
-      <div data-ev-id="ev_ca4da4152d" className="text-right text-[11px]">
-        <p data-ev-id="ev_2e5aadf419" className="font-semibold uppercase">{mode === 'uebersicht' ? 'Wer macht was?' : 'Abhakliste'}</p>
-        <p data-ev-id="ev_c056bedc3e">Stand: {stand}</p>
-      </div>
+      <p data-ev-id="ev_dr_fuss_seite">Seite {nr} von {gesamt}</p>
     </div>
   );
 
-  const abhakBereiche = areaId ? areas.filter((a) => a.id === areaId) : areas;
+  const tabellenKopf = (spalten: { label: string; className?: string }[]) => (
+    <thead data-ev-id="ev_dr_thead">
+      <tr data-ev-id="ev_dr_thead_tr" className="text-white" style={{ backgroundColor: RED }}>
+        {spalten.map((s) => (
+          <th data-ev-id="ev_dr_th" key={s.label} className={`px-[2mm] py-[1.5mm] text-left font-bold ${s.className ?? ''}`}>{s.label}</th>
+        ))}
+      </tr>
+    </thead>
+  );
 
-  const inhalt = mode === 'uebersicht' ? (
-    <div data-ev-id="ev_c323324439">
-      {kopf}
-      <table data-ev-id="ev_923f7f53a2" className="mb-4 w-full text-xs">
-        <tbody data-ev-id="ev_35d77de715">
-          <tr data-ev-id="ev_a85699305b">
-            <td data-ev-id="ev_c9f34dce48" className="w-40 py-1 font-semibold">Gesamtverantwortung</td>
-            <td data-ev-id="ev_6366f13e0a" className="py-1">{event.responsible_id ? profileName(event.responsible_id) : 'noch offen'}</td>
-          </tr>
-          <tr data-ev-id="ev_1541b0a869">
-            <td data-ev-id="ev_d5b9643a1c" className="py-1 font-semibold">Vertretung</td>
-            <td data-ev-id="ev_8cfeca8da5" className="py-1">{event.deputy_id ? profileName(event.deputy_id) : 'noch offen'}</td>
-          </tr>
-        </tbody>
-      </table>
-      <table data-ev-id="ev_b27c6de072" className="w-full border-collapse text-xs">
-        <thead data-ev-id="ev_124f53a606">
-          <tr data-ev-id="ev_3b3388def4">
-            <th data-ev-id="ev_a2a1b22cb2" className="border border-black px-2 py-1 text-left">Bereich</th>
-            <th data-ev-id="ev_bafbb481a3" className="border border-black px-2 py-1 text-left">Hauptverantwortlich</th>
-            <th data-ev-id="ev_0730bb93d5" className="border border-black px-2 py-1 text-left">Team</th>
-          </tr>
-        </thead>
-        <tbody data-ev-id="ev_31fc8ecacf">
-          {areas.map((a) => (
-            <tr data-ev-id="ev_c2aacddf57" key={a.id}>
-              <td data-ev-id="ev_de03e9f29d" className="border border-black px-2 py-1">{a.name}</td>
-              <td data-ev-id="ev_b209534b82" className="border border-black px-2 py-1">
-                {a.responsible_id ? profileName(a.responsible_id) : 'noch offen'}
-              </td>
-              <td data-ev-id="ev_6d28f71449" className="border border-black px-2 py-1">{teamGroesse(a)}</td>
-            </tr>
+  const personMitTel = (id: string | null | undefined) => {
+    if (!id) return offen;
+    const nr = telefonVon(id);
+    return (
+      <span data-ev-id="ev_dr_person_tel">
+        <span data-ev-id="ev_dr_person_name" className="font-bold">{name(id)}</span>
+        {nr ? <span data-ev-id="ev_dr_person_nr"> · {nr}</span> : <span data-ev-id="ev_dr_person_leer"> · –</span>}
+      </span>
+    );
+  };
+
+  // ---------- Seiten aufbauen ----------
+  const seiten: Seite[] = optionen.mode === 'abhakliste'
+    ? baueAbhakSeiten(sichtbar, tasks, optionen.areaIds, optionen.eigeneSeite)
+    : [{ kopf: true, bereiche: [] }];
+
+  const inhaltSeite = (s: Seite, nr: number) => {
+    if (optionen.mode === 'abhakliste') {
+      return (
+        <>
+          {s.kopf ? kopfBlock : null}
+          {s.bereiche.map((b, bi) => (
+            <div data-ev-id="ev_dr_bereich" key={`${b.area.id}-${bi}`} className={bi > 0 || s.kopf ? 'mt-[5mm]' : 'mt-[6mm]'}>
+              <div data-ev-id="ev_dr_bereich_kopf" className="mb-[1.5mm] flex flex-wrap items-baseline justify-between gap-x-[4mm]">
+                <p data-ev-id="ev_dr_bereich_name" className="text-[11pt] font-bold">
+                  {b.area.name}{b.fortsetzung ? ' (Fortsetzung)' : ''}
+                </p>
+                <p data-ev-id="ev_dr_bereich_verant" className="text-[9pt] text-[#505050]">
+                  Verantwortlich: {b.area.responsible_id ? <span data-ev-id="ev_dr_verant_name" className="font-bold text-black">{name(b.area.responsible_id)}</span> : offen}
+                </p>
+              </div>
+              <table data-ev-id="ev_dr_tabelle" className="w-full border-collapse text-[9pt]">
+                {tabellenKopf([
+                  { label: '✓', className: 'w-[8mm] text-center' },
+                  { label: 'Aufgabe' },
+                  { label: 'Termin', className: 'w-[24mm]' },
+                  { label: 'Person', className: 'w-[42mm]' },
+                ])}
+                <tbody data-ev-id="ev_dr_tbody">
+                  {b.rows.map((t) => {
+                    const erledigt = t.status === 'erledigt';
+                    return (
+                      <tr data-ev-id="ev_dr_tr" key={t.id} className="border-b border-[#dcdcdc] align-top">
+                        <td data-ev-id="ev_dr_td_check" className="px-[2mm] py-[1.5mm] text-center">
+                          <span data-ev-id="ev_dr_check" className={`inline-block h-[3.2mm] w-[3.2mm] border border-black align-middle ${erledigt ? 'bg-black' : ''}`} />
+                        </td>
+                        <td data-ev-id="ev_dr_td_titel" className={`px-[2mm] py-[1.5mm] ${erledigt ? 'line-through text-[#505050]' : ''} ${t.parent_task_id ? 'pl-[6mm]' : ''}`}>
+                          {t.title}
+                        </td>
+                        <td data-ev-id="ev_dr_td_termin" className="px-[2mm] py-[1.5mm]">{t.due_date ? formatDatumKurz(t.due_date) : '–'}</td>
+                        <td data-ev-id="ev_dr_td_person" className="px-[2mm] py-[1.5mm]">{personZelle(t.assignee_id)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           ))}
-        </tbody>
-      </table>
-      <div data-ev-id="ev_759a137a9b" className="mt-4 flex items-center gap-3">
-        {qr ? <img data-ev-id="ev_2e9a8ed4d3" src={qr} alt="" className="h-20 w-20" /> : null}
-        <p data-ev-id="ev_6bc834f2ee" className="text-[10px] break-all">{OEFFENTLICHE_ADRESSE}/veranstaltungen/{event.id}</p>
-      </div>
-    </div>
-  ) : (
-    <div data-ev-id="ev_0d3112c1b4">
-      {abhakBereiche.map((a, i) => {
-        const gruppen = gruppiereAufgaben(tasks.filter((t) => t.area_id === a.id), heute);
-        const erledigt = tasks.filter((t) => t.area_id === a.id && t.status === 'erledigt');
-        return (
-          <div data-ev-id="ev_aefadfce4b" key={a.id} className={i > 0 ? 'break-before-page' : ''}>
-            {kopf}
-            <p data-ev-id="ev_81eb6e0113" className="mb-2 text-sm font-bold">Bereich: {a.name}</p>
-            <table data-ev-id="ev_4d88ed7411" className="w-full border-collapse text-xs">
-              <thead data-ev-id="ev_1ec89e04f0">
-                <tr data-ev-id="ev_3a1e233aac">
-                  <th data-ev-id="ev_b26f25ee4d" className="w-8 border border-black px-1 py-1">✓</th>
-                  <th data-ev-id="ev_99af33fb36" className="border border-black px-2 py-1 text-left">Aufgabe</th>
-                  <th data-ev-id="ev_a519483aaa" className="w-24 border border-black px-2 py-1 text-left">Termin</th>
-                  <th data-ev-id="ev_415ebff21d" className="w-40 border border-black px-2 py-1 text-left">Person</th>
+        </>
+      );
+    }
+
+    const liste = optionen.mode === 'aushang'
+      ? sichtbar.filter((a) => a.show_on_posting && !a.confidential)
+      : sichtbar;
+    return (
+      <>
+        {kopfBlock}
+        <Heading>{optionen.mode === 'aushang' ? 'Bereiche und Verantwortliche' : 'Bereiche mit Telefonnummern'}</Heading>
+        {liste.length === 0 ? (
+          <p data-ev-id="ev_dr_leer" className="text-[10pt] italic text-[#505050]">Keine Bereiche freigegeben.</p>
+        ) : (
+          <table data-ev-id="ev_dr_tabelle" className="w-full border-collapse text-[9pt]">
+            {tabellenKopf([
+              { label: 'Bereich' },
+              { label: 'Hauptverantwortlich' },
+              { label: 'Stellvertretung' },
+              { label: 'Team', className: 'w-[24mm]' },
+            ])}
+            <tbody data-ev-id="ev_dr_tbody">
+              {liste.map((a) => (
+                <tr data-ev-id="ev_dr_tr" key={a.id} className="border-b border-[#dcdcdc] align-top">
+                  <td data-ev-id="ev_dr_td_bereich" className="px-[2mm] py-[1.5mm] font-bold">{a.name}</td>
+                  <td data-ev-id="ev_dr_td_hv" className="px-[2mm] py-[1.5mm]">
+                    {optionen.mode === 'intern' ? personMitTel(a.responsible_id) : personZelle(a.responsible_id)}
+                  </td>
+                  <td data-ev-id="ev_dr_td_stv" className="px-[2mm] py-[1.5mm]">
+                    {optionen.mode === 'intern' ? personMitTel(a.deputy_id) : personZelle(a.deputy_id)}
+                  </td>
+                  <td data-ev-id="ev_dr_td_team" className="px-[2mm] py-[1.5mm]">{teamText(teamGroesse(a))}</td>
                 </tr>
-              </thead>
-              <tbody data-ev-id="ev_26c4946314">
-                {gruppen.flatMap((g) => g.tasks).map((t) => (
-                  <tr data-ev-id="ev_9518d60cb1" key={t.id}>
-                    <td data-ev-id="ev_6cedb8902d" className="border border-black px-1 py-1 text-center">
-                      <span data-ev-id="ev_f9e9819819" className="inline-block h-3 w-3 border border-black align-middle" />
-                    </td>
-                    <td data-ev-id="ev_22bd51e2df" className="border border-black px-2 py-1">{t.title}</td>
-                    <td data-ev-id="ev_71ff8ceedd" className="border border-black px-2 py-1">{t.due_date ? formatDatumKurz(t.due_date) : '–'}</td>
-                    <td data-ev-id="ev_e431b323aa" className="border border-black px-2 py-1">
-                      {t.assignee_id ? profileName(t.assignee_id) : 'noch offen'}
-                    </td>
-                  </tr>
-                ))}
-                {erledigt.map((t) => (
-                  <tr data-ev-id="ev_2be8f6c327" key={t.id}>
-                    <td data-ev-id="ev_ef6ab212a2" className="border border-black px-1 py-1 text-center">
-                      <span data-ev-id="ev_f71483c273" className="inline-block h-3 w-3 border border-black align-middle bg-black" />
-                    </td>
-                    <td data-ev-id="ev_06883741a2" className="border border-black px-2 py-1 line-through">{t.title}</td>
-                    <td data-ev-id="ev_2e3bfccb97" className="border border-black px-2 py-1">{t.due_date ? formatDatumKurz(t.due_date) : '–'}</td>
-                    <td data-ev-id="ev_2613f28767" className="border border-black px-2 py-1">
-                      {t.assignee_id ? profileName(t.assignee_id) : 'noch offen'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        );
-      })}
-    </div>
-  );
+              ))}
+            </tbody>
+          </table>
+        )}
+      </>
+    );
+  };
+
+  const handlePdf = async () => {
+    const els = sheetRefs.current.filter(Boolean) as HTMLDivElement[];
+    if (els.length === 0) return;
+    setExporting(true);
+    try {
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      for (let i = 0; i < els.length; i++) {
+        const canvas = await html2canvas(els[i], {
+          scale: 2, useCORS: true, backgroundColor: '#ffffff',
+          onclone: (doc) => {
+            doc.querySelectorAll<HTMLElement>('.a4-scale').forEach((el) => { el.style.transform = 'none'; });
+          },
+        });
+        if (i > 0) pdf.addPage();
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, (canvas.height * 210) / canvas.width);
+      }
+      pdf.save(`${TITEL[optionen.mode].replace(/[^A-Za-zÄÖÜäöüß]+/g, '_')}_${event.name.replace(/[^A-Za-zÄÖÜäöüß0-9]+/g, '_')}.pdf`);
+    } catch (err) {
+      console.error('PDF-Export fehlgeschlagen:', err);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return createPortal(
-    <>
-      <style data-ev-id="ev_b81d90ea7a">{`
+    <div data-ev-id="ev_dr_overlay" className="a4-overlay fixed inset-0 z-[100] flex flex-col bg-neutral-700/95">
+      <style data-ev-id="ev_dr_style">{`
         @media print {
-          @page { size: A4 portrait; margin: 12mm; }
-          body > *:not(#druckbereich) { display: none !important; }
-          #druckbereich { display: block !important; }
-          #druckbereich * { color: #000 !important; background: #fff !important; }
+          @page { size: A4; margin: 0; }
+          body * { visibility: hidden !important; }
+          .a4-overlay, .a4-overlay * { visibility: visible !important; }
+          .a4-overlay { position: absolute !important; inset: 0 !important; background: #fff !important; overflow: visible !important; height: auto !important; display: block !important; }
+          .a4-toolbar { display: none !important; }
+          .a4-scroll { overflow: visible !important; padding: 0 !important; height: auto !important; }
+          .a4-holder { height: auto !important; width: auto !important; }
+          .a4-scale { transform: none !important; }
+          .a4-sheet { box-shadow: none !important; margin: 0 !important; break-after: page; page-break-after: always; }
+          .a4-sheet:last-child { break-after: auto; page-break-after: auto; }
+          .a4-noprint { display: none !important; }
         }
       `}</style>
-      <div data-ev-id="ev_469fbbf65f" id="druckbereich" className="fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black">
-        <div data-ev-id="ev_f8996b5a9e" className="mx-auto max-w-[190mm]">{inhalt}</div>
-        <div data-ev-id="ev_bbe550fcdd" className="mt-4 flex justify-end print:hidden">
-          <button data-ev-id="ev_8910415cbb" type="button" onClick={onClose} className="min-h-11 rounded-lg border border-black px-4 text-sm">
-            Schließen
+
+      <div data-ev-id="ev_dr_toolbar" className="a4-toolbar flex items-center justify-between gap-2 bg-neutral-900 px-3 py-2 text-white">
+        <div data-ev-id="ev_dr_toolbar_txt" className="min-w-0">
+          <p data-ev-id="ev_dr_toolbar_titel" className="truncate text-sm font-semibold">{TITEL[optionen.mode]}</p>
+          <p data-ev-id="ev_dr_toolbar_sub" className="truncate text-xs text-neutral-400">{event.name}</p>
+        </div>
+        <div data-ev-id="ev_dr_toolbar_btns" className="flex shrink-0 items-center gap-1">
+          <button data-ev-id="ev_dr_btn_print" type="button" onClick={() => window.print()}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm hover:bg-white/10" title="Drucken">
+            <Printer className="h-4 w-4" /><span data-ev-id="ev_dr_btn_print_t" className="hidden sm:inline">Drucken</span>
+          </button>
+          <button data-ev-id="ev_dr_btn_pdf" type="button" onClick={handlePdf} disabled={exporting}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50" title="PDF herunterladen">
+            <FileDown className="h-4 w-4" /><span data-ev-id="ev_dr_btn_pdf_t" className="hidden sm:inline">{exporting ? 'Erstelle…' : 'PDF'}</span>
+          </button>
+          <button data-ev-id="ev_dr_btn_close" type="button" onClick={onClose}
+            className="rounded-lg p-2 hover:bg-white/10" title="Schließen" aria-label="Schließen">
+            <X className="h-5 w-5" />
           </button>
         </div>
       </div>
-    </>,
+
+      <div data-ev-id="ev_dr_scroll" ref={containerRef} className="a4-scroll flex-1 overflow-auto px-3 py-4">
+        <div data-ev-id="ev_dr_sheets" className="mx-auto flex flex-col items-center gap-4">
+          {seiten.map((s, i) => (
+            <div data-ev-id="ev_dr_holder" key={i} className="a4-holder" style={{ width: A4_WIDTH_PX * scale }}>
+              <div data-ev-id="ev_dr_scale" className="a4-scale origin-top-left" style={{ transform: `scale(${scale})`, width: A4_WIDTH_PX }}>
+                <div data-ev-id="ev_dr_sheet"
+                  ref={(el) => { sheetRefs.current[i] = el; }}
+                  className="a4-sheet relative flex min-h-[297mm] w-[210mm] flex-col bg-white px-[15mm] pt-[10mm] pb-[12mm] text-black shadow-2xl"
+                  style={{ fontFamily: 'Roboto, Arial, sans-serif' }}>
+                  {inhaltSeite(s, i + 1)}
+                  {fussBlock(i + 1, seiten.length)}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>,
     document.body,
   );
 }

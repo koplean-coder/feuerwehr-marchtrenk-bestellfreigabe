@@ -16,7 +16,7 @@ import { BearbeitenSheet } from '@/components/veranstaltungen/BearbeitenSheet';
 import { BereicheListe } from '@/components/veranstaltungen/BereicheListe';
 import { BereichAufgaben } from '@/components/veranstaltungen/BereichAufgaben';
 import { Zeitplan } from '@/components/veranstaltungen/Zeitplan';
-import { WerMachtWas } from '@/components/veranstaltungen/WerMachtWas';
+import { WerMachtWas, type DruckOptionen } from '@/components/veranstaltungen/WerMachtWas';
 import { DruckAnsicht } from '@/components/veranstaltungen/DruckAnsicht';
 import { MeineAufgabenTab } from '@/components/veranstaltungen/MeineAufgabenTab';
 import { BedarfeTab } from '@/components/veranstaltungen/BedarfeTab';
@@ -52,7 +52,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
   const [werMachtWasOffen, setWerMachtWasOffen] = useState(false);
   const [ansichtMitglied, setAnsichtMitglied] = useState<string | null>(null);
   const [mitgliedPicker, setMitgliedPicker] = useState(false);
-  const [druck, setDruck] = useState<{ mode: 'uebersicht' | 'abhakliste'; areaId: string | null } | null>(null);
+  const [druck, setDruck] = useState<DruckOptionen | null>(null);
   const [vorlageName, setVorlageName] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,7 +124,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
     );
   }
 
-  const { event, members, areas, tasks, helpers, needs, photos, log, overview, areaMembers, fortschritt: fs } = daten;
+  const { event, members, areas, tasks, helpers, needs, photos, log, overview, areaMembers, contacts, fortschritt: fs } = daten;
   const prozent = fs.task_count > 0 ? Math.round((fs.done_count / fs.task_count) * 100) : 0;
   const darfVerwalten = rechte.darfVerwalten(event);
   const darfBearbeiten = rechte.darfBearbeiten(event);
@@ -475,7 +475,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
 
       {tab === 'verlauf' ? (
         <div data-ev-id="ev_b8765ecbfa" className="mx-auto w-full max-w-3xl">
-          <VerlaufTab log={log} profileName={profileName} />
+          <VerlaufTab log={log} profileName={profileName} areas={areas} />
         </div>
       ) : null}
 
@@ -500,9 +500,10 @@ export function VeranstaltungDetail({ id }: { id: string }) {
 
       <Sheet open={werMachtWasOffen} title="Wer macht was?" onClose={() => setWerMachtWasOffen(false)}>
         <WerMachtWas
-          event={event} areas={areas} tasks={tasks} helpers={helpers} profiles={profiles}
+          event={event} areas={areas} tasks={tasks} helpers={helpers}
+          contacts={contacts} members={members}
           rechte={rechte} profileName={profileName} onChanged={reload} onFehler={setFehler}
-          onDruck={(mode, areaId) => { setWerMachtWasOffen(false); setDruck({ mode, areaId }); }}
+          onDruck={(o) => { setWerMachtWasOffen(false); setDruck(o); }}
         />
       </Sheet>
 
@@ -573,8 +574,9 @@ export function VeranstaltungDetail({ id }: { id: string }) {
 
       {druck ? (
         <DruckAnsicht
-          mode={druck.mode} areaId={druck.areaId} event={event} areas={areas} tasks={tasks}
-          helpers={helpers} profileName={profileName} onClose={() => setDruck(null)}
+          optionen={druck} event={event} areas={areas} tasks={tasks}
+          helpers={helpers} contacts={contacts} overview={overview}
+          profileName={profileName} onClose={() => setDruck(null)}
         />
       ) : null}
 
