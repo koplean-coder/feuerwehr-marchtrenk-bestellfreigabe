@@ -40,6 +40,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
   });
   const [aufgabeId, setAufgabeId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>(null);
+  const [vorherigeAnsicht, setVorherigeAnsicht] = useState<'bereiche' | 'zeitplan' | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [mehrOffen, setMehrOffen] = useState(false);
   const [bearbeitenOffen, setBearbeitenOffen] = useState(false);
@@ -98,7 +99,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 6000);
+    const t = setTimeout(() => setToast(null), 8000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -220,6 +221,19 @@ export function VeranstaltungDetail({ id }: { id: string }) {
     else setMobilBereich(false);
   };
 
+  const filterSetzen = (f: Exclude<Filter, null>) => {
+    if (filter === f) { filterEntfernen(); return; }
+    setVorherigeAnsicht(ansicht);
+    setFilter(f);
+    setTab('bereiche');
+    setAnsicht('zeitplan');
+  };
+
+  const filterEntfernen = () => {
+    setFilter(null);
+    if (vorherigeAnsicht) { setAnsicht(vorherigeAnsicht); setVorherigeAnsicht(null); }
+  };
+
   const tabs = [
     { key: 'meine', label: 'Meine Aufgaben' },
     { key: 'bereiche', label: 'Bereiche' },
@@ -308,7 +322,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
       wert: heuteFaellig,
       extra: ueberfaellig > 0 ? `${ueberfaellig} überfällig` : null,
       aktiv: filter === 'heute',
-      klick: () => { setTab('bereiche'); setAnsicht('bereiche'); setFilter(filter === 'heute' ? null : 'heute'); },
+      klick: () => filterSetzen('heute'),
     },
     {
       key: 'ohne' as const,
@@ -316,7 +330,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
       wert: ohnePerson,
       extra: null,
       aktiv: filter === 'ohne',
-      klick: () => { setTab('bereiche'); setAnsicht('bereiche'); setFilter(filter === 'ohne' ? null : 'ohne'); },
+      klick: () => filterSetzen('ohne'),
     },
     {
       key: 'bedarf' as const,
@@ -349,7 +363,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
         <div data-ev-id="ev_a406c3871a" className="flex items-center gap-2">
           <span data-ev-id="ev_bcd6b6d0fb" className="inline-flex items-center gap-1 rounded-full bg-primary/10 py-1 pl-3 pr-1 text-xs font-medium text-primary">
             Filter: {filter === 'heute' ? 'Heute fällig' : 'Ohne Person'}
-            <button data-ev-id="ev_51267e3081" type="button" onClick={() => setFilter(null)} aria-label="Filter entfernen"
+            <button data-ev-id="ev_51267e3081" type="button" onClick={filterEntfernen} aria-label="Filter entfernen"
               className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-primary/15">
               <X className="h-4 w-4" />
             </button>
@@ -398,7 +412,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
               <div data-ev-id="ev_f8b2395c6d" className={`${mobilBereich ? 'hidden md:block' : 'block'} min-w-0`}>
                 <BereicheListe
                   areas={areas} tasks={tasks} selectedId={bereichId} onSelect={bereichOeffnen}
-                  onAdd={bereichAnlegen} onDropTask={(zielId) => { if (dragTaskId) verschieben(dragTaskId, zielId); setDragTaskId(null); }}
+                  onAdd={bereichAnlegen} onDropTask={(zielId, taskId) => { const tid = taskId || dragTaskId; if (tid) verschieben(tid, zielId); setDragTaskId(null); }}
                   dragTaskId={dragTaskId} meineIds={meineBereichIds} gruppieren={gruppieren}
                   darfAnlegen={darfBearbeiten}
                 />

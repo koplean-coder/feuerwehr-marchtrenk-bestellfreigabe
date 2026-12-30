@@ -15,3 +15,8 @@
 - [x] Bestellungen: Button „Klärung ausständig“ bei Status „Warten auf KDT“ (nur Kommandant, Kdt-Stv, Admin; Notizen mit Name/Datum, Verlauf, strikt nur für diesen Kreis sichtbar)
 - [x] Beschlussregister: „Stornieren“ für Kommandant, Kdt-Stv, Admin mit Pflichtgrund, Verlauf, Wasserzeichen „STORNIERT“ im Dokument; stornierte Einträge unter „Alle Status“ sichtbar
 - [x] Kommandoabstimmung: Vorschau folgt automatisch dem Beschlusspunkt, in dem gerade geschrieben wird
+
+## Offener Punkt (Veranstaltungen Teil B – nach Freigabe der Migration)
+- **Oberfläche zu Teil B:** Stellvertretung pro Bereich, Vertraulichkeit, „am Aushang zeigen“, Bereichsmitglieder anfragen/bestätigen, Telefonnummern mit Zustimmung, Verlauf mit Bereichsbezug, Übersicht über `event_bereich_uebersicht`.
+- **Vorlagen kopieren / „Als Vorlage speichern“:** das neue Feld `confidential` mit übernehmen (Kassa und Sponsoring sind in den Vorlagen bereits vertraulich).
+- **Bereichs-Stellvertretung in der Bereichsverwaltung** auswählbar machen.

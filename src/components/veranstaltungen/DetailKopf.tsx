@@ -47,14 +47,26 @@ export function DetailKopf({
             <span data-ev-id="ev_57f03d3be2" className="font-semibold">{tageText}</span>
           </div>
         </div>
-        <Ring prozent={prozent} />
+        <div data-ev-id="ev_1c46d5c297" className="flex shrink-0 items-center gap-2">
+          <Ring prozent={prozent} />
+          <div data-ev-id="ev_b2f4288099" className="hidden items-center gap-2 sm:flex">
+            <button data-ev-id="ev_4baa0aa6f6" type="button" onClick={onWerMachtWas}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
+              <Users className="h-4 w-4" /> Wer macht was?
+            </button>
+            <button data-ev-id="ev_9fc6d3514c" type="button" onClick={onMehr} aria-label="Mehr"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
+              <MoreVertical className="h-4 w-4" /> Mehr
+            </button>
+          </div>
+        </div>
       </div>
-      <div data-ev-id="ev_63d298fd5b" className="mt-2 flex flex-wrap gap-2 pl-1">
-        <button data-ev-id="ev_b237f57be7" type="button" onClick={onWerMachtWas}
+      <div data-ev-id="ev_8ff7bddd39" className="mt-2 flex flex-wrap gap-2 pl-1 sm:hidden">
+        <button data-ev-id="ev_7276659b0a" type="button" onClick={onWerMachtWas}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
           <Users className="h-4 w-4" /> Wer macht was?
         </button>
-        <button data-ev-id="ev_ef87180dba" type="button" onClick={onMehr} aria-label="Mehr"
+        <button data-ev-id="ev_560e71de0c" type="button" onClick={onMehr} aria-label="Mehr"
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
           <MoreVertical className="h-4 w-4" /> Mehr
         </button>
