@@ -612,11 +612,10 @@ DO $$ BEGIN
     RAISE EXCEPTION 'FEHLER 13c: Nach Abschluss darf kein Kontakt eingetragen werden';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  BEGIN
-    UPDATE public.event_member_contacts SET phone = '+43 222';
+  UPDATE public.event_member_contacts SET phone = '+43 222';
+  IF EXISTS (SELECT 1 FROM public.event_member_contacts WHERE phone = '+43 222') THEN
     RAISE EXCEPTION 'FEHLER 13d: Nach Abschluss darf kein Kontakt geaendert werden';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
+  END IF;
   DELETE FROM public.event_member_contacts;
   IF (SELECT count(*) FROM public.event_member_contacts) <> 0 THEN
     RAISE EXCEPTION 'FEHLER 13e: Eigene Telefonnummer muss auch nach Abschluss loeschbar sein';
