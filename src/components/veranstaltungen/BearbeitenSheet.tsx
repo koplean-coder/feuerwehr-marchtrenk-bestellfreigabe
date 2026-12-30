@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Bestaetigung, Btn, Feld, Sheet, inputClass } from '@/components/veranstaltungen/ui';
+import { Loader2 } from 'lucide-react';
+import { Bestaetigung, Btn, Fehler, Feld, Sheet, inputClass } from '@/components/veranstaltungen/ui';
+import { supabase } from '@/integrations/supabase/client';
 import { updateEvent, updateTask } from '@/hooks/use-veranstaltung';
 import {
   addDaysStr, diffDaysStr, formatUhrzeit, hatUhrzeit, isoToViennaDate, todayVienna, viennaToIso,
@@ -15,7 +17,7 @@ export function BearbeitenSheet({
 }: {
   event: EventRow; tasks: TaskRow[]; profiles: ProfileLite[];
   profileName: (id: string | null | undefined) => string;
-  onClose: () => void; onChanged: () => void; onFehler: (m: string) => void;
+  onClose: () => void; onChanged: () => Promise<unknown>; onFehler: (m: string) => void;
 }) {
   const [f, setF] = useState({
     name: event.name,
@@ -44,7 +46,47 @@ export function BearbeitenSheet({
     || f.responsible_id !== (event.responsible_id ?? '')
     || f.deputy_id !== (event.deputy_id ?? '');
 
-  const gueltig = f.name.trim().length > 0 && !!f.datum && f.location.trim().length > 0;
+  const endeVorBeginn = !!f.endeDatum && !!f.datum && f.endeDatum < f.datum;
+  const gueltig = f.name.trim().length > 0 && !!f.datum && f.location.trim().length > 0 && !endeVorBeginn;
+
+  const datumAendern = (neu: string) => {
+    const delta = f.datum && neu ? diffDaysStr(neu, f.datum) : 0;
+    setF({ ...f, datum: neu, endeDatum: f.endeDatum ? addDaysStr(f.endeDatum, delta) : neu });
+  };
+
+  const verschieben = async (delta: number, neuesDatum: string) => {
+    setBusy(true);
+    try {
+      const tplMap = new Map<string, Set<number>>();
+      if (supabase) {
+        const { data } = await supabase.from('event_template_tasks').select('title, days_before');
+        for (const row of (data ?? []) as { title: string; days_before: number | null }[]) {
+          if (row.days_before == null) continue;
+          const set = tplMap.get(row.title) ?? new Set<number>();
+          set.add(row.days_before);
+          tplMap.set(row.title, set);
+        }
+      }
+      const heute = todayVienna();
+      const updates = tasks.filter((t) => t.status !== 'erledigt' && t.due_date).map((t) => {
+        let abstand: number | null = t.days_before != null ? t.days_before : null;
+        if (abstand == null) {
+          const set = tplMap.get(t.title);
+          if (set && set.size === 1) abstand = Array.from(set)[0];
+        }
+        const roh = abstand != null
+          ? addDaysStr(neuesDatum, -abstand)
+          : addDaysStr(t.due_date as string, delta);
+        const clamped = roh < heute;
+        return { id: t.id, due_date: clamped ? heute : roh, due_date_clamped: clamped };
+      });
+      await Promise.all(updates.map((u) => updateTask(u.id, { due_date: u.due_date, due_date_clamped: u.due_date_clamped })));
+      await onChanged();
+      onClose();
+    } catch (e) {
+      onFehler(e instanceof Error ? e.message : 'Nicht gespeichert.');
+    } finally { setBusy(false); }
+  };
 
   const speichern = async () => {
     if (!gueltig) return;
@@ -65,25 +107,11 @@ export function BearbeitenSheet({
       const delta = diffDaysStr(f.datum, altDatum);
       const betroffene = tasks.filter((t) => t.status !== 'erledigt' && t.due_date);
       if (delta !== 0 && betroffene.length > 0) {
+        setBusy(false);
         setFrage({ art: 'verschieben', delta, anzahl: betroffene.length });
-      } else {
-        onChanged();
-        onClose();
+        return;
       }
-    } catch (e) {
-      onFehler(e instanceof Error ? e.message : 'Nicht gespeichert.');
-    } finally { setBusy(false); }
-  };
-
-  const verschieben = async (delta: number) => {
-    setBusy(true);
-    try {
-      const heute = todayVienna();
-      for (const t of tasks.filter((x) => x.status !== 'erledigt' && x.due_date)) {
-        const neu = addDaysStr(t.due_date as string, delta);
-        await updateTask(t.id, { due_date: neu < heute ? heute : neu, due_date_clamped: neu < heute });
-      }
-      onChanged();
+      await onChanged();
       onClose();
     } catch (e) {
       onFehler(e instanceof Error ? e.message : 'Nicht gespeichert.');
@@ -106,63 +134,69 @@ export function BearbeitenSheet({
         dirty={geaendert}
         onClose={onClose}
         footer={
-          <div data-ev-id="ev_6a326a0e2d" className="flex justify-end gap-2">
-            <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
-            <Btn onClick={absenden} disabled={busy || !gueltig}>Speichern</Btn>
+          <div data-ev-id="ev_4eadc3a4c2" className="flex justify-end gap-2">
+            <Btn variant="ghost" onClick={onClose} disabled={busy}>Abbrechen</Btn>
+            <Btn onClick={absenden} disabled={busy || !gueltig}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {busy ? 'Speichert …' : 'Speichern'}
+            </Btn>
           </div>
         }
       >
-        <div data-ev-id="ev_498bde5c04" className="flex flex-col gap-3">
+        <div data-ev-id="ev_46029f6aa1" className="flex flex-col gap-3">
           <Feld label="Name *">
-            <input data-ev-id="ev_4d9351999e" className={inputClass} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+            <input data-ev-id="ev_9fa4e9794e" className={inputClass} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           </Feld>
           <Feld label="Ort *">
-            <input data-ev-id="ev_e73ae31a42" className={inputClass} value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} />
+            <input data-ev-id="ev_10853f89eb" className={inputClass} value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} />
           </Feld>
-          <div data-ev-id="ev_5d91892a11" className="grid gap-3 sm:grid-cols-2">
+          <div data-ev-id="ev_92ae4e180c" className="grid gap-3 sm:grid-cols-2">
             <Feld label="Beginn (Datum) *">
-              <input data-ev-id="ev_f6a134fc3b" type="date" className={inputClass} value={f.datum} onChange={(e) => setF({ ...f, datum: e.target.value })} />
+              <input data-ev-id="ev_ff199f89bc" type="date" className={inputClass} value={f.datum} onChange={(e) => datumAendern(e.target.value)} />
             </Feld>
             <Feld label="Beginn (Uhrzeit)" hint="Leer lassen, wenn keine Uhrzeit bekannt ist.">
-              <input data-ev-id="ev_e42f415351" type="time" className={inputClass} value={f.uhrzeit} onChange={(e) => setF({ ...f, uhrzeit: e.target.value })} />
+              <input data-ev-id="ev_9f36e91d1a" type="time" className={inputClass} value={f.uhrzeit} onChange={(e) => setF({ ...f, uhrzeit: e.target.value })} />
             </Feld>
           </div>
-          <div data-ev-id="ev_071f93283a" className="grid gap-3 sm:grid-cols-2">
+          <div data-ev-id="ev_b1f451e98d" className="grid gap-3 sm:grid-cols-2">
             <Feld label="Ende (Datum)">
-              <input data-ev-id="ev_93d0c86585" type="date" className={inputClass} value={f.endeDatum} onChange={(e) => setF({ ...f, endeDatum: e.target.value })} />
+              <input data-ev-id="ev_c031ec684c" type="date" className={inputClass} value={f.endeDatum} onChange={(e) => setF({ ...f, endeDatum: e.target.value })} />
             </Feld>
             <Feld label="Ende (Uhrzeit)">
-              <input data-ev-id="ev_8cffb037c6" type="time" className={inputClass} value={f.endeUhrzeit} onChange={(e) => setF({ ...f, endeUhrzeit: e.target.value })} />
+              <input data-ev-id="ev_feef24aae1" type="time" className={inputClass} value={f.endeUhrzeit} onChange={(e) => setF({ ...f, endeUhrzeit: e.target.value })} />
             </Feld>
           </div>
-          <div data-ev-id="ev_d21f834f4f" className="grid gap-3 sm:grid-cols-2">
+          {endeVorBeginn ? (
+            <Fehler text="Das Ende liegt vor dem Beginn. Bitte das Enddatum anpassen." />
+          ) : null}
+          <div data-ev-id="ev_5d856064d4" className="grid gap-3 sm:grid-cols-2">
             <Feld label="Verantwortlich">
-              <select data-ev-id="ev_ec7895dd00" className={inputClass} value={f.responsible_id} onChange={(e) => setF({ ...f, responsible_id: e.target.value })}>
-                <option data-ev-id="ev_1a39e5fa46" value="">– niemand –</option>
+              <select data-ev-id="ev_470bd096d6" className={inputClass} value={f.responsible_id} onChange={(e) => setF({ ...f, responsible_id: e.target.value })}>
+                <option data-ev-id="ev_0992c43677" value="">– niemand –</option>
                 {profiles.filter((p) => p.is_active !== false).map((p) => (
-                  <option data-ev-id="ev_5b5ce69482" key={p.id} value={p.id}>{p.full_name}</option>
+                  <option data-ev-id="ev_12ccb68ed4" key={p.id} value={p.id}>{p.full_name}</option>
                 ))}
               </select>
             </Feld>
             <Feld label="Vertreter">
-              <select data-ev-id="ev_d3f378f1a9" className={inputClass} value={f.deputy_id} onChange={(e) => setF({ ...f, deputy_id: e.target.value })}>
-                <option data-ev-id="ev_5fb1acebe8" value="">– niemand –</option>
+              <select data-ev-id="ev_b317976a42" className={inputClass} value={f.deputy_id} onChange={(e) => setF({ ...f, deputy_id: e.target.value })}>
+                <option data-ev-id="ev_eb86d8d4c1" value="">– niemand –</option>
                 {profiles.filter((p) => p.is_active !== false && p.id !== f.responsible_id).map((p) => (
-                  <option data-ev-id="ev_229d66041b" key={p.id} value={p.id}>{p.full_name}</option>
+                  <option data-ev-id="ev_8ec6649602" key={p.id} value={p.id}>{p.full_name}</option>
                 ))}
               </select>
             </Feld>
           </div>
-          <div data-ev-id="ev_ceb5a12d03" className="grid gap-3 sm:grid-cols-2">
+          <div data-ev-id="ev_470b52b224" className="grid gap-3 sm:grid-cols-2">
             <Feld label="Art">
-              <input data-ev-id="ev_9f36e91d1a" className={inputClass} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} />
+              <input data-ev-id="ev_2cf133686a" className={inputClass} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} />
             </Feld>
             <Feld label="Besucherzahl">
-              <input data-ev-id="ev_cdef98c0f9" type="number" min={0} className={inputClass} value={f.besucher} onChange={(e) => setF({ ...f, besucher: e.target.value })} />
+              <input data-ev-id="ev_a7785f2b2d" type="number" min={0} className={inputClass} value={f.besucher} onChange={(e) => setF({ ...f, besucher: e.target.value })} />
             </Feld>
           </div>
           <Feld label="Beschreibung">
-            <textarea data-ev-id="ev_2605e9fb9f" className={`${inputClass} min-h-24 py-2`} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+            <textarea data-ev-id="ev_8a69b85539" className={`${inputClass} min-h-24 py-2`} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
           </Feld>
         </div>
       </Sheet>
@@ -187,8 +221,12 @@ export function BearbeitenSheet({
           : ''}
         confirmLabel="Mitverschieben"
         cancelLabel="Nicht verschieben"
-        onCancel={() => { setFrage(null); onChanged(); onClose(); }}
-        onConfirm={() => { const d = frage?.art === 'verschieben' ? frage.delta : 0; setFrage(null); verschieben(d); }}
+        onCancel={() => { setFrage(null); onChanged().then(onClose).catch(() => undefined); }}
+        onConfirm={() => {
+          const d = frage?.art === 'verschieben' ? frage.delta : 0;
+          setFrage(null);
+          verschieben(d, f.datum);
+        }}
       />
     </>
   );

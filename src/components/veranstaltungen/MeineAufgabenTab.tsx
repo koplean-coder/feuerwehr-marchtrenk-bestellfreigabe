@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, X } from 'lucide-react';
-import { Badge, Btn, Card } from '@/components/veranstaltungen/ui';
+import { Badge, Btn, Card, TextBtn } from '@/components/veranstaltungen/ui';
 import {
   TASK_STATUS_LABEL, formatDatumKurz, istUeberfaellig, todayVienna,
   type AreaRow, type EventRow, type HelperRow, type Rechte, type TaskRow,
@@ -42,6 +42,41 @@ export function MeineAufgabenTab({
     );
   }
 
+  const knoepfe = (t: TaskRow) => {
+    if (t.status === 'erledigt') {
+      return (
+        <Btn variant="outline" size="sm" className="w-full whitespace-nowrap" onClick={() => onStatus(t, 'offen')}>
+          Doch nicht erledigt
+        </Btn>
+      );
+    }
+    if (t.status === 'uebernommen') {
+      return (
+        <div data-ev-id="ev_bdfb721df0" className="flex items-center gap-2">
+          <Btn variant="success" size="sm" className="flex-1 whitespace-nowrap" onClick={() => onStatus(t, 'erledigt')}>
+            <Check className="h-4 w-4" /> Erledigt
+          </Btn>
+          <TextBtn onClick={() => onStatus(t, 'offen')}>Doch nicht</TextBtn>
+        </div>
+      );
+    }
+    return (
+      <div data-ev-id="ev_12a9af571e" className="flex flex-wrap gap-2">
+        <Btn variant="outline" size="sm" className="flex-1 whitespace-nowrap" onClick={() => onStatus(t, 'uebernommen')}>
+          Übernehme ich
+        </Btn>
+        {t.status === 'offen' ? (
+          <Btn variant="outline" size="sm" className="flex-1 whitespace-nowrap" onClick={() => onStatus(t, 'abgelehnt')}>
+            <X className="h-4 w-4" /> Kann nicht
+          </Btn>
+        ) : null}
+        <Btn variant="success" size="sm" className="flex-1 whitespace-nowrap" onClick={() => onStatus(t, 'erledigt')}>
+          <Check className="h-4 w-4" /> Erledigt
+        </Btn>
+      </div>
+    );
+  };
+
   const karte = (t: TaskRow) => {
     const bereich = areas.find((a) => a.id === t.area_id);
     const ueberfaellig = istUeberfaellig(t, heute);
@@ -49,14 +84,14 @@ export function MeineAufgabenTab({
     const darf = rechte.darfAufgabe(event, t, areas, helpers);
     return (
       <Card key={t.id} className="flex flex-col gap-2 p-3">
-        <button data-ev-id="ev_33c0bb22fb" type="button" onClick={() => onOpenTask(t.id)} className="flex items-start gap-2 text-left">
-          <span data-ev-id="ev_46854c2c0f" className="min-w-0 flex-1">
-            <span data-ev-id="ev_fffa037054" className="block text-sm font-medium text-pretty">{t.title}</span>
-            <span data-ev-id="ev_acc045abfb" className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-              {bereich ? <span data-ev-id="ev_545be35e0c">{bereich.name}</span> : null}
-              {alsHelfer ? <span data-ev-id="ev_fd87733c0e">als Helfer</span> : null}
+        <button data-ev-id="ev_39e5eb7722" type="button" onClick={() => onOpenTask(t.id)} className="flex items-start gap-2 text-left">
+          <span data-ev-id="ev_6f88bcc23f" className="min-w-0 flex-1">
+            <span data-ev-id="ev_e8070234a3" className="block text-sm font-medium text-pretty">{t.title}</span>
+            <span data-ev-id="ev_f0f108784b" className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              {bereich ? <span data-ev-id="ev_cdcd5370fd">{bereich.name}</span> : null}
+              {alsHelfer ? <span data-ev-id="ev_773ca6622c">als Helfer</span> : null}
               {t.due_date ? (
-                <span data-ev-id="ev_86a3e8c301" className={ueberfaellig ? 'font-medium text-red-700' : ''}>
+                <span data-ev-id="ev_a8ef5ecd36" className={ueberfaellig ? 'font-medium text-red-700' : ''}>
                   {ueberfaellig ? <AlertTriangle className="mr-0.5 inline h-3 w-3" /> : null}
                   {formatDatumKurz(t.due_date)}
                   {t.due_date_clamped ? ' · auf heute gesetzt' : ''}
@@ -68,28 +103,13 @@ export function MeineAufgabenTab({
             {TASK_STATUS_LABEL[t.status] ?? t.status}
           </Badge>
         </button>
-        {darf ? (
-          <div data-ev-id="ev_188f58c963" className="flex flex-wrap gap-2">
-            <Btn variant={t.status === 'uebernommen' ? 'primary' : 'outline'} className="flex-1"
-              onClick={() => onStatus(t, 'uebernommen')}>
-              <Check className="h-4 w-4" /> Übernehme ich
-            </Btn>
-            {t.status === 'offen' ? (
-              <Btn variant="outline" className="flex-1" onClick={() => onStatus(t, 'abgelehnt')}>
-                <X className="h-4 w-4" /> Kann nicht
-              </Btn>
-            ) : null}
-            <Btn variant="success" className="flex-1" onClick={() => onStatus(t, 'erledigt')}>
-              <Check className="h-4 w-4" /> Erledigt
-            </Btn>
-          </div>
-        ) : null}
+        {darf ? knoepfe(t) : null}
       </Card>
     );
   };
 
   return (
-    <div data-ev-id="ev_ff4d5bfa67" className="flex flex-col gap-2">
+    <div data-ev-id="ev_38c5b56eed" className="flex flex-col gap-2">
       {offene.length === 0 ? (
         <Card className="px-4 py-8 text-center text-sm text-muted-foreground">
           Alle deine Aufgaben sind erledigt.
@@ -97,17 +117,17 @@ export function MeineAufgabenTab({
       ) : offene.map(karte)}
 
       {erledigte.length > 0 ? (
-        <div data-ev-id="ev_f12cc27999" className="mt-2 flex flex-col gap-2">
-          <button data-ev-id="ev_e08d98da12" type="button" onClick={() => setErledigtOffen((v) => !v)}
+        <div data-ev-id="ev_cc0ebba381" className="mt-2 flex flex-col gap-2">
+          <button data-ev-id="ev_d8a00b28d5" type="button" onClick={() => setErledigtOffen((v) => !v)}
             className="flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground">
             {erledigtOffen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
             Erledigt ({erledigte.length})
           </button>
           {erledigtOffen ? erledigte.map((t) => (
-            <button data-ev-id="ev_9c2469bc69" key={t.id} type="button" onClick={() => onOpenTask(t.id)}
+            <button data-ev-id="ev_162ab32b64" key={t.id} type="button" onClick={() => onOpenTask(t.id)}
               className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left">
               <Check className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span data-ev-id="ev_42c3f3acf1" className="flex-1 text-sm text-muted-foreground line-through text-pretty">{t.title}</span>
+              <span data-ev-id="ev_b6b9a85434" className="flex-1 text-sm text-muted-foreground line-through text-pretty">{t.title}</span>
             </button>
           )) : null}
         </div>

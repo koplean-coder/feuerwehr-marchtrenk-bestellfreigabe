@@ -143,20 +143,32 @@ export function AufgabeSheet({
           </div>
 
           {darfAendern ? (
-            <div data-ev-id="ev_4b910515aa" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Btn variant={task.status === 'uebernommen' ? 'primary' : 'outline'} disabled={busy}
-                onClick={() => statusSetzen('uebernommen')}>
-                <Check className="h-4 w-4" /> Übernehme ich
+            task.status === 'erledigt' ? (
+              <Btn variant="outline" disabled={busy} onClick={() => statusSetzen('offen')}>
+                Doch nicht erledigt
               </Btn>
-              <Btn variant={task.status === 'abgelehnt' ? 'danger' : 'outline'} disabled={busy}
-                onClick={() => statusSetzen('abgelehnt')}>
-                <X className="h-4 w-4" /> Kann nicht
-              </Btn>
-              <Btn variant={task.status === 'erledigt' ? 'success' : 'outline'} disabled={busy}
-                onClick={() => statusSetzen(task.status === 'erledigt' ? 'offen' : 'erledigt')}>
-                <Check className="h-4 w-4" /> {task.status === 'erledigt' ? 'Doch nicht erledigt' : 'Erledigt'}
-              </Btn>
-            </div>
+            ) : task.status === 'uebernommen' ? (
+              <div data-ev-id="ev_efd61d3094" className="flex items-center gap-2">
+                <Btn variant="success" className="flex-1 whitespace-nowrap" disabled={busy} onClick={() => statusSetzen('erledigt')}>
+                  <Check className="h-4 w-4" /> Erledigt
+                </Btn>
+                <TextBtn onClick={() => statusSetzen('offen')}>Doch nicht</TextBtn>
+              </div>
+            ) : (
+              <div data-ev-id="ev_f30894c8e5" className="flex flex-wrap gap-2">
+                <Btn variant="outline" className="flex-1 whitespace-nowrap" disabled={busy} onClick={() => statusSetzen('uebernommen')}>
+                  Übernehme ich
+                </Btn>
+                {task.status === 'offen' ? (
+                  <Btn variant="outline" className="flex-1 whitespace-nowrap" disabled={busy} onClick={() => statusSetzen('abgelehnt')}>
+                    <X className="h-4 w-4" /> Kann nicht
+                  </Btn>
+                ) : null}
+                <Btn variant="success" className="flex-1 whitespace-nowrap" disabled={busy} onClick={() => statusSetzen('erledigt')}>
+                  <Check className="h-4 w-4" /> Erledigt
+                </Btn>
+              </div>
+            )
           ) : null}
 
           {task.status !== 'erledigt' && unteraufgaben.length > 0 && offeneUnteraufgaben === 0 ? (

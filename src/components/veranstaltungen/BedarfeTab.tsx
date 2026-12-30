@@ -88,7 +88,7 @@ export function BedarfeTab({
             return (
               <div data-ev-id="ev_08df225e72" key={n.id} className="flex items-stretch gap-1 rounded-xl border border-border bg-card px-2 py-1">
                 <button data-ev-id="ev_e6f65f2d82" type="button" onClick={() => setBearbeitenId(n.id)}
-                  className="flex min-h-11 flex-1 flex-col gap-1 rounded-lg px-1 py-1 text-left hover:bg-muted">
+                  className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 rounded-lg px-1 py-1 text-left hover:bg-muted">
                   <span data-ev-id="ev_ae140f4b0d" className="text-sm font-medium text-pretty">{n.what}</span>
                   <span data-ev-id="ev_cd6efa4644" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     {n.quantity != null ? <span data-ev-id="ev_8b05fd19ee">{formatZahl(n.quantity)} {n.unit ?? ''}</span> : null}

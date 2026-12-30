@@ -205,7 +205,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
   };
 
   return (
-    <div data-ev-id="ev_62dadb4ffb" className="flex flex-col gap-4 pb-24">
+    <div data-ev-id="ev_62dadb4ffb" className="flex flex-col gap-4 overflow-x-hidden pb-24">
       <div data-ev-id="ev_7dbcaac8cd" className="flex items-start gap-2">
         <Link data-ev-id="ev_784eef682e" to="/veranstaltungen" aria-label="Zur Übersicht"
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
@@ -284,7 +284,9 @@ export function VeranstaltungDetail({ id }: { id: string }) {
       {bearbeitenOffen ? (
         <BearbeitenSheet
           event={event} tasks={tasks} profiles={profiles} profileName={profileName}
-          onClose={() => setBearbeitenOffen(false)} onChanged={reload} onFehler={setFehler}
+          onClose={() => setBearbeitenOffen(false)}
+          onChanged={async () => { await reload(); setToast({ text: 'Gespeichert' }); }}
+          onFehler={setFehler}
         />
       ) : null}
 

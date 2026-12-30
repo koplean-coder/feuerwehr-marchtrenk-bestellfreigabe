@@ -144,11 +144,11 @@ export function BereicheTab({
             {istOffen ? (
               <div data-ev-id="ev_20d54897c8" className="flex flex-col gap-1 pb-2">
                 <Progress value={f.prozent} className="mb-1" />
-                <div data-ev-id="ev_b5b72bb8dc" className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+                <div data-ev-id="ev_b5b72bb8dc" className="flex flex-wrap items-center gap-2 px-1 text-xs text-muted-foreground">
                   <span data-ev-id="ev_2efc75e947">Bereichsverantwortlich:</span>
                   {rechte.darfBearbeiten(event) ? (
                     <select data-ev-id="ev_a4e5b14878"
-                      className="min-h-11 rounded-lg border border-input bg-card px-2 text-xs"
+                      className="min-h-11 min-w-0 max-w-full rounded-lg border border-input bg-card px-2 text-xs"
                       value={a.responsible_id ?? ''}
                       onChange={(e) => lauf(() => updateArea(a.id, { responsible_id: e.target.value || null }))}
                     >

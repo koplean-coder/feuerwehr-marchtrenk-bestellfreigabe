@@ -12,10 +12,10 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 type BtnVariant = 'primary' | 'ghost' | 'outline' | 'danger' | 'success';
 
 export function Btn({
-  children, onClick, variant = 'primary', disabled, type = 'button', className = '', title,
+  children, onClick, variant = 'primary', disabled, type = 'button', className = '', title, size = 'md',
 }: {
   children: ReactNode; onClick?: () => void; variant?: BtnVariant; disabled?: boolean;
-  type?: 'button' | 'submit'; className?: string; title?: string;
+  type?: 'button' | 'submit'; className?: string; title?: string; size?: 'md' | 'sm';
 }) {
   const styles: Record<BtnVariant, string> = {
     primary: 'bg-primary text-primary-foreground hover:opacity-90',
@@ -24,13 +24,14 @@ export function Btn({
     danger: 'bg-destructive text-destructive-foreground hover:opacity-90',
     success: 'bg-emerald-600 text-white hover:bg-emerald-700',
   };
+  const sizeCls = size === 'sm' ? 'px-2 text-xs' : 'px-4 text-sm';
   return (
-    <button data-ev-id="ev_e3504280cf"
+    <button data-ev-id="ev_1dc80424a8"
       type={type}
       title={title}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${sizeCls} ${styles[variant]} ${className}`}
     >
       {children}
     </button>
@@ -42,7 +43,7 @@ export function TextBtn({
   children, onClick, tone = 'muted', className = '',
 }: { children: ReactNode; onClick?: () => void; tone?: 'muted' | 'danger'; className?: string }) {
   return (
-    <button data-ev-id="ev_9fd3bc1299"
+    <button data-ev-id="ev_2f2b3b4ccf"
       type="button"
       onClick={onClick}
       className={`inline-flex min-h-11 items-center gap-1 text-xs underline ${
@@ -75,17 +76,17 @@ export function Sheet({
   useEffect(() => { if (!open) setWarn(false); }, [open]);
   if (!open) return null;
   return (
-    <div data-ev-id="ev_3fd71ef91d"
+    <div data-ev-id="ev_c6afa2aa55"
       className="fixed inset-0 z-[60] flex flex-col bg-card sm:items-center sm:justify-center sm:bg-black/50"
       onClick={versuch}
     >
-      <div data-ev-id="ev_0b09e803f3"
+      <div data-ev-id="ev_53ad25f6e1"
         className="flex h-full w-full flex-col bg-card sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div data-ev-id="ev_d58e219174" className="flex flex-none items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <h2 data-ev-id="ev_765083b6dc" className="text-base font-semibold text-balance">{title}</h2>
-          <button data-ev-id="ev_6001c41066"
+        <div data-ev-id="ev_e918035c7b" className="flex flex-none items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <h2 data-ev-id="ev_9a7658eefd" className="text-base font-semibold text-balance">{title}</h2>
+          <button data-ev-id="ev_55f8281fc3"
             type="button"
             onClick={versuch}
             aria-label="Schließen"
@@ -94,17 +95,17 @@ export function Sheet({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div data-ev-id="ev_cfdd8c3abc" className="flex-1 overflow-y-auto px-4 py-4">
+        <div data-ev-id="ev_a1bca0610a" className="flex-1 overflow-y-auto px-4 py-4">
           {warn ? (
-            <div data-ev-id="ev_143bb7ea95" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              <span data-ev-id="ev_ad0c99aebb" className="flex-1">Eingaben sind noch nicht gespeichert.</span>
+            <div data-ev-id="ev_2dc3fa6e50" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <span data-ev-id="ev_6c1c6c8c52" className="flex-1">Eingaben sind noch nicht gespeichert.</span>
               <Btn variant="ghost" onClick={() => setWarn(false)}>Weiter bearbeiten</Btn>
               <Btn variant="danger" onClick={onClose}>Verwerfen</Btn>
             </div>
           ) : null}
           {children}
         </div>
-        {footer ? <div data-ev-id="ev_ac8e71de07" className="flex-none border-t border-border bg-card px-4 py-3">{footer}</div> : null}
+        {footer ? <div data-ev-id="ev_33ba494f03" className="flex-none border-t border-border bg-card px-4 py-3">{footer}</div> : null}
       </div>
     </div>
   );
@@ -122,19 +123,19 @@ export function Bestaetigung({
   useEscape(open, onCancel);
   if (!open) return null;
   return (
-    <div data-ev-id="ev_3996a6ad30" className="fixed inset-0 z-[70] flex flex-col bg-card sm:items-center sm:justify-center sm:bg-black/50" onClick={onCancel}>
-      <div data-ev-id="ev_df282f239a"
+    <div data-ev-id="ev_1beea23e99" className="fixed inset-0 z-[70] flex flex-col bg-card sm:items-center sm:justify-center sm:bg-black/50" onClick={onCancel}>
+      <div data-ev-id="ev_7802b2b15a"
         className="flex h-full w-full flex-col bg-card sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div data-ev-id="ev_e154238176" className="flex-none border-b border-border px-4 py-3">
-          <h2 data-ev-id="ev_df3eb8009c" className="text-base font-semibold text-balance">{title}</h2>
+        <div data-ev-id="ev_253bb82168" className="flex-none border-b border-border px-4 py-3">
+          <h2 data-ev-id="ev_0a37978d30" className="text-base font-semibold text-balance">{title}</h2>
         </div>
-        <div data-ev-id="ev_ec635dc1fc" className="flex-1 overflow-y-auto px-4 py-4 text-sm">
-          {text ? <p data-ev-id="ev_d91f978386" className="text-pretty">{text}</p> : null}
+        <div data-ev-id="ev_92de238489" className="flex-1 overflow-y-auto px-4 py-4 text-sm">
+          {text ? <p data-ev-id="ev_d35486cc2f" className="text-pretty">{text}</p> : null}
           {children}
         </div>
-        <div data-ev-id="ev_3dc8b74279" className="flex flex-none flex-col-reverse gap-2 border-t border-border px-4 py-3 sm:flex-row sm:justify-end">
+        <div data-ev-id="ev_f548bc0aa2" className="flex flex-none flex-col-reverse gap-2 border-t border-border px-4 py-3 sm:flex-row sm:justify-end">
           <Btn variant="ghost" onClick={onCancel}>{cancelLabel}</Btn>
           <Btn variant={variant} onClick={onConfirm}>{confirmLabel}</Btn>
         </div>
@@ -153,20 +154,20 @@ export function EingabeDialog({
   useEscape(open, onCancel);
   if (!open) return null;
   return (
-    <div data-ev-id="ev_0814363428" className="fixed inset-0 z-[70] flex flex-col bg-card sm:items-center sm:justify-center sm:bg-black/50" onClick={onCancel}>
-      <div data-ev-id="ev_6a20e0dd9b"
+    <div data-ev-id="ev_e45ddb6a11" className="fixed inset-0 z-[70] flex flex-col bg-card sm:items-center sm:justify-center sm:bg-black/50" onClick={onCancel}>
+      <div data-ev-id="ev_6115b5fb76"
         className="flex h-full w-full flex-col bg-card sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div data-ev-id="ev_f0b3bb271b" className="flex-none border-b border-border px-4 py-3">
-          <h2 data-ev-id="ev_8ab1db391e" className="text-base font-semibold text-balance">{title}</h2>
+        <div data-ev-id="ev_b071597645" className="flex-none border-b border-border px-4 py-3">
+          <h2 data-ev-id="ev_2b3d1ff0dc" className="text-base font-semibold text-balance">{title}</h2>
         </div>
-        <div data-ev-id="ev_709469cc12" className="flex-1 overflow-y-auto px-4 py-4">
+        <div data-ev-id="ev_c7c00438de" className="flex-1 overflow-y-auto px-4 py-4">
           <Feld label={label}>
-            <input data-ev-id="ev_6c91e83857" autoFocus className={inputClass} value={wert} onChange={(e) => onChange(e.target.value)} />
+            <input data-ev-id="ev_bedbced71b" autoFocus className={inputClass} value={wert} onChange={(e) => onChange(e.target.value)} />
           </Feld>
         </div>
-        <div data-ev-id="ev_6b6ca6116f" className="flex flex-none flex-col-reverse gap-2 border-t border-border px-4 py-3 sm:flex-row sm:justify-end">
+        <div data-ev-id="ev_e619a02951" className="flex flex-none flex-col-reverse gap-2 border-t border-border px-4 py-3 sm:flex-row sm:justify-end">
           <Btn variant="ghost" onClick={onCancel}>Abbrechen</Btn>
           <Btn onClick={onConfirm} disabled={!wert.trim()}>{confirmLabel}</Btn>
         </div>
@@ -179,9 +180,9 @@ export function Tabs({
   tabs, value, onChange,
 }: { tabs: { key: string; label: string; count?: number }[]; value: string; onChange: (k: string) => void }) {
   return (
-    <div data-ev-id="ev_c7600e5f57" className="-mx-4 flex gap-1 overflow-x-auto px-4 border-b border-border sm:mx-0 sm:px-0">
+    <div data-ev-id="ev_92b6c0df65" className="-mx-4 flex gap-1 overflow-x-auto px-4 border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0">
       {tabs.map((t) => (
-        <button data-ev-id="ev_af2c7d77c9"
+        <button data-ev-id="ev_9aadd2a257"
           key={t.key}
           type="button"
           onClick={() => onChange(t.key)}
@@ -192,7 +193,7 @@ export function Tabs({
           }`}
         >
           {t.label}
-          {typeof t.count === 'number' ? <span data-ev-id="ev_291981dde7" className="ml-1 text-xs opacity-70">({t.count})</span> : null}
+          {typeof t.count === 'number' ? <span data-ev-id="ev_0d8dd770d5" className="ml-1 text-xs opacity-70">({t.count})</span> : null}
         </button>
       ))}
     </div>
@@ -201,8 +202,8 @@ export function Tabs({
 
 export function Progress({ value, className = '' }: { value: number; className?: string }) {
   return (
-    <div data-ev-id="ev_9e723c558c" className={`h-2 w-full overflow-hidden rounded-full bg-muted ${className}`}>
-      <div data-ev-id="ev_378edac49a" className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
+    <div data-ev-id="ev_ca2861a5c3" className={`h-2 w-full overflow-hidden rounded-full bg-muted ${className}`}>
+      <div data-ev-id="ev_d52f8aebe0" className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
     </div>
   );
 }
@@ -216,7 +217,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
     info: 'bg-blue-100 text-blue-800',
   };
   return (
-    <span data-ev-id="ev_0e51b981f4" className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>
+    <span data-ev-id="ev_7e0a0ab989" className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -225,11 +226,11 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 export function Fehler({ text, onClose }: { text: string | null; onClose?: () => void }) {
   if (!text) return null;
   return (
-    <div data-ev-id="ev_b505891423" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+    <div data-ev-id="ev_4495d3b03b" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-      <span data-ev-id="ev_23c323fac9" className="flex-1 text-pretty">{text}</span>
+      <span data-ev-id="ev_37716d56e0" className="flex-1 text-pretty">{text}</span>
       {onClose ? (
-        <button data-ev-id="ev_8096375711" type="button" onClick={onClose} aria-label="Meldung schließen" className="text-red-700">
+        <button data-ev-id="ev_c30b35784b" type="button" onClick={onClose} aria-label="Meldung schließen" className="text-red-700">
           <X className="h-4 w-4" />
         </button>
       ) : null}
@@ -241,10 +242,10 @@ export function Feld({
   label, children, hint,
 }: { label: string; children: ReactNode; hint?: string }) {
   return (
-    <label data-ev-id="ev_962c5c7b44" className="flex flex-col gap-1 text-sm">
-      <span data-ev-id="ev_2682a0d7ad" className="font-medium text-foreground">{label}</span>
+    <label data-ev-id="ev_d761ef568f" className="flex flex-col gap-1 text-sm">
+      <span data-ev-id="ev_4023b74e0f" className="font-medium text-foreground">{label}</span>
       {children}
-      {hint ? <span data-ev-id="ev_d37639bffc" className="text-xs text-muted-foreground">{hint}</span> : null}
+      {hint ? <span data-ev-id="ev_ffe7f7f893" className="text-xs text-muted-foreground">{hint}</span> : null}
     </label>
   );
 }
