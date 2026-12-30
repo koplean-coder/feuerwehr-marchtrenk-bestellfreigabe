@@ -691,8 +691,14 @@ BEGIN
 END;
 $do$;
 
-CREATE POLICY event_reminders_admin ON public.event_reminders FOR ALL TO authenticated
-  USING (public.event_ist_admin()) WITH CHECK (public.event_ist_admin());
+CREATE POLICY event_reminders_admin_select ON public.event_reminders
+  FOR SELECT TO authenticated USING (public.event_ist_admin());
+CREATE POLICY event_reminders_admin_insert ON public.event_reminders
+  FOR INSERT TO authenticated WITH CHECK (public.event_ist_admin());
+CREATE POLICY event_reminders_admin_update ON public.event_reminders
+  FOR UPDATE TO authenticated USING (public.event_ist_admin()) WITH CHECK (public.event_ist_admin());
+CREATE POLICY event_reminders_admin_delete ON public.event_reminders
+  FOR DELETE TO authenticated USING (public.event_ist_admin());
 CREATE POLICY event_creator_grants_select ON public.event_creator_grants
   FOR SELECT TO authenticated USING (public.event_ist_admin_oder_kdt());
 CREATE POLICY event_creator_grants_insert ON public.event_creator_grants
@@ -721,7 +727,7 @@ CREATE POLICY event_photos_read ON storage.objects FOR SELECT TO authenticated U
 CREATE POLICY event_photos_remove ON storage.objects FOR DELETE TO authenticated USING (
   bucket_id = 'event-photos' AND public.event_modul_sichtbar()
   AND public.event_offen(public.event_pfad_id(name))
-  AND (owner_id = (SELECT auth.uid())::text OR public.event_darf_verwalten(public.event_pfad_id(name))));
+  AND (owner_id::text = (SELECT auth.uid())::text OR public.event_darf_verwalten(public.event_pfad_id(name))));
 
 -- 8) VORLAGEN
 INSERT INTO public.event_templates (name, description, is_system) VALUES
