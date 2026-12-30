@@ -12,6 +12,7 @@ import { TodoTaskDetail } from '@/components/todo/TodoTaskDetail';
 import { TodoShareModal } from '@/components/todo/TodoShareModal';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Lock } from 'lucide-react';
+import { VeranstaltungenAufgabenSection } from '@/components/veranstaltungen/VeranstaltungenAufgabenSection';
 
 interface CreateTaskInput {
   title: string;
@@ -459,6 +460,7 @@ export default function Tasks() {
 
   return (
     <Layout>
+      <VeranstaltungenAufgabenSection />
       <div data-ev-id="ev_7a043ae130" className="flex h-[calc(100vh-4rem)] overflow-hidden -m-4 sm:-m-6 relative">
         {/* Mobile Sidebar Overlay */}
         {showMobileSidebar &&

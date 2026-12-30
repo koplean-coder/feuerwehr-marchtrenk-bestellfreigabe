@@ -41,6 +41,7 @@ import {
   Lightbulb,
   Vote,
   CalendarCheck,
+  CalendarDays,
   Grid3X3,
   Star } from
 'lucide-react';
@@ -52,6 +53,7 @@ import { ProblemReportButton } from '@/components/ProblemReportButton';
 import { darfRegisterSehen } from '@/utils/beschlussRechte';
 import { withFunctionAliases } from '@/utils/functionAliases';
 import { useAdvanceSelfReminder } from '@/hooks/useOpenAdvances';
+import { useVeranstaltungenSichtbar } from '@/hooks/use-veranstaltungen';
 
 interface LayoutProps {
   children: ReactNode;
@@ -64,6 +66,7 @@ export function Layout({ children }: LayoutProps) {
   const { canView: canViewOnlineUsers } = useCanViewOnlineUsers();
   const { tasks } = useTasks();
   const location = useLocation();
+  const veranstaltungenSichtbar = useVeranstaltungenSichtbar();
 
   // Use simulation context for effective permissions
   const {
@@ -290,6 +293,10 @@ export function Layout({ children }: LayoutProps) {
     if (effectiveIsAdmin || effectiveIsKommandant || isKassier || isKdtStellvertreter) {
       navItems.push({ path: '/dokumentation', label: 'Dokumentation', icon: FileText, category: 'system' });
     }
+  }
+
+  if (veranstaltungenSichtbar) {
+    navItems.push({ path: '/veranstaltungen', label: 'Veranstaltungen', icon: CalendarDays, category: 'arbeit' });
   }
 
   // Mitglieder: Standardrechte + Rechte ihrer Funktionen (individuell vergebene Rechte bleiben erhalten)

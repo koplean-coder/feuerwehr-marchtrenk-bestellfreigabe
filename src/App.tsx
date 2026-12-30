@@ -39,6 +39,8 @@ import Beschluesse from '@/pages/Beschluesse';
 import MockupPreview from '@/pages/MockupPreview';
 import SettingsMockup from '@/pages/SettingsMockup';
 import TrainingPlan from '@/pages/TrainingPlan';
+import Veranstaltungen from '@/pages/Veranstaltungen';
+import VeranstaltungDetailPage from '@/pages/VeranstaltungDetail';
 import { RouteGuard } from '@/components/RouteGuard';
 
 
@@ -122,6 +124,8 @@ export default function App() {
       <Route path="/order/:id" element={<RedirectToBestellung />} />
       <Route path="/lieferanten" element={<FullAccessRoute><RouteGuard module="lieferanten"><Suppliers /></RouteGuard></FullAccessRoute>} />
       <Route path="/aufgaben" element={<FullAccessRoute><RouteGuard module="aufgaben"><Tasks /></RouteGuard></FullAccessRoute>} />
+      <Route path="/veranstaltungen" element={<ProtectedRoute><Veranstaltungen /></ProtectedRoute>} />
+      <Route path="/veranstaltungen/:id" element={<ProtectedRoute><VeranstaltungDetailPage /></ProtectedRoute>} />
       <Route path="/einstellungen" element={<FullAccessRoute><RouteGuard module="einstellungen"><SettingsNew /></RouteGuard></FullAccessRoute>} />
       <Route path="/benachrichtigungen" element={<FullAccessRoute><Notifications /></FullAccessRoute>} />
       <Route path="/benutzer" element={<FullAccessRoute><RouteGuard module="benutzer"><UserManagement /></RouteGuard></FullAccessRoute>} />
