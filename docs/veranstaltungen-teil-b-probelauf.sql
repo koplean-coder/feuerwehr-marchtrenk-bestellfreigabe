@@ -9,8 +9,8 @@ BEGIN;
 UPDATE public.event_module_settings SET module_visible = true;
 
 -- Der Datenbankeigentuemer legt die Testdaten an; die Trigger pruefen die
--- handelnde Person, deshalb gilt dabei der Verantwortliche der Testveranstaltung.
-SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+-- handelnde Person, deshalb gilt dabei der Admin (darf Rollen setzen und verwalten).
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
 -- ---------------------------------------------------------------------
 -- 0) Testpersonen und Testdaten (als Datenbankeigentümer)
