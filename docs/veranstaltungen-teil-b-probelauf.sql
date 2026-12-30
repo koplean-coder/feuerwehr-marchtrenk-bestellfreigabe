@@ -19,7 +19,8 @@ INSERT INTO auth.users (id, email, aud, role) VALUES
   ('00000000-0000-4000-8000-000000000008', 'mitglieda@test.local', 'authenticated', 'authenticated'),
   ('00000000-0000-4000-8000-000000000009', 'helfera@test.local', 'authenticated', 'authenticated'),
   ('00000000-0000-4000-8000-000000000010', 'fremd@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-4000-8000-000000000011', 'blb@test.local', 'authenticated', 'authenticated')
+  ('00000000-0000-4000-8000-000000000011', 'blb@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-4000-8000-000000000012', 'fremd2@test.local', 'authenticated', 'authenticated')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.profiles (id, email, full_name, role, functions, is_active) VALUES
@@ -33,7 +34,8 @@ INSERT INTO public.profiles (id, email, full_name, role, functions, is_active) V
   ('00000000-0000-4000-8000-000000000008', 'mitglieda@test.local', 'Mitglied A Test', 'mitglied', '{}', true),
   ('00000000-0000-4000-8000-000000000009', 'helfera@test.local', 'Helfer A Test', 'mitglied', '{}', true),
   ('00000000-0000-4000-8000-000000000010', 'fremd@test.local', 'Fremd Test', 'mitglied', '{}', true),
-  ('00000000-0000-4000-8000-000000000011', 'blb@test.local', 'Leitung B Test', 'mitglied', '{}', true)
+  ('00000000-0000-4000-8000-000000000011', 'blb@test.local', 'Leitung B Test', 'mitglied', '{}', true),
+  ('00000000-0000-4000-8000-000000000012', 'fremd2@test.local', 'Fremd Zwei Test', 'mitglied', '{}', true)
 ON CONFLICT (id) DO UPDATE
   SET role = EXCLUDED.role, functions = EXCLUDED.functions, is_active = true;
 
@@ -79,6 +81,8 @@ INSERT INTO public.event_members (event_id, user_id, status, invited_by, decided
   ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000009', 'freigegeben',
     '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000004', now()),
   ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000010', 'freigegeben',
+    '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000004', now()),
+  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000012', 'freigegeben',
     '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000004', now())
 ON CONFLICT (event_id, user_id) DO NOTHING;
 
@@ -242,28 +246,71 @@ END $$;
 RESET ROLE;
 
 -- ---------------------------------------------------------------------
--- 5) Bereichsmitglied anfragen / bestätigen / zurückziehen
+-- 5) INSERT ... RETURNING als Mitglied (Punkt 1)
+-- ---------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE v_id uuid;
+BEGIN
+  INSERT INTO public.event_tasks (event_id, area_id, title, created_by)
+  VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
+    'Neue Aufgabe mit RETURNING', '00000000-0000-4000-8000-000000000006')
+  RETURNING id INTO v_id;
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'FEHLER 5a: INSERT ... RETURNING muss als Mitglied die neue Aufgabe zurueckgeben';
+  END IF;
+  DELETE FROM public.event_tasks WHERE id = v_id;
+END $$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000010","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE v_id uuid;
+BEGIN
+  INSERT INTO public.event_area_members (event_id, area_id, user_id, status)
+  VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
+    '00000000-0000-4000-8000-000000000010', 'angefragt')
+  RETURNING id INTO v_id;
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'FEHLER 5b: INSERT ... RETURNING muss die eigene Anfrage zurueckgeben';
+  END IF;
+END $$;
+RESET ROLE;
+
+-- ---------------------------------------------------------------------
+-- 6) Bereichsmitglied: anfragen, bestätigen, zurückziehen, Liste (Punkt 5)
 -- ---------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000010","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
-INSERT INTO public.event_area_members (event_id, area_id, user_id, status)
-VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
-  '00000000-0000-4000-8000-000000000010', 'angefragt');
 DO $$ BEGIN
   BEGIN
     INSERT INTO public.event_area_members (event_id, area_id, user_id, status)
     VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002',
       '00000000-0000-4000-8000-000000000010', 'angefragt');
-    RAISE EXCEPTION 'FEHLER 5a: Anfrage fuer vertraulichen Bereich muss abgelehnt werden';
+    RAISE EXCEPTION 'FEHLER 6a: Anfrage fuer vertraulichen Bereich muss abgelehnt werden';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
     INSERT INTO public.event_area_members (event_id, area_id, user_id, status)
     VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
       '00000000-0000-4000-8000-000000000008', 'angefragt');
-    RAISE EXCEPTION 'FEHLER 5b: Anfrage fuer andere Person muss abgelehnt werden';
+    RAISE EXCEPTION 'FEHLER 6b: Anfrage fuer andere Person muss abgelehnt werden';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  IF (SELECT count(*) FROM public.event_area_members) <> 1 THEN
+    RAISE EXCEPTION 'FEHLER 6c: Fremder darf nur die eigene Anfrage sehen';
+  END IF;
+END $$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000012","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.event_area_members) <> 0 THEN
+    RAISE EXCEPTION 'FEHLER 6d: Beteiligter ohne Bereichsbezug darf fremde Anfragen nicht sehen';
+  END IF;
 END $$;
 RESET ROLE;
 
@@ -273,26 +320,31 @@ UPDATE public.event_area_members SET status = 'bestaetigt'
   WHERE area_id = '20000000-0000-4000-8000-000000000001'
     AND user_id = '00000000-0000-4000-8000-000000000010';
 DO $$ BEGIN
-  IF (SELECT count(*) FROM public.event_tasks WHERE event_id = '10000000-0000-4000-8000-000000000001') <> 3 THEN
-    RAISE EXCEPTION 'FEHLER 5c: Bestaetigtes Bereichsmitglied muss Aufgaben in A sehen';
+  IF (SELECT count(*) FROM public.event_area_members) <> 1 THEN
+    RAISE EXCEPTION 'FEHLER 6e: Bereichsleitung A muss die Anfrage in A sehen';
   END IF;
 END $$;
 RESET ROLE;
 
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000010","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.event_tasks WHERE event_id = '10000000-0000-4000-8000-000000000001') <> 3 THEN
+    RAISE EXCEPTION 'FEHLER 6f: Bestaetigtes Bereichsmitglied muss Aufgaben in A sehen';
+  END IF;
+END $$;
 DELETE FROM public.event_area_members
   WHERE area_id = '20000000-0000-4000-8000-000000000001'
     AND user_id = '00000000-0000-4000-8000-000000000010';
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.event_tasks WHERE event_id = '10000000-0000-4000-8000-000000000001') <> 0 THEN
-    RAISE EXCEPTION 'FEHLER 5d: Nach Rueckzug darf keine Aufgabe mehr sichtbar sein';
+    RAISE EXCEPTION 'FEHLER 6g: Nach Rueckzug darf keine Aufgabe mehr sichtbar sein';
   END IF;
 END $$;
 RESET ROLE;
 
 -- ---------------------------------------------------------------------
--- 6) Telefonkontakte
+-- 7) Telefonkontakte: Zustimmung, Serverzeitpunkt, Unveränderlichkeit (Punkt 7)
 -- ---------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000008","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
@@ -300,8 +352,20 @@ INSERT INTO public.event_member_contacts (event_id, user_id, phone, consent_at)
 VALUES ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000008', '+43 000 000000', NULL);
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.event_member_contacts) <> 1 THEN
-    RAISE EXCEPTION 'FEHLER 6a: Eigener Kontakt muss sichtbar sein';
+    RAISE EXCEPTION 'FEHLER 7a: Eigener Kontakt muss sichtbar sein';
   END IF;
+  BEGIN
+    UPDATE public.event_member_contacts SET user_id = '00000000-0000-4000-8000-000000000009';
+    RAISE EXCEPTION 'FEHLER 7b: Person des Kontakts darf nicht aenderbar sein';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE public.event_member_contacts SET event_id = '10000000-0000-4000-8000-000000000099';
+    RAISE EXCEPTION 'FEHLER 7c: Veranstaltung des Kontakts darf nicht aenderbar sein';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
+  END;
 END $$;
 RESET ROLE;
 
@@ -309,21 +373,26 @@ SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.event_member_contacts) <> 0 THEN
-    RAISE EXCEPTION 'FEHLER 6b: Ohne Zustimmung darf Bereichsleitung keinen Kontakt sehen';
+    RAISE EXCEPTION 'FEHLER 7d: Ohne Zustimmung darf Bereichsleitung keinen Kontakt sehen';
   END IF;
 END $$;
 RESET ROLE;
 
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000008","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
-UPDATE public.event_member_contacts SET consent_at = now();
+UPDATE public.event_member_contacts SET consent_at = '2000-01-01 00:00:00+00';
+DO $$ BEGIN
+  IF (SELECT consent_at FROM public.event_member_contacts) < now() - interval '1 minute' THEN
+    RAISE EXCEPTION 'FEHLER 7e: Zustimmungszeitpunkt muss der Server setzen';
+  END IF;
+END $$;
 RESET ROLE;
 
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.event_member_contacts) <> 1 THEN
-    RAISE EXCEPTION 'FEHLER 6c: Mit Zustimmung muss Bereichsleitung den Kontakt sehen';
+    RAISE EXCEPTION 'FEHLER 7f: Mit Zustimmung muss Bereichsleitung den Kontakt sehen';
   END IF;
 END $$;
 RESET ROLE;
@@ -332,13 +401,13 @@ SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.event_member_contacts) <> 0 THEN
-    RAISE EXCEPTION 'FEHLER 6d: Fremder darf keinen Kontakt sehen';
+    RAISE EXCEPTION 'FEHLER 7g: Fremder darf keinen Kontakt sehen';
   END IF;
 END $$;
 RESET ROLE;
 
 -- ---------------------------------------------------------------------
--- 7) Verlauf mit Bereichsbezug
+-- 8) Verlauf mit Bereichsbezug
 -- ---------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
@@ -346,22 +415,123 @@ DO $$ BEGIN
   IF (SELECT count(*) FROM public.event_activity_log
       WHERE event_id = '10000000-0000-4000-8000-000000000001'
         AND area_id = '20000000-0000-4000-8000-000000000001') < 1 THEN
-    RAISE EXCEPTION 'FEHLER 7a: Bereichsleitung A muss Verlauf ihres Bereichs sehen';
+    RAISE EXCEPTION 'FEHLER 8a: Bereichsleitung A muss Verlauf ihres Bereichs sehen';
   END IF;
   IF EXISTS (SELECT 1 FROM public.event_activity_log
       WHERE event_id = '10000000-0000-4000-8000-000000000001'
         AND area_id = '20000000-0000-4000-8000-000000000002') THEN
-    RAISE EXCEPTION 'FEHLER 7b: Bereichsleitung A darf Verlauf von B nicht sehen';
+    RAISE EXCEPTION 'FEHLER 8b: Bereichsleitung A darf Verlauf von B nicht sehen';
   END IF;
   IF EXISTS (SELECT 1 FROM public.event_activity_log
       WHERE event_id = '10000000-0000-4000-8000-000000000001' AND area_id IS NULL) THEN
-    RAISE EXCEPTION 'FEHLER 7c: Eintraege ohne Bereich nur fuer Fuehrung/Verantwortlicher/Vertreter';
+    RAISE EXCEPTION 'FEHLER 8c: Eintraege ohne Bereich nur fuer Fuehrung/Verantwortlicher/Vertreter';
   END IF;
 END $$;
 RESET ROLE;
 
 -- ---------------------------------------------------------------------
--- 8) Verschieben zwischen Bereichen
+-- 9) Fortschritt aus der Übersichtsfunktion (Punkt 9)
+-- ---------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000008","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT task_count FROM public.event_fortschritt('10000000-0000-4000-8000-000000000001')) <> 2 THEN
+    RAISE EXCEPTION 'FEHLER 9a: Fortschritt fuer Mitglied darf nur nicht vertrauliche Bereiche zaehlen';
+  END IF;
+END $$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT task_count FROM public.event_fortschritt('10000000-0000-4000-8000-000000000001')) <> 3 THEN
+    RAISE EXCEPTION 'FEHLER 9b: Verantwortlicher muss alle Bereiche im Fortschritt sehen';
+  END IF;
+END $$;
+RESET ROLE;
+
+-- ---------------------------------------------------------------------
+-- 10) Fotos: hochladen nur zu sichtbaren Aufgaben (Punkt 10)
+-- ---------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000010","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO public.event_photos (event_id, task_id, storage_path, uploaded_by)
+    VALUES ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000001/30000000-0000-4000-8000-000000000001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp',
+      '00000000-0000-4000-8000-000000000010');
+    RAISE EXCEPTION 'FEHLER 10a: Fremder darf kein Foto zu fremder Aufgabe anlegen';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.event_photos (event_id, task_id, storage_path, uploaded_by)
+VALUES ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001/30000000-0000-4000-8000-000000000001/cccccccc-cccc-4ccc-8ccc-cccccccccccc.webp',
+  '00000000-0000-4000-8000-000000000006');
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.event_photos WHERE event_id = '10000000-0000-4000-8000-000000000001') <> 2 THEN
+    RAISE EXCEPTION 'FEHLER 10b: Bereichsleitung A muss Foto zu Aufgabe in A anlegen koennen';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies
+      WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'event_photos_upload'
+        AND with_check LIKE '%event_darf_aufgabe_sehen%') THEN
+    RAISE EXCEPTION 'FEHLER 10c: Upload-Regel muss die sichtbare Aufgabe pruefen';
+  END IF;
+END $$;
+RESET ROLE;
+
+-- ---------------------------------------------------------------------
+-- 11) Bereichsleitung darf Felder nicht ändern (Punkt 4)
+-- ---------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  BEGIN
+    UPDATE public.event_areas SET confidential = true
+      WHERE id = '20000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'FEHLER 11a: Bereichsleitung darf Vertraulichkeit nicht aendern';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE public.event_areas SET responsible_id = '00000000-0000-4000-8000-000000000008'
+      WHERE id = '20000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'FEHLER 11b: Bereichsleitung darf Verantwortung nicht aendern';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE public.event_areas SET show_on_posting = false
+      WHERE id = '20000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'FEHLER 11c: Bereichsleitung darf Aushang nicht aendern';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE public.event_areas SET deputy_id = '00000000-0000-4000-8000-000000000003'
+      WHERE id = '20000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'FEHLER 11d: Nicht freigegebene Person darf nicht Stellvertretung werden';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
+  END;
+  UPDATE public.event_areas SET deputy_id = '00000000-0000-4000-8000-000000000008'
+    WHERE id = '20000000-0000-4000-8000-000000000001';
+  IF (SELECT deputy_id FROM public.event_areas WHERE id = '20000000-0000-4000-8000-000000000001')
+     IS DISTINCT FROM '00000000-0000-4000-8000-000000000008' THEN
+    RAISE EXCEPTION 'FEHLER 11e: Freigegebene Person muss als Stellvertretung eintragbar sein';
+  END IF;
+  UPDATE public.event_areas SET deputy_id = '00000000-0000-4000-8000-000000000007'
+    WHERE id = '20000000-0000-4000-8000-000000000001';
+END $$;
+RESET ROLE;
+
+-- ---------------------------------------------------------------------
+-- 12) Verschieben zwischen Bereichen
 -- ---------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
@@ -369,7 +539,7 @@ DO $$ BEGIN
   BEGIN
     UPDATE public.event_tasks SET area_id = '20000000-0000-4000-8000-000000000002'
       WHERE id = '30000000-0000-4000-8000-000000000001';
-    RAISE EXCEPTION 'FEHLER 8a: Bereichsleitung A darf nicht in Bereich B verschieben';
+    RAISE EXCEPTION 'FEHLER 12a: Bereichsleitung A darf nicht in Bereich B verschieben';
   EXCEPTION WHEN insufficient_privilege OR raise_exception THEN
     IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
   END;
@@ -383,23 +553,22 @@ UPDATE public.event_tasks SET area_id = '20000000-0000-4000-8000-000000000002'
 DO $$ BEGIN
   IF (SELECT area_id FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000004')
      IS DISTINCT FROM '20000000-0000-4000-8000-000000000002' THEN
-    RAISE EXCEPTION 'FEHLER 8b: Unteraufgabe muss mitwandern';
+    RAISE EXCEPTION 'FEHLER 12b: Unteraufgabe muss mitwandern';
   END IF;
 END $$;
 RESET ROLE;
 
--- Helfer verliert seinen einzigen Bezug
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000009","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000001') THEN
-    RAISE EXCEPTION 'FEHLER 8c: Helfer darf verschobene Aufgabe nicht mehr sehen';
+    RAISE EXCEPTION 'FEHLER 12c: Helfer darf verschobene Aufgabe nicht mehr sehen';
   END IF;
 END $$;
 RESET ROLE;
 
 -- ---------------------------------------------------------------------
--- 9) Abschluss: alles nur lesbar
+-- 13) Abschluss: alles nur lesbar (Punkt 6)
 -- ---------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
@@ -408,26 +577,11 @@ UPDATE public.event_tasks SET title = 'verboten'
   WHERE id = '30000000-0000-4000-8000-000000000002';
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.event_tasks WHERE title = 'verboten') THEN
-    RAISE EXCEPTION 'FEHLER 9a: Nach Abschluss darf nichts aenderbar sein';
+    RAISE EXCEPTION 'FEHLER 13a: Nach Abschluss darf nichts aenderbar sein';
   END IF;
   IF public.event_darf_bereich('10000000-0000-4000-8000-000000000001',
       '20000000-0000-4000-8000-000000000001') THEN
-    RAISE EXCEPTION 'FEHLER 9b: Nach Abschluss keine Bearbeitungsrechte';
-  END IF;
-END $$;
-RESET ROLE;
-
--- ---------------------------------------------------------------------
--- 10) Bereich löschen: Aufgaben bleiben, werden bereichslos
--- ---------------------------------------------------------------------
-SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
-SET LOCAL ROLE authenticated;
-SELECT public.event_wiedereroeffnen('10000000-0000-4000-8000-000000000001');
-DELETE FROM public.event_areas WHERE id = '20000000-0000-4000-8000-000000000001';
-DO $$ BEGIN
-  IF (SELECT count(*) FROM public.event_tasks
-      WHERE event_id = '10000000-0000-4000-8000-000000000001' AND area_id IS NULL) <> 2 THEN
-    RAISE EXCEPTION 'FEHLER 10a: Aufgaben muessen nach Bereichsloeschung erhalten bleiben';
+    RAISE EXCEPTION 'FEHLER 13b: Nach Abschluss keine Bearbeitungsrechte';
   END IF;
 END $$;
 RESET ROLE;
@@ -435,16 +589,76 @@ RESET ROLE;
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000008","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
-  IF (SELECT count(*) FROM public.event_tasks
-      WHERE event_id = '10000000-0000-4000-8000-000000000001' AND area_id IS NULL) <> 0 THEN
-    RAISE EXCEPTION 'FEHLER 10b: Bereichslose Aufgaben nur fuer Fuehrung/Verantwortlicher';
+  BEGIN
+    INSERT INTO public.event_member_contacts (event_id, user_id, phone)
+    VALUES ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000008', '+43 111');
+    RAISE EXCEPTION 'FEHLER 13c: Nach Abschluss darf kein Kontakt eingetragen werden';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public.event_member_contacts SET phone = '+43 222';
+    RAISE EXCEPTION 'FEHLER 13d: Nach Abschluss darf kein Kontakt geaendert werden';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  DELETE FROM public.event_member_contacts;
+  IF (SELECT count(*) FROM public.event_member_contacts) <> 0 THEN
+    RAISE EXCEPTION 'FEHLER 13e: Eigene Telefonnummer muss auch nach Abschluss loeschbar sein';
   END IF;
 END $$;
 RESET ROLE;
 
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT public.event_wiedereroeffnen('10000000-0000-4000-8000-000000000001');
+SELECT public.event_abschliessen('10000000-0000-4000-8000-000000000001');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT public.event_wiedereroeffnen('10000000-0000-4000-8000-000000000001');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000010","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.event_area_members (event_id, area_id, user_id, status)
+VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000010', 'angefragt');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT public.event_abschliessen('10000000-0000-4000-8000-000000000001');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000010","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DELETE FROM public.event_area_members;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.event_area_members) <> 1 THEN
+    RAISE EXCEPTION 'FEHLER 13f: Nach Abschluss darf die Anfrage nicht geloescht werden';
+  END IF;
+END $$;
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT public.event_wiedereroeffnen('10000000-0000-4000-8000-000000000001');
+RESET ROLE;
+
 -- ---------------------------------------------------------------------
--- 11) Kontakt wird beim Entfernen der Person geloescht
+-- 14) Person entfernen: Kontakt, Bereichsmitglied, Stellvertretung (Punkt 2, 3)
 -- ---------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+UPDATE public.event_areas SET deputy_id = '00000000-0000-4000-8000-000000000008'
+  WHERE id = '20000000-0000-4000-8000-000000000001';
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000008","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.event_area_members (event_id, area_id, user_id, status)
+VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000008', 'angefragt');
+INSERT INTO public.event_member_contacts (event_id, user_id, phone, consent_at)
+VALUES ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000008', '+43 333', now());
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
 DELETE FROM public.event_members
   WHERE event_id = '10000000-0000-4000-8000-000000000001'
     AND user_id = '00000000-0000-4000-8000-000000000008';
@@ -452,17 +666,84 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.event_member_contacts
       WHERE event_id = '10000000-0000-4000-8000-000000000001'
         AND user_id = '00000000-0000-4000-8000-000000000008') THEN
-    RAISE EXCEPTION 'FEHLER 11: Kontakt muss beim Entfernen geloescht werden';
+    RAISE EXCEPTION 'FEHLER 14a: Kontakt muss beim Entfernen geloescht werden';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.event_area_members
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND user_id = '00000000-0000-4000-8000-000000000008') THEN
+    RAISE EXCEPTION 'FEHLER 14b: Bereichsmitgliedschaft muss beim Entfernen geloescht werden';
+  END IF;
+  IF (SELECT deputy_id FROM public.event_areas WHERE id = '20000000-0000-4000-8000-000000000001') IS NOT NULL THEN
+    RAISE EXCEPTION 'FEHLER 14c: Stellvertretung muss beim Entfernen geleert werden';
+  END IF;
+END $$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000008","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.event_tasks WHERE event_id = '10000000-0000-4000-8000-000000000001') <> 0 THEN
+    RAISE EXCEPTION 'FEHLER 14d: Entfernte Person darf keine Aufgaben mehr sehen';
+  END IF;
+  IF public.event_darf_bereich('10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001') THEN
+    RAISE EXCEPTION 'FEHLER 14e: Entfernte Person darf keine Schreibrechte mehr haben';
+  END IF;
+  IF public.event_ist_bereichsleitung('10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001') THEN
+    RAISE EXCEPTION 'FEHLER 14f: Entfernte Person darf nicht mehr Bereichsleitung sein';
+  END IF;
+END $$;
+RESET ROLE;
+
+-- ---------------------------------------------------------------------
+-- 15) Bereich löschen: Aufgaben bleiben, Verlauf behält den Namen
+-- ---------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DELETE FROM public.event_areas WHERE id = '20000000-0000-4000-8000-000000000001';
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.event_tasks
+      WHERE event_id = '10000000-0000-4000-8000-000000000001' AND area_id IS NULL) <> 2 THEN
+    RAISE EXCEPTION 'FEHLER 15a: Aufgaben muessen nach Bereichsloeschung erhalten bleiben';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.event_activity_log
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND area_id IS NULL AND area_name = 'Bereich A') THEN
+    RAISE EXCEPTION 'FEHLER 15b: Bereichsname muss im Verlauf erhalten bleiben';
+  END IF;
+END $$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.event_activity_log
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND area_id IS NULL AND area_name = 'Bereich A') THEN
+    RAISE EXCEPTION 'FEHLER 15c: Verlauf eines geloeschten Bereichs nur fuer Fuehrung/Verantwortlicher/Vertreter';
+  END IF;
+END $$;
+RESET ROLE;
+
+-- ---------------------------------------------------------------------
+-- 16) Telefonnummern stehen nie im Verlauf
+-- ---------------------------------------------------------------------
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.event_activity_log
+      WHERE details::text LIKE '%+43 000 000000%' OR details::text LIKE '%+43 333%') THEN
+    RAISE EXCEPTION 'FEHLER 16: Telefonnummer darf nicht im Verlauf stehen';
   END IF;
 END $$;
 
 -- ---------------------------------------------------------------------
--- 12) Telefonnummern stehen nie im Verlauf
+-- 17) event_areas enthält keine Inhalte, die fremde Bereiche verraten (Punkt 8)
 -- ---------------------------------------------------------------------
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM public.event_activity_log
-      WHERE details::text LIKE '%+43 000 000000%') THEN
-    RAISE EXCEPTION 'FEHLER 12: Telefonnummer darf nicht im Verlauf stehen';
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'event_areas'
+        AND column_name IN ('notes','description','comment','text')) THEN
+    RAISE EXCEPTION 'FEHLER 17: event_areas hat ein Inhaltsfeld, das die SELECT-Regel verraten wuerde';
   END IF;
 END $$;
 

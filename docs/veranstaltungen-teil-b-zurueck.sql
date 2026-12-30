@@ -5,9 +5,11 @@
 BEGIN;
 
 -- 1) Trigger entfernen / alten Trigger wiederherstellen
-DROP TRIGGER IF EXISTS trg_event_member_contact_cleanup_del ON public.event_members;
-DROP TRIGGER IF EXISTS trg_event_member_contact_cleanup_upd ON public.event_members;
+DROP TRIGGER IF EXISTS trg_event_member_cleanup_del ON public.event_members;
+DROP TRIGGER IF EXISTS trg_event_member_cleanup_upd ON public.event_members;
+DROP TRIGGER IF EXISTS trg_event_member_contact_guard ON public.event_member_contacts;
 DROP TRIGGER IF EXISTS trg_event_area_member_guard ON public.event_area_members;
+DROP TRIGGER IF EXISTS trg_event_area_guard ON public.event_areas;
 DROP TRIGGER IF EXISTS trg_event_member_contacts_updated_at ON public.event_member_contacts;
 DROP TRIGGER IF EXISTS trg_event_auto_members_area ON public.event_areas;
 CREATE TRIGGER trg_event_auto_members_area
@@ -27,14 +29,42 @@ DROP POLICY IF EXISTS event_photos_select ON public.event_photos;
 CREATE POLICY event_photos_select ON public.event_photos
   FOR SELECT TO authenticated USING (public.event_darf_sehen(event_id));
 
+DROP POLICY IF EXISTS event_photos_insert ON public.event_photos;
+CREATE POLICY event_photos_insert ON public.event_photos FOR INSERT TO authenticated WITH CHECK (
+  public.event_modul_sichtbar() AND public.event_offen(event_id) AND uploaded_by = (SELECT auth.uid())
+  AND (public.event_darf_verwalten(event_id)
+    OR public.event_ist_teilnehmer(event_id, (SELECT auth.uid()))));
+
+DROP POLICY IF EXISTS event_photos_delete ON public.event_photos;
+CREATE POLICY event_photos_delete ON public.event_photos FOR DELETE TO authenticated USING (
+  public.event_modul_sichtbar() AND public.event_offen(event_id)
+  AND (uploaded_by = (SELECT auth.uid()) OR public.event_darf_verwalten(event_id)));
+
 DROP POLICY IF EXISTS event_activity_log_select ON public.event_activity_log;
 CREATE POLICY event_activity_log_select ON public.event_activity_log
   FOR SELECT TO authenticated USING (public.event_darf_sehen(event_id));
+
+DROP POLICY IF EXISTS event_areas_update ON public.event_areas;
+CREATE POLICY event_areas_update ON public.event_areas FOR UPDATE TO authenticated
+  USING (public.event_darf_bearbeiten(event_id)) WITH CHECK (public.event_darf_bearbeiten(event_id));
 
 DROP POLICY IF EXISTS event_photos_read ON storage.objects;
 CREATE POLICY event_photos_read ON storage.objects FOR SELECT TO authenticated USING (
   bucket_id = 'event-photos' AND public.event_pfad_id(name) IS NOT NULL
   AND public.event_darf_sehen(public.event_pfad_id(name)));
+
+DROP POLICY IF EXISTS event_photos_upload ON storage.objects;
+CREATE POLICY event_photos_upload ON storage.objects FOR INSERT TO authenticated WITH CHECK (
+  bucket_id = 'event-photos' AND public.event_modul_sichtbar()
+  AND public.event_offen(public.event_pfad_id(name))
+  AND (public.event_darf_verwalten(public.event_pfad_id(name))
+    OR public.event_ist_teilnehmer(public.event_pfad_id(name), (SELECT auth.uid()))));
+
+DROP POLICY IF EXISTS event_photos_remove ON storage.objects;
+CREATE POLICY event_photos_remove ON storage.objects FOR DELETE TO authenticated USING (
+  bucket_id = 'event-photos' AND public.event_modul_sichtbar()
+  AND public.event_offen(public.event_pfad_id(name))
+  AND (owner_id::text = (SELECT auth.uid())::text OR public.event_darf_verwalten(public.event_pfad_id(name))));
 
 -- 3) Alte Funktionen wiederherstellen
 CREATE OR REPLACE FUNCTION public.event_darf_bereich(p_event uuid, p_area uuid) RETURNS boolean
@@ -61,6 +91,39 @@ BEGIN
     SET status = 'freigegeben', decided_by = EXCLUDED.decided_by, decided_at = now()
     WHERE event_members.status <> 'freigegeben';
   RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.event_task_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF NEW.area_id IS DISTINCT FROM OLD.area_id
+     AND NOT public.event_darf_bereich(OLD.event_id, NEW.area_id) THEN
+    RAISE EXCEPTION 'Keine Berechtigung im Zielbereich';
+  END IF;
+  IF public.event_darf_bereich(OLD.event_id, OLD.area_id) THEN RETURN NEW; END IF;
+  IF NEW.area_id IS DISTINCT FROM OLD.area_id
+     OR NEW.parent_task_id IS DISTINCT FROM OLD.parent_task_id
+     OR NEW.assignee_id IS DISTINCT FROM OLD.assignee_id THEN
+    RAISE EXCEPTION 'Zuweisung und Bereich nicht aenderbar';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.event_need_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF NEW.area_id IS DISTINCT FROM OLD.area_id
+     AND NOT public.event_darf_bereich(OLD.event_id, NEW.area_id) THEN
+    RAISE EXCEPTION 'Keine Berechtigung im Zielbereich';
+  END IF;
+  IF public.event_darf_bereich(OLD.event_id, OLD.area_id) THEN RETURN NEW; END IF;
+  IF (to_jsonb(NEW) - 'status' - 'notes' - 'updated_at')
+     IS DISTINCT FROM (to_jsonb(OLD) - 'status' - 'notes' - 'updated_at') THEN
+    RAISE EXCEPTION 'Als Besorger nur Status und Bemerkung aenderbar';
+  END IF;
+  RETURN NEW;
 END;
 $$;
 
@@ -113,47 +176,18 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.event_task_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $
-BEGIN
-  IF NEW.area_id IS DISTINCT FROM OLD.area_id
-     AND NOT public.event_darf_bereich(OLD.event_id, NEW.area_id) THEN
-    RAISE EXCEPTION 'Keine Berechtigung im Zielbereich';
-  END IF;
-  IF public.event_darf_bereich(OLD.event_id, OLD.area_id) THEN RETURN NEW; END IF;
-  IF NEW.area_id IS DISTINCT FROM OLD.area_id
-     OR NEW.parent_task_id IS DISTINCT FROM OLD.parent_task_id
-     OR NEW.assignee_id IS DISTINCT FROM OLD.assignee_id THEN
-    RAISE EXCEPTION 'Zuweisung und Bereich nicht aenderbar';
-  END IF;
-  RETURN NEW;
-END;
-$;
-
-CREATE OR REPLACE FUNCTION public.event_need_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $
-BEGIN
-  IF NEW.area_id IS DISTINCT FROM OLD.area_id
-     AND NOT public.event_darf_bereich(OLD.event_id, NEW.area_id) THEN
-    RAISE EXCEPTION 'Keine Berechtigung im Zielbereich';
-  END IF;
-  IF public.event_darf_bereich(OLD.event_id, OLD.area_id) THEN RETURN NEW; END IF;
-  IF (to_jsonb(NEW) - 'status' - 'notes' - 'updated_at')
-     IS DISTINCT FROM (to_jsonb(OLD) - 'status' - 'notes' - 'updated_at') THEN
-    RAISE EXCEPTION 'Als Besorger nur Status und Bemerkung aenderbar';
-  END IF;
-  RETURN NEW;
-END;
-$;
-
 -- 4) Neue Funktionen entfernen
+DROP FUNCTION IF EXISTS public.event_fortschritt(uuid);
 DROP FUNCTION IF EXISTS public.event_bereich_uebersicht(uuid);
 DROP FUNCTION IF EXISTS public.event_darf_aufgabe_sehen(uuid);
+DROP FUNCTION IF EXISTS public.event_aufgabe_bereich(uuid);
 DROP FUNCTION IF EXISTS public.event_darf_bereich_sehen(uuid, uuid);
 DROP FUNCTION IF EXISTS public.event_ist_bereichsleitung(uuid, uuid);
 DROP FUNCTION IF EXISTS public.event_pfad_task_id(text);
 DROP FUNCTION IF EXISTS public.event_area_member_guard();
-DROP FUNCTION IF EXISTS public.event_member_contact_cleanup();
+DROP FUNCTION IF EXISTS public.event_area_guard();
+DROP FUNCTION IF EXISTS public.event_member_contact_guard();
+DROP FUNCTION IF EXISTS public.event_member_cleanup();
 
 -- 5) Neue Tabellen entfernen
 DROP TABLE IF EXISTS public.event_area_members;
@@ -161,6 +195,7 @@ DROP TABLE IF EXISTS public.event_member_contacts;
 
 -- 6) Neue Spalten entfernen
 DROP INDEX IF EXISTS public.idx_event_activity_log_area;
+ALTER TABLE public.event_activity_log DROP COLUMN IF EXISTS area_name;
 ALTER TABLE public.event_activity_log DROP COLUMN IF EXISTS area_id;
 ALTER TABLE public.event_template_areas DROP COLUMN IF EXISTS confidential;
 ALTER TABLE public.event_areas
