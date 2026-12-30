@@ -293,3 +293,79 @@ export function istBeendet(ev: EventRow): boolean {
     : new Date(viennaToIso(viennaDateStr(new Date(ev.starts_at)), '23:59')).getTime();
   return Date.now() > end;
 }
+
+/* ---------- Darstellung: Symbole, Gruppen, Kürzel ---------- */
+
+export const MONATSNAMEN = [
+  'Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni',
+  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+];
+
+export function monatLabel(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  return `${MONATSNAMEN[m - 1]} ${y}`;
+}
+
+export interface AufgGruppe {
+  key: string;
+  label: string;
+  tone: 'danger' | 'warn' | 'neutral';
+  tasks: TaskRow[];
+}
+
+export function gruppiereAufgaben(tasks: TaskRow[], heute: string): AufgGruppe[] {
+  const offen = tasks.filter((t) => t.status !== 'erledigt');
+  const ueber: TaskRow[] = [];
+  const heut: TaskRow[] = [];
+  const ohne: TaskRow[] = [];
+  const monate = new Map<string, TaskRow[]>();
+  for (const t of offen) {
+    if (!t.due_date) { ohne.push(t); continue; }
+    if (t.due_date < heute) { ueber.push(t); continue; }
+    if (t.due_date === heute) { heut.push(t); continue; }
+    const ym = t.due_date.slice(0, 7);
+    const arr = monate.get(ym) ?? [];
+    arr.push(t);
+    monate.set(ym, arr);
+  }
+  const nachTermin = (a: TaskRow, b: TaskRow) =>
+    (a.due_date ?? '').localeCompare(b.due_date ?? '') || a.sort_order - b.sort_order;
+  const out: AufgGruppe[] = [];
+  if (ueber.length) out.push({ key: 'ueberfaellig', label: 'Überfällig', tone: 'danger', tasks: ueber.sort(nachTermin) });
+  if (heut.length) out.push({ key: 'heute', label: 'Heute', tone: 'warn', tasks: heut.sort(nachTermin) });
+  for (const ym of Array.from(monate.keys()).sort()) {
+    out.push({ key: ym, label: monatLabel(ym), tone: 'neutral', tasks: (monate.get(ym) ?? []).sort(nachTermin) });
+  }
+  if (ohne.length) {
+    out.push({ key: 'ohne', label: 'Ohne Termin', tone: 'neutral', tasks: ohne.sort((a, b) => a.sort_order - b.sort_order) });
+  }
+  return out;
+}
+
+export function initialen(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+export type BereichSymbolKey =
+  | 'organisation' | 'werbung' | 'sponsoring' | 'getraenke' | 'speisen'
+  | 'aufbau' | 'kassa' | 'nachbereitung' | 'neutral';
+
+export function bereichSymbol(name: string): BereichSymbolKey {
+  const n = name.toLowerCase();
+  if (n.includes('organis')) return 'organisation';
+  if (n.includes('werb')) return 'werbung';
+  if (n.includes('sponsor')) return 'sponsoring';
+  if (n.includes('getränk') || n.includes('getraenk') || n.includes('bar')) return 'getraenke';
+  if (n.includes('speis') || n.includes('küche') || n.includes('kueche') || n.includes('essen')) return 'speisen';
+  if (n.includes('aufbau') || n.includes('aufräum') || n.includes('aufraeum')) return 'aufbau';
+  if (n.includes('kassa') || n.includes('kasse')) return 'kassa';
+  if (n.includes('nachber')) return 'nachbereitung';
+  return 'neutral';
+}
+
+export function tageBis(iso: string): number {
+  return diffDaysStr(isoToViennaDate(iso), todayVienna());
+}
