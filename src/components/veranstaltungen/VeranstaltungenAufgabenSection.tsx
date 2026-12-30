@@ -42,7 +42,7 @@ export function VeranstaltungenAufgabenSection() {
   const heute = todayVienna();
 
   return (
-    <div data-ev-id="ev_b58e03d69f" className="mb-3 rounded-xl border border-border bg-card p-3">
+    <div data-ev-id="ev_b58e03d69f" className="mb-7 rounded-xl border border-border bg-card p-3 sm:mb-9">
       <p data-ev-id="ev_e352789d90" className="mb-2 flex items-center gap-2 text-sm font-semibold">
         <CalendarDays className="h-4 w-4" /> Aus Veranstaltungen
       </p>
