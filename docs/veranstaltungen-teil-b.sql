@@ -57,8 +57,37 @@ CREATE TABLE public.event_member_contacts (
 );
 CREATE INDEX idx_event_member_contacts_event ON public.event_member_contacts(event_id);
 
+-- Zahlen je Bereich (nur Zahlen, keine Inhalte). Wird ausschliesslich von
+-- Triggern geschrieben; fuer clients nur lesbar.
+CREATE TABLE public.event_area_stats (
+  area_id uuid PRIMARY KEY REFERENCES public.event_areas(id) ON DELETE CASCADE,
+  event_id uuid NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
+  task_count integer NOT NULL DEFAULT 0,
+  done_count integer NOT NULL DEFAULT 0,
+  needs_help boolean NOT NULL DEFAULT false
+);
+CREATE INDEX idx_event_area_stats_event ON public.event_area_stats(event_id);
+
 ALTER TABLE public.event_area_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_member_contacts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.event_area_stats ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.event_area_stats FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.event_area_stats TO authenticated;
+
+-- Bestehende Bereiche einmalig befuellen
+INSERT INTO public.event_area_stats (area_id, event_id, task_count, done_count, needs_help)
+SELECT a.id, a.event_id,
+  (SELECT count(*)::int FROM public.event_tasks t
+    WHERE t.area_id = a.id AND t.parent_task_id IS NULL),
+  (SELECT count(*)::int FROM public.event_tasks t
+    WHERE t.area_id = a.id AND t.parent_task_id IS NULL AND t.status = 'erledigt'),
+  EXISTS (SELECT 1 FROM public.event_tasks t
+    WHERE t.area_id = a.id AND t.status <> 'erledigt' AND t.assignee_id IS NULL)
+FROM public.event_areas a
+ON CONFLICT (area_id) DO UPDATE
+  SET event_id = EXCLUDED.event_id, task_count = EXCLUDED.task_count,
+      done_count = EXCLUDED.done_count, needs_help = EXCLUDED.needs_help;
 
 -- ---------------------------------------------------------------------
 -- 3) PRÜF- UND HILFSFUNKTIONEN (SECURITY DEFINER, fester search_path)
@@ -92,12 +121,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
   );
 $$;
 
--- Bereich einer Aufgabe (ohne RLS), damit Regeln ohne Zeilen-ID auskommen
-CREATE FUNCTION public.event_aufgabe_bereich(p_task uuid) RETURNS uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
-  SELECT t.area_id FROM public.event_tasks t WHERE t.id = p_task;
-$$;
-
 -- Darf ich diese Aufgabe sehen (nur für Pfad-Prüfungen, nicht in SELECT-Regeln)
 CREATE FUNCTION public.event_darf_aufgabe_sehen(p_task uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
@@ -109,7 +132,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
           AND (public.event_ist_fuehrung() OR public.event_darf_verwalten(t.event_id)))));
 $$;
 
--- Übersicht: genau die Eckdaten, die ein Beteiligter sehen darf
+-- Ist der Bereich vertraulich? (fehlender Bereich gilt als vertraulich)
+CREATE FUNCTION public.event_bereich_vertraulich(p_area uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT COALESCE((SELECT a.confidential FROM public.event_areas a WHERE a.id = p_area), true);
+$$;
+
+-- Übersicht: genau die Eckdaten, die ein Beteiligter sehen darf.
+-- Läuft als Aufrufer (SECURITY INVOKER): die Zahlen kommen aus
+-- event_area_stats, das seine eigene Regel hat (vertrauliche Bereiche
+-- liefern ohne Zugriff keine Zeile und damit NULL).
 CREATE FUNCTION public.event_bereich_uebersicht(p_event uuid)
 RETURNS TABLE (
   area_id uuid, area_name text, is_confidential boolean, on_posting boolean,
@@ -117,20 +149,18 @@ RETURNS TABLE (
   task_count integer, done_count integer, needs_help boolean,
   full_access boolean, can_edit boolean
 )
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+LANGUAGE sql STABLE SET search_path TO '' AS $$
   SELECT a.id, a.name, a.confidential, a.show_on_posting, a.responsible_id, a.deputy_id,
     CASE WHEN public.event_darf_bereich_sehen(p_event, a.id) OR NOT a.confidential
-      THEN (SELECT count(*)::int FROM public.event_tasks t
-            WHERE t.area_id = a.id AND t.parent_task_id IS NULL) END,
+      THEN COALESCE(s.task_count, 0) END,
     CASE WHEN public.event_darf_bereich_sehen(p_event, a.id) OR NOT a.confidential
-      THEN (SELECT count(*)::int FROM public.event_tasks t
-            WHERE t.area_id = a.id AND t.parent_task_id IS NULL AND t.status = 'erledigt') END,
+      THEN COALESCE(s.done_count, 0) END,
     CASE WHEN public.event_darf_bereich_sehen(p_event, a.id) OR NOT a.confidential
-      THEN EXISTS (SELECT 1 FROM public.event_tasks t
-            WHERE t.area_id = a.id AND t.status <> 'erledigt' AND t.assignee_id IS NULL) END,
+      THEN COALESCE(s.needs_help, false) END,
     public.event_darf_bereich_sehen(p_event, a.id),
     public.event_darf_bereich(p_event, a.id)
   FROM public.event_areas a
+  LEFT JOIN public.event_area_stats s ON s.area_id = a.id
   WHERE a.event_id = p_event AND public.event_darf_sehen(p_event)
   ORDER BY a.sort_order, a.name;
 $$;
@@ -139,7 +169,7 @@ $$;
 -- Bereiche, die ich sehen darf (vertrauliche zählen nicht mit)
 CREATE FUNCTION public.event_fortschritt(p_event uuid)
 RETURNS TABLE (task_count integer, done_count integer)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+LANGUAGE sql STABLE SET search_path TO '' AS $$
   SELECT COALESCE(sum(u.task_count), 0)::int, COALESCE(sum(u.done_count), 0)::int
   FROM public.event_bereich_uebersicht(p_event) u;
 $$;
@@ -153,12 +183,12 @@ $$;
 
 REVOKE ALL ON FUNCTION
   public.event_ist_bereichsleitung(uuid, uuid), public.event_darf_bereich_sehen(uuid, uuid),
-  public.event_aufgabe_bereich(uuid), public.event_darf_aufgabe_sehen(uuid),
+  public.event_darf_aufgabe_sehen(uuid), public.event_bereich_vertraulich(uuid),
   public.event_bereich_uebersicht(uuid), public.event_fortschritt(uuid),
   public.event_pfad_task_id(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION
   public.event_ist_bereichsleitung(uuid, uuid), public.event_darf_bereich_sehen(uuid, uuid),
-  public.event_aufgabe_bereich(uuid), public.event_darf_aufgabe_sehen(uuid),
+  public.event_darf_aufgabe_sehen(uuid), public.event_bereich_vertraulich(uuid),
   public.event_bereich_uebersicht(uuid), public.event_fortschritt(uuid),
   public.event_pfad_task_id(text) TO authenticated;
 
@@ -455,10 +485,46 @@ BEGIN
 END;
 $$;
 
+-- Zahlen je Bereich neu berechnen (nicht hoch- oder runterzaehlen).
+-- Laeuft nur ueber Trigger, nie ueber die API.
+CREATE FUNCTION public.event_area_stats_sync() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE v_areas uuid[] := ARRAY[]::uuid[];
+BEGIN
+  IF TG_TABLE_NAME = 'event_areas' THEN
+    INSERT INTO public.event_area_stats (area_id, event_id, task_count, done_count, needs_help)
+    VALUES (NEW.id, NEW.event_id, 0, 0, false)
+    ON CONFLICT (area_id) DO NOTHING;
+    RETURN NULL;
+  END IF;
+  IF TG_OP IN ('UPDATE','DELETE') AND OLD.area_id IS NOT NULL THEN
+    v_areas := array_append(v_areas, OLD.area_id);
+  END IF;
+  IF TG_OP IN ('INSERT','UPDATE') AND NEW.area_id IS NOT NULL THEN
+    v_areas := array_append(v_areas, NEW.area_id);
+  END IF;
+  IF COALESCE(array_length(v_areas, 1), 0) = 0 THEN RETURN NULL; END IF;
+  INSERT INTO public.event_area_stats (area_id, event_id, task_count, done_count, needs_help)
+  SELECT a.id, a.event_id,
+    (SELECT count(*)::int FROM public.event_tasks t
+      WHERE t.area_id = a.id AND t.parent_task_id IS NULL),
+    (SELECT count(*)::int FROM public.event_tasks t
+      WHERE t.area_id = a.id AND t.parent_task_id IS NULL AND t.status = 'erledigt'),
+    EXISTS (SELECT 1 FROM public.event_tasks t
+      WHERE t.area_id = a.id AND t.status <> 'erledigt' AND t.assignee_id IS NULL)
+  FROM public.event_areas a
+  WHERE a.id = ANY (v_areas)
+  ON CONFLICT (area_id) DO UPDATE
+    SET event_id = EXCLUDED.event_id, task_count = EXCLUDED.task_count,
+        done_count = EXCLUDED.done_count, needs_help = EXCLUDED.needs_help;
+  RETURN NULL;
+END;
+$$;
+
 REVOKE ALL ON FUNCTION
   public.event_area_member_guard(), public.event_area_guard(),
   public.event_member_contact_guard(), public.event_member_cleanup(),
-  public.event_member_delete_guard()
+  public.event_member_delete_guard(), public.event_area_stats_sync()
   FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------
@@ -492,6 +558,13 @@ CREATE TRIGGER trg_event_member_cleanup_upd
 CREATE TRIGGER trg_event_member_contacts_updated_at BEFORE UPDATE ON public.event_member_contacts
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
+CREATE TRIGGER trg_event_area_stats_tasks
+  AFTER INSERT OR UPDATE OR DELETE ON public.event_tasks
+  FOR EACH ROW EXECUTE FUNCTION public.event_area_stats_sync();
+CREATE TRIGGER trg_event_area_stats_areas
+  AFTER INSERT ON public.event_areas
+  FOR EACH ROW EXECUTE FUNCTION public.event_area_stats_sync();
+
 -- ---------------------------------------------------------------------
 -- 6) REGELN (RLS)
 --    SELECT-Regeln prüfen nur Zeilenspalten, keine Funktion auf die
@@ -512,16 +585,14 @@ DROP POLICY IF EXISTS event_task_helpers_select ON public.event_task_helpers;
 CREATE POLICY event_task_helpers_select ON public.event_task_helpers
   FOR SELECT TO authenticated USING (
     public.event_darf_sehen(event_id)
-    AND (public.event_darf_bereich_sehen(event_id, public.event_aufgabe_bereich(task_id))
-      OR (public.event_aufgabe_bereich(task_id) IS NULL
-        AND (public.event_ist_fuehrung() OR public.event_darf_verwalten(event_id)))));
+    AND public.event_darf_aufgabe_sehen(task_id));
 
 -- Fotos: nur zu Aufgaben, die ich sehen darf
 DROP POLICY IF EXISTS event_photos_select ON public.event_photos;
 CREATE POLICY event_photos_select ON public.event_photos
   FOR SELECT TO authenticated USING (
     public.event_darf_sehen(event_id)
-    AND (public.event_darf_bereich_sehen(event_id, public.event_aufgabe_bereich(task_id))
+    AND (public.event_darf_aufgabe_sehen(task_id)
       OR (task_id IS NULL
         AND (public.event_ist_fuehrung() OR public.event_darf_verwalten(event_id)))));
 
@@ -531,12 +602,12 @@ CREATE POLICY event_photos_insert ON public.event_photos FOR INSERT TO authentic
   public.event_modul_sichtbar() AND public.event_offen(event_id)
   AND uploaded_by = (SELECT auth.uid())
   AND task_id IS NOT NULL
-  AND public.event_darf_bereich_sehen(event_id, public.event_aufgabe_bereich(task_id)));
+  AND public.event_darf_aufgabe_sehen(task_id));
 
 DROP POLICY IF EXISTS event_photos_delete ON public.event_photos;
 CREATE POLICY event_photos_delete ON public.event_photos FOR DELETE TO authenticated USING (
   public.event_modul_sichtbar() AND public.event_offen(event_id)
-  AND public.event_darf_bereich_sehen(event_id, public.event_aufgabe_bereich(task_id))
+  AND public.event_darf_aufgabe_sehen(task_id)
   AND (uploaded_by = (SELECT auth.uid()) OR public.event_darf_verwalten(event_id)));
 
 -- Verlauf: Bereichsbezug entscheidet; ohne Bezug (auch gelöschter Bereich)
@@ -588,6 +659,14 @@ CREATE POLICY event_area_members_delete ON public.event_area_members
     AND (user_id = (SELECT auth.uid())
       OR public.event_ist_bereichsleitung(event_id, area_id)
       OR public.event_darf_verwalten(event_id) OR public.event_ist_admin_oder_kdt()));
+
+-- Bereichszahlen: lesbar fuer Beteiligte, vertrauliche Bereiche nur mit
+-- Zugriff auf den Bereich. Keine Schreibregel (schreibt nur der Trigger).
+CREATE POLICY event_area_stats_select ON public.event_area_stats
+  FOR SELECT TO authenticated USING (
+    public.event_darf_sehen(event_id)
+    AND (NOT public.event_bereich_vertraulich(area_id)
+      OR public.event_darf_bereich_sehen(event_id, area_id)));
 
 -- Telefonkontakte: nur die Person selbst schreibt (bei offener Veranstaltung);
 -- lesen nur mit Zustimmung, ohne Zustimmung nur die Person selbst

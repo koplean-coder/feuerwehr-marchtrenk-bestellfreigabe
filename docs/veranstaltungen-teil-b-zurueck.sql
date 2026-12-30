@@ -5,6 +5,8 @@
 BEGIN;
 
 -- 1) Trigger entfernen / alten Trigger wiederherstellen
+DROP TRIGGER IF EXISTS trg_event_area_stats_tasks ON public.event_tasks;
+DROP TRIGGER IF EXISTS trg_event_area_stats_areas ON public.event_areas;
 DROP TRIGGER IF EXISTS trg_event_member_delete_guard ON public.event_members;
 DROP TRIGGER IF EXISTS trg_event_member_cleanup_del ON public.event_members;
 DROP TRIGGER IF EXISTS trg_event_member_cleanup_upd ON public.event_members;
@@ -181,7 +183,6 @@ $$;
 DROP FUNCTION IF EXISTS public.event_fortschritt(uuid);
 DROP FUNCTION IF EXISTS public.event_bereich_uebersicht(uuid);
 DROP FUNCTION IF EXISTS public.event_darf_aufgabe_sehen(uuid);
-DROP FUNCTION IF EXISTS public.event_aufgabe_bereich(uuid);
 DROP FUNCTION IF EXISTS public.event_darf_bereich_sehen(uuid, uuid);
 DROP FUNCTION IF EXISTS public.event_ist_bereichsleitung(uuid, uuid);
 DROP FUNCTION IF EXISTS public.event_pfad_task_id(text);
@@ -190,8 +191,11 @@ DROP FUNCTION IF EXISTS public.event_area_guard();
 DROP FUNCTION IF EXISTS public.event_member_contact_guard();
 DROP FUNCTION IF EXISTS public.event_member_cleanup();
 DROP FUNCTION IF EXISTS public.event_member_delete_guard();
+DROP FUNCTION IF EXISTS public.event_area_stats_sync();
+DROP FUNCTION IF EXISTS public.event_bereich_vertraulich(uuid);
 
 -- 5) Neue Tabellen entfernen
+DROP TABLE IF EXISTS public.event_area_stats;
 DROP TABLE IF EXISTS public.event_area_members;
 DROP TABLE IF EXISTS public.event_member_contacts;
 

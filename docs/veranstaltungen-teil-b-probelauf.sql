@@ -932,5 +932,130 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+-- ---------------------------------------------------------------------
+-- 20) Statistik-Tabelle event_area_stats (Punkt 3)
+-- ---------------------------------------------------------------------
+-- 20.1 Zwei frische Bereiche: D (nicht vertraulich) und E (vertraulich)
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.event_areas (id, event_id, name, confidential, sort_order) VALUES
+  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 'Bereich D', false, 4),
+  ('20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', 'Bereich E', true, 5);
+INSERT INTO public.event_tasks (id, event_id, area_id, title, created_by) VALUES
+  ('30000000-0000-4000-8000-000000000021', '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000004', 'D1', '00000000-0000-4000-8000-000000000004'),
+  ('30000000-0000-4000-8000-000000000022', '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000005', 'E1', '00000000-0000-4000-8000-000000000004');
+RESET ROLE;
+
+-- Vergleichsfunktion: Statistik gegen direkte Zaehlung
+CREATE FUNCTION pg_temp.stats_ok(p_msg text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE v_bad int;
+BEGIN
+  SELECT count(*) INTO v_bad
+  FROM public.event_areas a
+  LEFT JOIN public.event_area_stats s ON s.area_id = a.id
+  WHERE s.area_id IS NULL
+     OR s.task_count <> (SELECT count(*) FROM public.event_tasks t
+           WHERE t.area_id = a.id AND t.parent_task_id IS NULL)
+     OR s.done_count <> (SELECT count(*) FROM public.event_tasks t
+           WHERE t.area_id = a.id AND t.parent_task_id IS NULL AND t.status = 'erledigt')
+     OR s.needs_help <> EXISTS (SELECT 1 FROM public.event_tasks t
+           WHERE t.area_id = a.id AND t.status <> 'erledigt' AND t.assignee_id IS NULL);
+  IF v_bad > 0 THEN
+    RAISE EXCEPTION '%: Statistik weicht bei % Bereichen von der direkten Zaehlung ab', p_msg, v_bad;
+  END IF;
+END $$;
+SELECT pg_temp.stats_ok('FEHLER 20a: nach dem Anlegen');
+
+-- 20.2 Mitglied ohne Zugriff auf den vertraulichen Bereich E
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000011","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.event_area_stats
+      WHERE area_id = '20000000-0000-4000-8000-000000000005') THEN
+    RAISE EXCEPTION 'FEHLER 20b: Mitglied ohne Zugriff darf die Zahlen eines vertraulichen Bereichs nicht lesen';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.event_area_stats
+      WHERE area_id = '20000000-0000-4000-8000-000000000004') THEN
+    RAISE EXCEPTION 'FEHLER 20c: Mitglied muss die Zahlen eines nicht vertraulichen Bereichs sehen';
+  END IF;
+  BEGIN
+    INSERT INTO public.event_area_stats (area_id, event_id, task_count, done_count, needs_help)
+    VALUES ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 99, 99, true);
+    RAISE EXCEPTION 'FEHLER 20d: Mitglied darf event_area_stats nicht schreiben';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public.event_area_stats SET task_count = 99
+      WHERE area_id = '20000000-0000-4000-8000-000000000004';
+    RAISE EXCEPTION 'FEHLER 20e: Mitglied darf event_area_stats nicht aendern';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF (SELECT task_count FROM public.event_area_stats
+      WHERE area_id = '20000000-0000-4000-8000-000000000004') <> 1 THEN
+    RAISE EXCEPTION 'FEHLER 20e: Mitglied darf event_area_stats nicht aendern';
+  END IF;
+  BEGIN
+    DELETE FROM public.event_area_stats
+      WHERE area_id = '20000000-0000-4000-8000-000000000004';
+    RAISE EXCEPTION 'FEHLER 20f: Mitglied darf event_area_stats nicht loeschen';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM public.event_area_stats
+      WHERE area_id = '20000000-0000-4000-8000-000000000004') THEN
+    RAISE EXCEPTION 'FEHLER 20f: Mitglied darf event_area_stats nicht loeschen';
+  END IF;
+END $$;
+RESET ROLE;
+
+-- 20.3 Erledigen
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+UPDATE public.event_tasks SET status = 'erledigt'
+  WHERE id = '30000000-0000-4000-8000-000000000021';
+RESET ROLE;
+SELECT pg_temp.stats_ok('FEHLER 20g: nach dem Erledigen');
+
+-- 20.4 Verschieben mit Unteraufgabe
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.event_tasks (id, event_id, area_id, parent_task_id, title, created_by)
+VALUES ('30000000-0000-4000-8000-000000000023', '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000021', 'D1a',
+  '00000000-0000-4000-8000-000000000004');
+UPDATE public.event_tasks SET area_id = '20000000-0000-4000-8000-000000000005'
+  WHERE id = '30000000-0000-4000-8000-000000000021';
+RESET ROLE;
+SELECT pg_temp.stats_ok('FEHLER 20h: nach dem Verschieben mit Unteraufgabe');
+DO $$ BEGIN
+  IF (SELECT task_count FROM public.event_area_stats
+      WHERE area_id = '20000000-0000-4000-8000-000000000004') <> 0
+     OR (SELECT task_count FROM public.event_area_stats
+      WHERE area_id = '20000000-0000-4000-8000-000000000005') <> 2 THEN
+    RAISE EXCEPTION 'FEHLER 20i: Zahlen nach dem Verschieben falsch (D=0, E=2 erwartet)';
+  END IF;
+END $$;
+
+-- 20.5 Aufgabe loeschen
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DELETE FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000021';
+RESET ROLE;
+SELECT pg_temp.stats_ok('FEHLER 20j: nach dem Loeschen einer Aufgabe');
+
+-- 20.6 Bereich E loeschen
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DELETE FROM public.event_areas WHERE id = '20000000-0000-4000-8000-000000000005';
+RESET ROLE;
+SELECT pg_temp.stats_ok('FEHLER 20k: nach dem Loeschen eines Bereichs');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.event_area_stats
+      WHERE area_id = '20000000-0000-4000-8000-000000000005') THEN
+    RAISE EXCEPTION 'FEHLER 20l: Statistikzeile eines geloeschten Bereichs muss verschwinden';
+  END IF;
+END $$;
+
 -- Alles zurücknehmen
 ROLLBACK;
