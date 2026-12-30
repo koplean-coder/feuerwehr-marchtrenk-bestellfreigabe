@@ -568,8 +568,18 @@ RESET ROLE;
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000009","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000001') THEN
+    RAISE EXCEPTION 'FEHLER 12c: Helfer der verschobenen Aufgabe muss sie weiter sehen (er ist ihr zugeordnet)';
+  END IF;
+END $$;
+RESET ROLE;
+
+-- Stellvertretung A hat keinen Aufgabenbezug und darf die nach B verschobene Aufgabe nicht mehr sehen
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000007","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000001') THEN
-    RAISE EXCEPTION 'FEHLER 12c: Helfer darf verschobene Aufgabe nicht mehr sehen';
+    RAISE EXCEPTION 'FEHLER 12d: Stellvertretung A darf die nach B verschobene Aufgabe nicht mehr sehen';
   END IF;
 END $$;
 RESET ROLE;
