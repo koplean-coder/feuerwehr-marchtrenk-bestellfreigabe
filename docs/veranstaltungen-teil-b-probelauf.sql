@@ -8,9 +8,6 @@ BEGIN;
 -- Modul fuer den Probelauf sichtbar schalten (wird mit ROLLBACK zurueckgenommen)
 UPDATE public.event_module_settings SET module_visible = true;
 
--- Der Datenbankeigentuemer legt die Testdaten an; die Trigger pruefen die
--- handelnde Person, deshalb gilt dabei der Admin (darf Rollen setzen und verwalten).
-SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
 -- ---------------------------------------------------------------------
 -- 0) Testpersonen und Testdaten (als Datenbankeigentümer)
@@ -45,6 +42,9 @@ INSERT INTO public.profiles (id, email, full_name, role, functions, is_active) V
   ('00000000-0000-4000-8000-000000000012', 'fremd2@test.local', 'Fremd Zwei Test', 'mitglied', '{}', true)
 ON CONFLICT (id) DO UPDATE
   SET role = EXCLUDED.role, functions = EXCLUDED.functions, is_active = true;
+
+-- Ab hier gilt der Admin als handelnde Person (die Trigger pruefen sie).
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
 INSERT INTO public.events (id, name, starts_at, location, responsible_id, deputy_id, created_by)
 VALUES ('10000000-0000-4000-8000-000000000001', 'Probelauf', now() + interval '30 days', 'Testort',
