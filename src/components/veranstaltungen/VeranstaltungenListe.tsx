@@ -4,8 +4,7 @@ import { CalendarPlus, MapPin, CalendarDays, AlertTriangle, Settings } from 'luc
 import { supabase } from '@/integrations/supabase/client';
 import { fetchAllRows } from '@/hooks/use-veranstaltung';
 import { NeueVeranstaltung } from '@/components/veranstaltungen/NeueVeranstaltung';
-import { Verwaltung } from '@/components/veranstaltungen/Verwaltung';
-import { Badge, Btn, Card, Fehler, Progress, Sheet, Tabs } from '@/components/veranstaltungen/ui';
+import { Badge, Btn, Card, Fehler, Progress, Tabs } from '@/components/veranstaltungen/ui';
 import {
   EVENT_STATUS_LABEL, eventStatus, fortschritt, formatTermin, istUeberfaellig, todayVienna,
   type EventRow, type ProfileLite, type Rechte, type TaskRow,
@@ -24,7 +23,6 @@ export function VeranstaltungenListe({
   const [fehler, setFehler] = useState<string | null>(null);
   const [tab, setTab] = useState('aktuell');
   const [showNeu, setShowNeu] = useState(false);
-  const [verwaltungOffen, setVerwaltungOffen] = useState(false);
 
   const laden = useCallback(async () => {
     if (!supabase) { setLoading(false); return; }
@@ -64,7 +62,7 @@ export function VeranstaltungenListe({
         <h1 data-ev-id="ev_ea36eb0675" className="text-2xl font-semibold text-balance">Veranstaltungen</h1>
         <div data-ev-id="ev_0d829cac8b" className="flex flex-wrap gap-2">
           {rechte.isAdminOderKdt ? (
-            <Btn variant="outline" onClick={() => setVerwaltungOffen(true)}>
+            <Btn variant="outline" onClick={() => navigate('/einstellungen?section=veranstaltungen')}>
               <Settings className="h-4 w-4" /> Verwaltung
             </Btn>
           ) : null}
@@ -148,12 +146,6 @@ export function VeranstaltungenListe({
           })}
         </div>
       )}
-
-      {verwaltungOffen ? (
-        <Sheet open title="Verwaltung" onClose={() => setVerwaltungOffen(false)}>
-          <Verwaltung profiles={profiles} rechte={rechte} onFehler={setFehler} />
-        </Sheet>
-      ) : null}
 
       {showNeu ? (
         <NeueVeranstaltung

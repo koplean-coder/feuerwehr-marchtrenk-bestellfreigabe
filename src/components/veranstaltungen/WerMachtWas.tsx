@@ -50,6 +50,9 @@ export function WerMachtWas({
   const darfIntern = rechte.istFuehrung || darfVerwalten || event.responsible_id === meineId
     || event.deputy_id === meineId || istBereichsleitung;
 
+  const zeigeTeam = rechte.istFuehrung || rechte.darfBearbeiten(event)
+    || event.responsible_id === meineId || event.deputy_id === meineId;
+
   const teamGroesse = (a: AreaRow) => {
     const ids = new Set<string>();
     for (const t of tasks.filter((x) => x.area_id === a.id)) {
@@ -169,7 +172,7 @@ export function WerMachtWas({
                     <th data-ev-id="ev_024f63eade" className="py-2 pr-2 font-semibold">Bereich</th>
                     <th data-ev-id="ev_c12fc981ae" className="py-2 pr-2 font-semibold">Hauptverantwortlich</th>
                     <th data-ev-id="ev_wmw_th_stv" className="py-2 pr-2 font-semibold">Stellvertretung</th>
-                    <th data-ev-id="ev_e6761f1443" className="py-2 font-semibold">Team</th>
+                    {zeigeTeam ? <th data-ev-id="ev_e6761f1443" className="py-2 font-semibold">Team</th> : null}
                   </tr>
                 </thead>
                 <tbody data-ev-id="ev_46f440fc08">
@@ -183,7 +186,7 @@ export function WerMachtWas({
                       </td>
                       <td data-ev-id="ev_ef625d4c8a" className="py-2 pr-2">{person(a.responsible_id)}</td>
                       <td data-ev-id="ev_wmw_td_stv" className="py-2 pr-2">{person(a.deputy_id)}</td>
-                      <td data-ev-id="ev_65923be57b" className="py-2">{teamText(teamGroesse(a))}</td>
+                      {zeigeTeam ? <td data-ev-id="ev_65923be57b" className="py-2">{teamText(teamGroesse(a))}</td> : null}
                     </tr>
                   ))}
                 </tbody>
@@ -219,7 +222,7 @@ export function WerMachtWas({
                     </td>
                     <td data-ev-id="ev_ef625d4c8a" className="py-2 pr-2">{personMitTelefon(a.responsible_id)}</td>
                     <td data-ev-id="ev_wmw_td_stv" className="py-2 pr-2">{personMitTelefon(a.deputy_id)}</td>
-                    <td data-ev-id="ev_65923be57b" className="py-2">{teamText(teamGroesse(a))}</td>
+                    {zeigeTeam ? <td data-ev-id="ev_65923be57b" className="py-2">{teamText(teamGroesse(a))}</td> : null}
                   </tr>
                 ))}
               </tbody>

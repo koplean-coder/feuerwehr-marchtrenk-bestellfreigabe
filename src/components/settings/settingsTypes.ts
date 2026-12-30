@@ -18,4 +18,5 @@ export type SettingsSection =
   | 'modul-berechtigungen'
   | 'tagesordnung'
   | 'beschluss-kategorien'
-  | 'verpflegung';
+  | 'verpflegung'
+  | 'veranstaltungen';

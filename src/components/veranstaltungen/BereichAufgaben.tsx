@@ -113,6 +113,8 @@ export function BereichAufgaben({
     else if (p.art === 'assignee' && p.task) onAssign(p.task, id);
   };
 
+  const ziele = areas.filter((a) => a.id !== area?.id && rechte.darfBereich(event, a.id, areas));
+
   const zeile = (t: TaskRow, tief = false) => {
     const subs = tasks.filter((x) => x.parent_task_id === t.id);
     const ueberfaellig = istUeberfaellig(t, heute);
@@ -120,7 +122,8 @@ export function BereichAufgaben({
     const erledigt = t.status === 'erledigt';
     const person = t.assignee_id ? profileName(t.assignee_id) : '';
     const zeigeMoveMenu = moveMenuId === t.id;
-    const darfVerschieben = darfVerwalten && !tief;
+    const darfVerschieben = darfVerwalten && !tief && ziele.length > 0;
+    const darfZuweisen = rechte.darfBereich(event, t.area_id, areas);
     const startDrag = (e: React.DragEvent) => {
       if (!darfVerschieben) { e.preventDefault(); return; }
       e.dataTransfer.effectAllowed = 'move';
@@ -179,21 +182,27 @@ export function BereichAufgaben({
             ) : null}
           </button>
 
-          {t.assignee_id ? (
-            <button data-ev-id="ev_0a123476ba" type="button" title={person} aria-label={`Zugewiesen an ${person}`}
-              onClick={() => setPicker({ art: 'assignee', task: t })}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center">
-              <span data-ev-id="ev_2366c7094e" className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                {initialen(person)}
-              </span>
-            </button>
+          {darfZuweisen ? (
+            t.assignee_id ? (
+              <button data-ev-id="ev_0a123476ba" type="button" title={person} aria-label={`Zugewiesen an ${person}`}
+                onClick={() => setPicker({ art: 'assignee', task: t })}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center">
+                <span data-ev-id="ev_2366c7094e" className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                  {initialen(person)}
+                </span>
+              </button>
+            ) : (
+              <button data-ev-id="ev_5af53a77c7" type="button" onClick={() => setPicker({ art: 'assignee', task: t })}
+                className="inline-flex h-11 shrink-0 items-center px-1">
+                <span data-ev-id="ev_9c67fcdbd8" className="inline-flex h-7 items-center rounded-full border border-dashed border-muted-foreground/50 px-2.5 text-xs text-muted-foreground">
+                  Zuweisen
+                </span>
+              </button>
+            )
+          ) : t.assignee_id ? (
+            <span data-ev-id="ev_zu_text" className="inline-flex h-11 shrink-0 items-center px-1 text-xs text-muted-foreground">{person}</span>
           ) : (
-            <button data-ev-id="ev_5af53a77c7" type="button" onClick={() => setPicker({ art: 'assignee', task: t })}
-              className="inline-flex h-11 shrink-0 items-center px-1">
-              <span data-ev-id="ev_9c67fcdbd8" className="inline-flex h-7 items-center rounded-full border border-dashed border-muted-foreground/50 px-2.5 text-xs text-muted-foreground">
-                Zuweisen
-              </span>
-            </button>
+            <span data-ev-id="ev_zu_offen" className="inline-flex h-11 shrink-0 items-center px-1 text-xs italic text-muted-foreground">noch offen</span>
           )}
 
           {darfVerschieben ? (
@@ -220,8 +229,6 @@ export function BereichAufgaben({
       </div>
     );
   };
-
-  const ziele = areas.filter((a) => a.id !== area?.id && rechte.darfBereich(event, a.id, areas));
 
   return (
     <Card className="flex flex-col gap-3 p-3">

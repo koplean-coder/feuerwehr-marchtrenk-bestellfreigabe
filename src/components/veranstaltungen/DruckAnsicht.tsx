@@ -80,6 +80,10 @@ export function DruckAnsicht({
     ? areas.filter((a) => overview.find((o) => o.area_id === a.id)?.full_access)
     : areas;
 
+  const zeigeTeam = overview.length === 0
+    ? true
+    : areas.every((a) => overview.find((o) => o.area_id === a.id)?.full_access);
+
   const teamGroesse = (a: AreaRow) => {
     const ids = new Set<string>();
     for (const t of tasks.filter((x) => x.area_id === a.id)) {
@@ -322,7 +326,7 @@ export function DruckAnsicht({
               { label: 'Bereich' },
               { label: 'Hauptverantwortlich' },
               { label: 'Stellvertretung' },
-              { label: 'Team', className: 'w-[24mm]' },
+              ...(zeigeTeam ? [{ label: 'Team', className: 'w-[24mm]' }] : []),
             ])}
             <tbody data-ev-id="ev_dr_tbody">
               {liste.map((a) => (
@@ -334,7 +338,7 @@ export function DruckAnsicht({
                   <td data-ev-id="ev_dr_td_stv" className="px-[2mm] py-[1.5mm]">
                     {optionen.mode === 'intern' ? personMitTel(a.deputy_id) : personZelle(a.deputy_id)}
                   </td>
-                  <td data-ev-id="ev_dr_td_team" className="px-[2mm] py-[1.5mm]">{teamText(teamGroesse(a))}</td>
+                  {zeigeTeam ? <td data-ev-id="ev_dr_td_team" className="px-[2mm] py-[1.5mm]">{teamText(teamGroesse(a))}</td> : null}
                 </tr>
               ))}
             </tbody>
