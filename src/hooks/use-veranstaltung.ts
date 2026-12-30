@@ -70,6 +70,7 @@ export function useVeranstaltung(id: string | undefined) {
   const [daten, setDaten] = useState<VeranstaltungDaten | null>(null);
   const [loading, setLoading] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [uebersichtFehler, setUebersichtFehler] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     if (!supabase || !id) { setLoading(false); return; }
@@ -94,6 +95,7 @@ export function useVeranstaltung(id: string | undefined) {
         supabase.rpc('event_fortschritt', { p_event: id }),
       ]);
       const overview = (ovRes.error ? [] : (ovRes.data ?? [])) as BereichUebersicht[];
+      setUebersichtFehler(ovRes.error ? ovRes.error.message : null);
       const fsRows = (fsRes.error ? [] : (fsRes.data ?? [])) as { task_count: number; done_count: number }[];
       const fortschritt = fsRows[0] ?? { task_count: 0, done_count: 0 };
       setDaten({ event: ev, members, areas, tasks, helpers, needs, photos, log, overview, fortschritt, areaMembers, contacts });
@@ -107,7 +109,7 @@ export function useVeranstaltung(id: string | undefined) {
 
   useEffect(() => { reload(); }, [reload]);
 
-  return { daten, loading, fehler, reload };
+  return { daten, loading, fehler, uebersichtFehler, reload };
 }
 
 /* ---------- Schreibende Zugriffe ---------- */

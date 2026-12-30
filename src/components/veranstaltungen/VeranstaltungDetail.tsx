@@ -33,7 +33,7 @@ interface Toast { text: string; undo?: () => void }
 type Filter = 'heute' | 'ohne' | null;
 
 export function VeranstaltungDetail({ id }: { id: string }) {
-  const { daten, loading, fehler: ladeFehler, reload } = useVeranstaltung(id);
+  const { daten, loading, fehler: ladeFehler, uebersichtFehler, reload } = useVeranstaltung(id);
   const { rechte, profiles, profileName } = useVeranstaltungenRechte();
   const [tab, setTab] = useState<string>('');
   const [ansicht, setAnsicht] = useState<'bereiche' | 'zeitplan'>('bereiche');
@@ -402,7 +402,8 @@ export function VeranstaltungDetail({ id }: { id: string }) {
             }`}>
               <div data-ev-id="ev_f8b2395c6d" className={`${mobilBereich ? 'hidden md:block' : 'block'} min-w-0`}>
                 <BereicheListe
-                  areas={areas} tasks={tasks} selectedId={bereichId} onSelect={bereichOeffnen}
+                  areas={areas} tasks={tasks} overview={overview} uebersichtFehler={uebersichtFehler}
+                  selectedId={bereichId} onSelect={bereichOeffnen}
                   onAdd={bereichAnlegen} onDropTask={(zielId, taskId) => { const tid = taskId || dragTaskId; if (tid) verschieben(tid, zielId); setDragTaskId(null); }}
                   dragTaskId={dragTaskId} gruppieren={gruppieren}
                   darfAnlegen={darfBearbeiten}

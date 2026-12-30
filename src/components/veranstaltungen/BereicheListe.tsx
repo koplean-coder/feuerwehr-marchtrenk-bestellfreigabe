@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, HandHelping, Plus, X } from 'lucide-react';
+import { AlertTriangle, Check, HandHelping, Plus, X } from 'lucide-react';
 import { Badge, Btn, inputClass } from '@/components/veranstaltungen/ui';
 import { BereichSymbol } from '@/components/veranstaltungen/BereichSymbol';
 import { deleteAreaMember, insertAreaMember } from '@/hooks/use-veranstaltung';
@@ -10,11 +10,11 @@ import {
 } from '@/components/veranstaltungen/utils';
 
 export function BereicheListe({
-  areas, tasks, overview, selectedId, onSelect, onAdd, onDropTask, dragTaskId,
+  areas, tasks, overview, uebersichtFehler, selectedId, onSelect, onAdd, onDropTask, dragTaskId,
   gruppieren, darfAnlegen, event, areaMembers, rechte, profileName, kannMithelfen,
   onChanged, onFehler,
 }: {
-  areas: AreaRow[]; tasks: TaskRow[]; overview: BereichUebersicht[];
+  areas: AreaRow[]; tasks: TaskRow[]; overview: BereichUebersicht[]; uebersichtFehler?: string | null;
   selectedId: string | null; onSelect: (id: string) => void;
   onAdd: (name: string) => void;
   onDropTask: (areaId: string, taskId: string) => void;
@@ -189,6 +189,15 @@ export function BereicheListe({
 
   return (
     <div data-ev-id="ev_9df64e04a0" className="flex flex-col gap-3">
+      {uebersichtFehler ? (
+        <p data-ev-id="ev_bl_uebersicht_fehler" role="status"
+          className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 text-pretty">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span data-ev-id="ev_bl_uebersicht_fehler_t">
+            Bereichsübersicht nicht verfügbar ({uebersichtFehler}). Fortschritt wird aus den Aufgaben berechnet.
+          </span>
+        </p>
+      ) : null}
       {gruppieren ? (
         <>
           {meine.length > 0 ? (
