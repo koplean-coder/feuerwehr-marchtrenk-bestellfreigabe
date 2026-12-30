@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Bell, CheckCircle2, ChevronLeft, Copy, FilePlus2, Pencil, Unlock, X } from 'lucide-react';
+import { Bell, CheckCircle2, ChevronLeft, Copy, Eye, FilePlus2, Pencil, Unlock, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import {
   useVeranstaltung, abschliessen, wiedereroeffnen, updateTask, insertArea,
@@ -23,8 +23,10 @@ import { BedarfeTab } from '@/components/veranstaltungen/BedarfeTab';
 import { PersonenTab } from '@/components/veranstaltungen/PersonenTab';
 import { VerlaufTab } from '@/components/veranstaltungen/VerlaufTab';
 import { ErinnerungenTest } from '@/components/veranstaltungen/ErinnerungenTest';
+import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
+import { AnsichtAlsMitglied } from '@/components/veranstaltungen/AnsichtAlsMitglied';
 import {
-  fortschritt, istUeberfaellig, todayVienna, type TaskRow,
+  istUeberfaellig, todayVienna, type TaskRow,
 } from '@/components/veranstaltungen/utils';
 
 interface Toast { text: string; undo?: () => void }
@@ -48,6 +50,8 @@ export function VeranstaltungDetail({ id }: { id: string }) {
   const [vorlageDialog, setVorlageDialog] = useState(false);
   const [erinnerungenOffen, setErinnerungenOffen] = useState(false);
   const [werMachtWasOffen, setWerMachtWasOffen] = useState(false);
+  const [ansichtMitglied, setAnsichtMitglied] = useState<string | null>(null);
+  const [mitgliedPicker, setMitgliedPicker] = useState(false);
   const [druck, setDruck] = useState<{ mode: 'uebersicht' | 'abhakliste'; areaId: string | null } | null>(null);
   const [vorlageName, setVorlageName] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
@@ -103,21 +107,6 @@ export function VeranstaltungDetail({ id }: { id: string }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const meineBereichIds = useMemo(() => {
-    const s = new Set<string>();
-    if (!daten) return s;
-    for (const a of daten.areas) {
-      if (a.responsible_id === meineId) s.add(a.id);
-    }
-    for (const t of daten.tasks) {
-      if (!t.area_id) continue;
-      if (t.assignee_id === meineId || daten.helpers.some((h) => h.task_id === t.id && h.user_id === meineId)) {
-        s.add(t.area_id);
-      }
-    }
-    return s;
-  }, [daten, meineId]);
-
   if (loading) {
     return (
       <div data-ev-id="ev_dcc8182580" className="flex justify-center py-16">
@@ -135,8 +124,8 @@ export function VeranstaltungDetail({ id }: { id: string }) {
     );
   }
 
-  const { event, members, areas, tasks, helpers, needs, photos, log } = daten;
-  const f = fortschritt(tasks);
+  const { event, members, areas, tasks, helpers, needs, photos, log, overview, areaMembers, fortschritt: fs } = daten;
+  const prozent = fs.task_count > 0 ? Math.round((fs.done_count / fs.task_count) * 100) : 0;
   const darfVerwalten = rechte.darfVerwalten(event);
   const darfBearbeiten = rechte.darfBearbeiten(event);
   const abgeschlossen = event.status === 'abgeschlossen';
@@ -245,6 +234,8 @@ export function VeranstaltungDetail({ id }: { id: string }) {
   const offeneAufgaben = tasks.filter((t) => t.status !== 'erledigt');
   const offeneBedarfe = needs.filter((n) => n.status === 'offen' || n.status === 'organisiert');
   const gruppieren = !(rechte.istFuehrung || darfVerwalten);
+  const meinMember = members.find((m) => m.user_id === meineId);
+  const kannMithelfen = !abgeschlossen && (meinMember?.status === 'freigegeben' || event.responsible_id === meineId || event.deputy_id === meineId);
 
   const alsVorlageSpeichern = async () => {
     const name = vorlageName.trim();
@@ -257,7 +248,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
       const map = new Map<string, string>();
       for (const a of areas) {
         const { data, error: e2 } = await supabase.from('event_template_areas')
-          .insert({ template_id: tpl.id, name: a.name, sort_order: a.sort_order }).select('id').single();
+          .insert({ template_id: tpl.id, name: a.name, sort_order: a.sort_order, confidential: a.confidential }).select('id').single();
         if (e2 || !data) throw new Error(e2?.message ?? 'Bereich konnte nicht gespeichert werden.');
         map.set(a.id, data.id);
       }
@@ -293,7 +284,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
       const map = new Map<string, string>();
       for (const a of areas) {
         const { data, error: e2 } = await supabase.from('event_areas')
-          .insert({ event_id: neu.id, name: a.name, sort_order: a.sort_order, created_by: meineId }).select('id').single();
+          .insert({ event_id: neu.id, name: a.name, sort_order: a.sort_order, confidential: a.confidential, created_by: meineId }).select('id').single();
         if (e2 || !data) throw new Error(e2?.message ?? 'Bereich konnte nicht kopiert werden.');
         map.set(a.id, data.id);
       }
@@ -344,7 +335,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
 
   return (
     <div data-ev-id="ev_14f373c0cb" className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 overflow-x-hidden pb-24">
-      <DetailKopf event={event} prozent={f.prozent} onWerMachtWas={() => setWerMachtWasOffen(true)} onMehr={() => setMehrOffen(true)} />
+      <DetailKopf event={event} prozent={prozent} onWerMachtWas={() => setWerMachtWasOffen(true)} onMehr={() => setMehrOffen(true)} />
 
       <div data-ev-id="ev_92fb55a48c" className="grid grid-cols-3 gap-2">
         {kpi.map((k) => (
@@ -413,8 +404,10 @@ export function VeranstaltungDetail({ id }: { id: string }) {
                 <BereicheListe
                   areas={areas} tasks={tasks} selectedId={bereichId} onSelect={bereichOeffnen}
                   onAdd={bereichAnlegen} onDropTask={(zielId, taskId) => { const tid = taskId || dragTaskId; if (tid) verschieben(tid, zielId); setDragTaskId(null); }}
-                  dragTaskId={dragTaskId} meineIds={meineBereichIds} gruppieren={gruppieren}
+                  dragTaskId={dragTaskId} gruppieren={gruppieren}
                   darfAnlegen={darfBearbeiten}
+                  event={event} areaMembers={areaMembers} rechte={rechte} profileName={profileName}
+                  kannMithelfen={kannMithelfen} onChanged={reload} onFehler={setFehler}
                 />
               </div>
 
@@ -428,7 +421,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
                 <BereichAufgaben
                   event={event} area={bereich} areas={areas} tasks={tasks} helpers={helpers}
                   members={members} profiles={profiles} rechte={rechte} profileName={profileName}
-                  heute={heute} filter={filter}
+                  heute={heute} filter={filter} areaMembers={areaMembers}
                   onOpenTask={(tid) => setAufgabeId(tid)} onStatus={statusSetzen}
                   onChanged={reload} onFehler={setFehler}
                   onDragStart={setDragTaskId} onDragEnd={() => setDragTaskId(null)} dragTaskId={dragTaskId}
@@ -544,8 +537,32 @@ export function VeranstaltungDetail({ id }: { id: string }) {
               <Copy className="h-4 w-4" /> Kopieren
             </Btn>
           ) : null}
+          {darfVerwalten ? (
+            <Btn variant="outline" onClick={() => { setMehrOffen(false); setMitgliedPicker(true); }}>
+              <Eye className="h-4 w-4" /> Ansicht als Mitglied
+            </Btn>
+          ) : null}
         </div>
       </Sheet>
+
+      <PersonenAuswahl
+        open={mitgliedPicker}
+        title="Ansicht als Mitglied"
+        mode="single"
+        profiles={profiles}
+        value={ansichtMitglied ? [ansichtMitglied] : []}
+        onConfirm={(ids) => { setMitgliedPicker(false); if (ids[0]) setAnsichtMitglied(ids[0]); }}
+        onClose={() => setMitgliedPicker(false)}
+      />
+
+      {ansichtMitglied ? (
+        <Sheet open title="Ansicht als Mitglied" onClose={() => setAnsichtMitglied(null)}>
+          <AnsichtAlsMitglied
+            event={event} areas={areas} tasks={tasks} overview={overview}
+            profileName={profileName} name={profileName(ansichtMitglied)}
+          />
+        </Sheet>
+      ) : null}
 
       {erinnerungenOffen && rechte.isAdmin ? (
         <Sheet open title="Erinnerungen (Test)" onClose={() => setErinnerungenOffen(false)}>

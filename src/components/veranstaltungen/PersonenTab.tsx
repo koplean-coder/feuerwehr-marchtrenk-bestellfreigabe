@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { UserPlus, X } from 'lucide-react';
-import { Badge, Btn, Card, Sheet, inputClass } from '@/components/veranstaltungen/ui';
+import { supabase } from '@/integrations/supabase/client';
+import { Badge, Btn, Card, Sheet } from '@/components/veranstaltungen/ui';
+import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
 import { deleteMember, insertMember, updateMember } from '@/hooks/use-veranstaltung';
 import {
   MEMBER_STATUS_LABEL,
@@ -15,8 +17,10 @@ export function PersonenTab({
   onChanged: () => void; onFehler: (m: string) => void;
 }) {
   const [einladen, setEinladen] = useState(false);
-  const [person, setPerson] = useState('');
   const [entfernenId, setEntfernenId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [meldung, setMeldung] = useState<string | null>(null);
+  const [fruehere, setFruehere] = useState<{ id: string; name: string }[]>([]);
   const entfernen = entfernenId ? members.find((m) => m.id === entfernenId) ?? null : null;
 
   const lauf = async (fn: () => Promise<unknown>) => {
@@ -24,29 +28,70 @@ export function PersonenTab({
     catch (e) { onFehler(e instanceof Error ? e.message : 'Aktion fehlgeschlagen.'); }
   };
 
+  const ladeFruehere = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase.from('events').select('id, name, starts_at')
+      .neq('id', event.id).order('starts_at', { ascending: false }).limit(30);
+    setFruehere(((data ?? []) as { id: string; name: string }[]).map((e) => ({ id: e.id, name: e.name })));
+  }, [event.id]);
+
+  useEffect(() => { if (einladen) ladeFruehere(); }, [einladen, ladeFruehere]);
+
   const darfVerwalten = rechte.darfVerwalten(event);
   const darfBearbeiten = rechte.darfBearbeiten(event);
   const kannEinladen = darfBearbeiten || members.some((m) => m.user_id === rechte.userId && m.status === 'freigegeben')
     || event.responsible_id === rechte.userId || event.deputy_id === rechte.userId;
   const offeneAufgaben = entfernen ? tasks.filter((t) => t.assignee_id === entfernen.user_id && t.status !== 'erledigt') : [];
 
-  const einladenAktion = () => {
-    if (!person) return;
-    lauf(async () => {
-      await insertMember({
-        event_id: event.id, user_id: person,
-        status: darfVerwalten ? 'freigegeben' : 'eingeladen',
-        invited_by: rechte.userId,
-        decided_by: darfVerwalten ? rechte.userId : null,
-        decided_at: darfVerwalten ? new Date().toISOString() : null,
-      });
-      setPerson('');
-      setEinladen(false);
-    });
+  const gesperrt: Record<string, string> = {};
+  for (const m of members) {
+    gesperrt[m.user_id] = m.status === 'freigegeben' ? 'schon dabei'
+      : m.status === 'eingeladen' ? 'eingeladen' : 'abgelehnt';
+  }
+
+  const einladenAktion = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    setBusy(true);
+    const fehlgeschlagen: string[] = [];
+    let erfolg = 0;
+    for (const id of ids) {
+      try {
+        await insertMember({
+          event_id: event.id, user_id: id,
+          status: darfVerwalten ? 'freigegeben' : 'eingeladen',
+          invited_by: rechte.userId,
+          decided_by: darfVerwalten ? rechte.userId : null,
+          decided_at: darfVerwalten ? new Date().toISOString() : null,
+        });
+        erfolg += 1;
+      } catch (e) {
+        const name = profiles.find((p) => p.id === id)?.full_name ?? 'Unbekannte Person';
+        const grund = e instanceof Error ? e.message : 'fehlgeschlagen';
+        fehlgeschlagen.push(`${name} (${grund})`);
+      }
+    }
+    setBusy(false);
+    setEinladen(false);
+    if (fehlgeschlagen.length === 0) {
+      setMeldung(`${erfolg} ${erfolg === 1 ? 'Person' : 'Personen'} eingeladen.`);
+    } else {
+      setMeldung(`${erfolg} eingeladen, ${fehlgeschlagen.length} fehlgeschlagen: ${fehlgeschlagen.join('; ')}`);
+    }
+    onChanged();
   };
 
   return (
     <div data-ev-id="ev_10d5996192" className="flex flex-col gap-3">
+      {meldung ? (
+        <div data-ev-id="ev_pt_meldung" className="flex items-start gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-sm">
+          <span data-ev-id="ev_pt_meldung_t" className="flex-1 text-pretty">{meldung}</span>
+          <button data-ev-id="ev_pt_meldung_x" type="button" aria-label="Meldung schließen" onClick={() => setMeldung(null)}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-background">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+
       {members.length === 0 ? (
         <Card className="px-4 py-8 text-center text-sm text-muted-foreground">
           Noch keine Personen eingetragen.
@@ -91,26 +136,24 @@ export function PersonenTab({
 
       {kannEinladen ? (
         <Btn variant="outline" onClick={() => setEinladen(true)}>
-          <UserPlus className="h-4 w-4" /> Weitere Person einladen
+          <UserPlus className="h-4 w-4" /> Personen einladen
         </Btn>
       ) : null}
 
-      <Sheet open={einladen} title="Person einladen" onClose={() => setEinladen(false)}
-        footer={<Btn onClick={einladenAktion} disabled={!person}>Einladen</Btn>}>
-        <div data-ev-id="ev_b914ad148e" className="flex flex-col gap-3">
-          <select data-ev-id="ev_3b2420997e" className={inputClass} value={person} onChange={(e) => setPerson(e.target.value)}>
-            <option data-ev-id="ev_7e24e96f3a" value="">Person wählen …</option>
-            {profiles.filter((p) => p.is_active !== false && !members.some((m) => m.user_id === p.id)).map((p) => (
-              <option data-ev-id="ev_eab151515b" key={p.id} value={p.id}>{p.full_name}</option>
-            ))}
-          </select>
-          <p data-ev-id="ev_698bf20da5" className="text-xs text-muted-foreground text-pretty">
-            {darfVerwalten
-              ? 'Du verwaltest die Veranstaltung – die Person ist sofort freigegeben.'
-              : 'Die Person wartet auf Freigabe durch die Verantwortlichen.'}
-          </p>
-        </div>
-      </Sheet>
+      <PersonenAuswahl
+        open={einladen}
+        title="Personen einladen"
+        mode="multi"
+        profiles={profiles}
+        value={[]}
+        gesperrt={gesperrt}
+        schnellwahl
+        fruehere={fruehere}
+        busy={busy}
+        confirmLabel={(n) => `${n} ${n === 1 ? 'Person' : 'Personen'} einladen`}
+        onClose={() => setEinladen(false)}
+        onConfirm={einladenAktion}
+      />
 
       <Sheet open={!!entfernen} title="Person entfernen" onClose={() => setEntfernenId(null)}
         footer={

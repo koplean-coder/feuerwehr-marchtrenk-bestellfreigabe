@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Bestaetigung, Btn, Card, Fehler, inputClass } from '@/components/veranstaltungen/ui';
 import type { ProfileLite, Rechte, TemplateRow } from '@/components/veranstaltungen/utils';
+import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
 
 export function Verwaltung({
   profiles, rechte, onFehler,
@@ -14,6 +15,7 @@ export function Verwaltung({
   const [fehler, setFehler] = useState<string | null>(null);
   const [neu, setNeu] = useState('');
   const [loeschen, setLoeschen] = useState<TemplateRow | null>(null);
+  const [personOffen, setPersonOffen] = useState(false);
 
   const laden = useCallback(async () => {
     if (!supabase) return;
@@ -70,12 +72,12 @@ export function Verwaltung({
           ))}
         </div>
         <div data-ev-id="ev_00312f5a4d" className="mt-2 flex gap-2">
-          <select data-ev-id="ev_ec5d24be5a" className={inputClass} value={neu} onChange={(e) => setNeu(e.target.value)}>
-            <option data-ev-id="ev_0a40e6e43a" value="">Person wählen …</option>
-            {profiles.filter((p) => p.is_active !== false && !grants.includes(p.id)).map((p) => (
-              <option data-ev-id="ev_5d15f2df98" key={p.id} value={p.id}>{p.full_name}</option>
-            ))}
-          </select>
+          <button data-ev-id="ev_vw_person" type="button" onClick={() => setPersonOffen(true)}
+            className={`${inputClass} flex min-w-0 flex-1 items-center justify-between gap-2 text-left`}>
+            <span data-ev-id="ev_vw_person_t" className="min-w-0 truncate">
+              {neu ? (profiles.find((p) => p.id === neu)?.full_name ?? 'Unbekannte Person') : 'Person wählen …'}
+            </span>
+          </button>
           <Btn onClick={freischalten} disabled={!neu}>Freischalten</Btn>
         </div>
       </Card>
@@ -130,6 +132,17 @@ export function Verwaltung({
             if (!data || data.length === 0) throw new Error('Nicht gelöscht – keine Berechtigung.');
           });
         }}
+      />
+
+      <PersonenAuswahl
+        open={personOffen}
+        title="Person freischalten"
+        mode="single"
+        profiles={profiles}
+        nurIds={profiles.filter((p) => !grants.includes(p.id)).map((p) => p.id)}
+        value={neu ? [neu] : []}
+        onClose={() => setPersonOffen(false)}
+        onConfirm={(ids) => { setPersonOffen(false); setNeu(ids[0] ?? ''); }}
       />
     </div>
   );

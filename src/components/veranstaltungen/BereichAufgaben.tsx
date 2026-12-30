@@ -2,20 +2,24 @@ import { useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, GripVertical, MoreVertical, Plus } from 'lucide-react';
 import { Badge, Bestaetigung, Btn, Card, EingabeDialog, Progress, Sheet, inputClass } from '@/components/veranstaltungen/ui';
 import { BereichSymbol } from '@/components/veranstaltungen/BereichSymbol';
-import { deleteArea, insertTask, updateArea } from '@/hooks/use-veranstaltung';
+import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
+import { deleteArea, deleteAreaMember, insertTask, updateArea, updateAreaMember } from '@/hooks/use-veranstaltung';
 import {
   fortschritt, formatDatumKurz, gruppiereAufgaben, initialen, istUeberfaellig,
-  type AreaRow, type EventRow, type HelperRow, type MemberRow, type ProfileLite, type Rechte, type TaskRow,
+  type AreaMemberRow, type AreaRow, type EventRow, type HelperRow, type MemberRow, type ProfileLite, type Rechte, type TaskRow,
 } from '@/components/veranstaltungen/utils';
+
+type PickerArt = { art: 'responsible' | 'deputy' | 'assignee'; task?: TaskRow };
 
 export function BereichAufgaben({
   event, area, areas, tasks, helpers, members, profiles, rechte, profileName, heute, filter,
-  onOpenTask, onStatus, onChanged, onFehler, onDragStart, onDragEnd, dragTaskId, onAssign, onMove,
+  areaMembers, onOpenTask, onStatus, onChanged, onFehler, onDragStart, onDragEnd, dragTaskId, onAssign, onMove,
 }: {
   event: EventRow; area: AreaRow | null; areas: AreaRow[]; tasks: TaskRow[]; helpers: HelperRow[];
   members: MemberRow[]; profiles: ProfileLite[]; rechte: Rechte;
   profileName: (id: string | null | undefined) => string;
   heute: string; filter: 'heute' | 'ohne' | null;
+  areaMembers: AreaMemberRow[];
   onOpenTask: (id: string) => void; onStatus: (t: TaskRow, status: string) => void;
   onChanged: () => void; onFehler: (m: string) => void;
   onDragStart: (id: string) => void; onDragEnd: () => void; dragTaskId: string | null;
@@ -27,7 +31,7 @@ export function BereichAufgaben({
   const [umbenennen, setUmbenennen] = useState(false);
   const [neuerName, setNeuerName] = useState('');
   const [loeschenFrage, setLoeschenFrage] = useState(false);
-  const [zuweisenId, setZuweisenId] = useState<string | null>(null);
+  const [picker, setPicker] = useState<PickerArt | null>(null);
   const [erledigtOffen, setErledigtOffen] = useState(false);
   const [moveTask, setMoveTask] = useState<TaskRow | null>(null);
   const [moveMenuId, setMoveMenuId] = useState<string | null>(null);
@@ -47,8 +51,11 @@ export function BereichAufgaben({
   const f = fortschritt(bereichTasks);
   const darfBereich = area ? rechte.darfBereich(event, area.id, areas) : rechte.darfBearbeiten(event);
   const darfVerwalten = rechte.darfBearbeiten(event);
-  const freigegeben = profiles.filter((p) => members.some((m) => m.user_id === p.id && m.status === 'freigegeben')
-    || p.id === event.responsible_id || p.id === event.deputy_id);
+  const istLeitung = !!area && (area.responsible_id === rechte.userId || area.deputy_id === rechte.userId);
+  const darfLeitung = darfVerwalten || istLeitung;
+  const freigegebenIds = profiles.filter((p) => members.some((m) => m.user_id === p.id && m.status === 'freigegeben')
+    || p.id === event.responsible_id || p.id === event.deputy_id).map((p) => p.id);
+  const anfragen = area ? areaMembers.filter((m) => m.area_id === area.id && m.status === 'angefragt') : [];
 
   const lauf = async (fn: () => Promise<unknown>) => {
     try { await fn(); onChanged(); }
@@ -67,13 +74,29 @@ export function BereichAufgaben({
     });
   };
 
+  const pickerValue = (): string[] => {
+    if (!picker) return [];
+    if (picker.art === 'responsible') return area?.responsible_id ? [area.responsible_id] : [];
+    if (picker.art === 'deputy') return area?.deputy_id ? [area.deputy_id] : [];
+    return picker.task?.assignee_id ? [picker.task.assignee_id] : [];
+  };
+
+  const pickerConfirm = (ids: string[]) => {
+    const p = picker;
+    setPicker(null);
+    if (!p) return;
+    const id = ids[0] ?? null;
+    if (p.art === 'responsible' && area) lauf(() => updateArea(area.id, { responsible_id: id }));
+    else if (p.art === 'deputy' && area) lauf(() => updateArea(area.id, { deputy_id: id }));
+    else if (p.art === 'assignee' && p.task) onAssign(p.task, id);
+  };
+
   const zeile = (t: TaskRow, tief = false) => {
     const subs = tasks.filter((x) => x.parent_task_id === t.id);
     const ueberfaellig = istUeberfaellig(t, heute);
     const darf = rechte.darfAufgabe(event, t, areas, helpers);
     const erledigt = t.status === 'erledigt';
     const person = t.assignee_id ? profileName(t.assignee_id) : '';
-    const zeigeZuweisen = zuweisenId === t.id;
     const zeigeMoveMenu = moveMenuId === t.id;
     const darfVerschieben = darfVerwalten && !tief;
     const startDrag = (e: React.DragEvent) => {
@@ -136,14 +159,14 @@ export function BereichAufgaben({
 
           {t.assignee_id ? (
             <button data-ev-id="ev_0a123476ba" type="button" title={person} aria-label={`Zugewiesen an ${person}`}
-              onClick={() => setZuweisenId(zeigeZuweisen ? null : t.id)}
+              onClick={() => setPicker({ art: 'assignee', task: t })}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center">
               <span data-ev-id="ev_2366c7094e" className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
                 {initialen(person)}
               </span>
             </button>
           ) : (
-            <button data-ev-id="ev_5af53a77c7" type="button" onClick={() => setZuweisenId(zeigeZuweisen ? null : t.id)}
+            <button data-ev-id="ev_5af53a77c7" type="button" onClick={() => setPicker({ art: 'assignee', task: t })}
               className="inline-flex h-11 shrink-0 items-center px-1">
               <span data-ev-id="ev_9c67fcdbd8" className="inline-flex h-7 items-center rounded-full border border-dashed border-muted-foreground/50 px-2.5 text-xs text-muted-foreground">
                 Zuweisen
@@ -171,27 +194,6 @@ export function BereichAufgaben({
           ) : null}
         </div>
 
-        {zeigeZuweisen ? (
-          <div data-ev-id="ev_cc7fe43b58" className="mb-1 flex flex-wrap gap-1 rounded-lg border border-border bg-card p-2">
-            {freigegeben.map((p) => (
-              <button data-ev-id="ev_10092726ff" key={p.id} type="button"
-                onClick={() => { setZuweisenId(null); onAssign(t, p.id); }}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-xs">
-                <span data-ev-id="ev_c33d7d04b1" className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
-                  {initialen(p.full_name)}
-                </span>
-                {p.full_name}
-              </button>
-            ))}
-            {t.assignee_id ? (
-              <button data-ev-id="ev_30900212b0" type="button" onClick={() => { setZuweisenId(null); onAssign(t, null); }}
-                className="inline-flex min-h-11 items-center rounded-full border border-border px-3 text-xs text-muted-foreground">
-                Niemand
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
         {subs.map((s) => zeile(s, true))}
       </div>
     );
@@ -206,34 +208,50 @@ export function BereichAufgaben({
           <BereichSymbol name={area?.name ?? 'Ohne Bereich'} className="h-4 w-4" />
         </span>
         <div data-ev-id="ev_9c9529c803" className="min-w-0 flex-1">
-          <h2 data-ev-id="ev_490b0627fd" className="text-base font-semibold text-balance">{area?.name ?? 'Ohne Bereich'}</h2>
+          <h2 data-ev-id="ev_490b0627fd" className="flex flex-wrap items-center gap-2 text-base font-semibold text-balance">
+            {area?.name ?? 'Ohne Bereich'}
+            {area?.confidential ? <Badge tone="warn">Vertraulich</Badge> : null}
+          </h2>
           {area ? (
-            <div data-ev-id="ev_b461ee6ab4" className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span data-ev-id="ev_88508e1d00">Bereichsverantwortlich:</span>
-              {darfVerwalten ? (
-                <select data-ev-id="ev_7c101990c7"
-                  aria-label="Bereichsverantwortlich"
-                  className="min-h-11 min-w-0 max-w-full rounded-lg border border-input bg-card px-2 text-xs"
-                  value={area.responsible_id ?? ''}
-                  onChange={(e) => lauf(() => updateArea(area.id, { responsible_id: e.target.value || null }))}
-                >
-                  <option data-ev-id="ev_0fa44fbbc7" value="">– niemand –</option>
-                  {profiles.filter((p) => p.is_active !== false).map((p) => (
-                    <option data-ev-id="ev_b2e09ddab2" key={p.id} value={p.id}>{p.full_name}</option>
-                  ))}
-                </select>
-              ) : (
-                <span data-ev-id="ev_db678f732f" className="inline-flex items-center gap-1.5">
-                  {area.responsible_id ? (
-                    <>
-                      <span data-ev-id="ev_ec6bed395c" className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
-                        {initialen(profileName(area.responsible_id))}
-                      </span>
-                      {profileName(area.responsible_id)}
-                    </>
-                  ) : '–'}
-                </span>
-              )}
+            <div data-ev-id="ev_b461ee6ab4" className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
+              <div data-ev-id="ev_88508e1d00" className="flex flex-wrap items-center gap-2">
+                <span data-ev-id="ev_88508e1d01">Bereichsverantwortlich:</span>
+                {darfVerwalten ? (
+                  <button data-ev-id="ev_7c101990c7" type="button" onClick={() => setPicker({ art: 'responsible' })}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-input bg-card px-2 text-xs text-foreground">
+                    {area.responsible_id ? (
+                      <>
+                        <span data-ev-id="ev_ec6bed395c" className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+                          {initialen(profileName(area.responsible_id))}
+                        </span>
+                        {profileName(area.responsible_id)}
+                      </>
+                    ) : '– niemand –'}
+                  </button>
+                ) : (
+                  <span data-ev-id="ev_db678f732f" className="inline-flex items-center gap-1.5">
+                    {area.responsible_id ? (
+                      <>
+                        <span data-ev-id="ev_ec6bed395c" className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+                          {initialen(profileName(area.responsible_id))}
+                        </span>
+                        {profileName(area.responsible_id)}
+                      </>
+                    ) : '–'}
+                  </span>
+                )}
+              </div>
+              <div data-ev-id="ev_deputy_row" className="flex flex-wrap items-center gap-2">
+                <span data-ev-id="ev_deputy_label">Stellvertretung:</span>
+                {darfLeitung ? (
+                  <button data-ev-id="ev_deputy_btn" type="button" onClick={() => setPicker({ art: 'deputy' })}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-input bg-card px-2 text-xs text-foreground">
+                    {area.deputy_id ? profileName(area.deputy_id) : '– niemand –'}
+                  </button>
+                ) : (
+                  <span data-ev-id="ev_deputy_name">{area.deputy_id ? profileName(area.deputy_id) : '–'}</span>
+                )}
+              </div>
             </div>
           ) : null}
         </div>
@@ -244,20 +262,67 @@ export function BereichAufgaben({
               <MoreVertical className="h-5 w-5" />
             </button>
             {menu ? (
-              <div data-ev-id="ev_3564d28911" className="absolute right-0 top-full z-20 mt-1 w-48 rounded-lg border border-border bg-card py-1 shadow-lg">
-                <button data-ev-id="ev_5199402200" type="button" onClick={() => { setMenu(false); setNeuerName(area.name); setUmbenennen(true); }}
-                  className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-muted">
-                  Umbenennen
-                </button>
-                <button data-ev-id="ev_79713d3075" type="button" onClick={() => { setMenu(false); setLoeschenFrage(true); }}
-                  className="flex min-h-11 w-full items-center px-3 text-left text-sm text-destructive hover:bg-muted">
-                  Löschen
-                </button>
+              <div data-ev-id="ev_3564d28911" className="absolute right-0 top-full z-20 mt-1 w-64 rounded-lg border border-border bg-card py-1 shadow-lg">
+                {darfVerwalten ? (
+                  <button data-ev-id="ev_5199402200" type="button" onClick={() => { setMenu(false); setNeuerName(area.name); setUmbenennen(true); }}
+                    className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-muted">
+                    Umbenennen
+                  </button>
+                ) : null}
+                {darfVerwalten ? (
+                  <button data-ev-id="ev_toggle_conf" type="button"
+                    onClick={() => { setMenu(false); lauf(() => updateArea(area.id, { confidential: !area.confidential })); }}
+                    className="flex min-h-11 w-full flex-col items-start justify-center px-3 py-1.5 text-left text-sm hover:bg-muted">
+                    <span data-ev-id="ev_toggle_conf_l">{area.confidential ? 'Nicht mehr vertraulich' : 'Vertraulich machen'}</span>
+                    <span data-ev-id="ev_toggle_conf_h" className="text-xs font-normal text-muted-foreground text-pretty">
+                      {area.confidential
+                        ? 'Alle freigegebenen Personen sehen den Bereich wieder.'
+                        : 'Nur Verwaltung, Leitung und bestätigte Helfer sehen Aufgaben und Namen.'}
+                    </span>
+                  </button>
+                ) : null}
+                {darfVerwalten ? (
+                  <button data-ev-id="ev_toggle_aushang" type="button"
+                    onClick={() => { setMenu(false); lauf(() => updateArea(area.id, { show_on_posting: !area.show_on_posting })); }}
+                    className="flex min-h-11 w-full flex-col items-start justify-center px-3 py-1.5 text-left text-sm hover:bg-muted">
+                    <span data-ev-id="ev_toggle_aushang_l">{area.show_on_posting ? 'Nicht am Aushang zeigen' : 'Am Aushang zeigen'}</span>
+                    <span data-ev-id="ev_toggle_aushang_h" className="text-xs font-normal text-muted-foreground text-pretty">
+                      {area.show_on_posting
+                        ? 'Der Bereich erscheint nicht mehr auf dem gedruckten Aushang.'
+                        : 'Der Bereich erscheint auf dem gedruckten Aushang (nur bei nicht vertraulichen Bereichen).'}
+                    </span>
+                  </button>
+                ) : null}
+                {darfVerwalten ? (
+                  <button data-ev-id="ev_79713d3075" type="button" onClick={() => { setMenu(false); setLoeschenFrage(true); }}
+                    className="flex min-h-11 w-full items-center px-3 text-left text-sm text-destructive hover:bg-muted">
+                    Löschen
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>
         ) : null}
       </div>
+
+      {area && darfLeitung && anfragen.length > 0 ? (
+        <div data-ev-id="ev_anfragen" className="flex flex-col gap-1 rounded-lg border border-border bg-muted/40 p-2">
+          <p data-ev-id="ev_anfragen_t" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Mithilfe angefragt ({anfragen.length})
+          </p>
+          {anfragen.map((m) => (
+            <div data-ev-id="ev_anfrage_row" key={m.id} className="flex items-center gap-2">
+              <span data-ev-id="ev_anfrage_name" className="min-w-0 flex-1 truncate text-sm">{profileName(m.user_id)}</span>
+              <Btn size="sm" variant="outline" onClick={() => lauf(() => updateAreaMember(m.id, { status: 'bestaetigt' }))}>
+                Bestätigen
+              </Btn>
+              <Btn size="sm" variant="ghost" onClick={() => lauf(() => updateAreaMember(m.id, { status: 'abgelehnt' }))}>
+                Ablehnen
+              </Btn>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <Progress value={f.prozent} />
       <p data-ev-id="ev_d642e2786c" className="text-xs text-muted-foreground">{f.erledigt} von {f.gesamt} Aufgaben erledigt</p>
@@ -307,6 +372,21 @@ export function BereichAufgaben({
           {erledigtOffen ? erledigte.map((t) => zeile(t)) : null}
         </div>
       ) : null}
+
+      <PersonenAuswahl
+        open={!!picker}
+        title={picker?.art === 'responsible' ? 'Bereichsverantwortlich wählen'
+          : picker?.art === 'deputy' ? 'Stellvertretung wählen'
+          : 'Aufgabe zuweisen'}
+        mode="single"
+        profiles={profiles}
+        value={pickerValue()}
+        nurIds={picker?.art === 'assignee' ? freigegebenIds : undefined}
+        allowNone
+        noneLabel={picker?.art === 'assignee' ? 'Niemand' : '– niemand –'}
+        onConfirm={pickerConfirm}
+        onClose={() => setPicker(null)}
+      />
 
       <EingabeDialog
         open={umbenennen}

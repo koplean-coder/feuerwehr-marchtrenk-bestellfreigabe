@@ -787,6 +787,8 @@ export type Database = {
           acting_as: string | null
           action: string
           actor_id: string | null
+          area_id: string | null
+          area_name: string | null
           created_at: string
           details: Json | null
           entity_id: string | null
@@ -799,6 +801,8 @@ export type Database = {
           acting_as?: string | null
           action: string
           actor_id?: string | null
+          area_id?: string | null
+          area_name?: string | null
           created_at?: string
           details?: Json | null
           entity_id?: string | null
@@ -810,6 +814,8 @@ export type Database = {
           acting_as?: string | null
           action?: string
           actor_id?: string | null
+          area_id?: string | null
+          area_name?: string | null
           created_at?: string
           details?: Json | null
           entity_id?: string | null
@@ -826,7 +832,120 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "event_activity_log_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "event_areas"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "event_activity_log_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_area_members: {
+        Row: {
+          area_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          event_id: string
+          id: string
+          requested_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          area_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id: string
+          id?: string
+          requested_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          area_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id?: string
+          id?: string
+          requested_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_area_members_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "event_areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_area_members_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_area_members_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_area_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_area_stats: {
+        Row: {
+          area_id: string
+          done_count: number
+          event_id: string
+          needs_help: boolean
+          task_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          area_id: string
+          done_count?: number
+          event_id: string
+          needs_help?: boolean
+          task_count?: number
+        }
+        Update: {
+          area_id?: string
+          done_count?: number
+          event_id?: string
+          needs_help?: boolean
+          task_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_area_stats_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: true
+            referencedRelation: "event_areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_area_stats_event_id_fkey"
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
@@ -836,33 +955,42 @@ export type Database = {
       }
       event_areas: {
         Row: {
+          confidential: boolean
           created_at: string
           created_by: string | null
+          deputy_id: string | null
           event_id: string
           id: string
           name: string
           responsible_id: string | null
+          show_on_posting: boolean
           sort_order: number
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          confidential?: boolean
           created_at?: string
           created_by?: string | null
+          deputy_id?: string | null
           event_id: string
           id?: string
           name: string
           responsible_id?: string | null
+          show_on_posting?: boolean
           sort_order?: number
           updated_at?: string
         }
         Update: {
+          confidential?: boolean
           created_at?: string
           created_by?: string | null
+          deputy_id?: string | null
           event_id?: string
           id?: string
           name?: string
           responsible_id?: string | null
+          show_on_posting?: boolean
           sort_order?: number
           updated_at?: string
         }
@@ -870,6 +998,13 @@ export type Database = {
           {
             foreignKeyName: "event_areas_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_areas_deputy_id_fkey"
+            columns: ["deputy_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -975,6 +1110,52 @@ export type Database = {
           vehicles?: string | null
         }
         Relationships: []
+      }
+      event_member_contacts: {
+        Row: {
+          consent_at: string | null
+          created_at: string
+          event_id: string
+          id: string
+          phone: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          consent_at?: string | null
+          created_at?: string
+          event_id: string
+          id?: string
+          phone: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          consent_at?: string | null
+          created_at?: string
+          event_id?: string
+          id?: string
+          phone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_member_contacts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_member_contacts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       event_members: {
         Row: {
@@ -1673,6 +1854,7 @@ export type Database = {
       }
       event_template_areas: {
         Row: {
+          confidential: boolean
           id: string
           name: string
           sort_order: number
@@ -1680,12 +1862,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          confidential?: boolean
           id?: string
           name: string
           sort_order?: number
           template_id: string
         }
         Update: {
+          confidential?: boolean
           id?: string
           name?: string
           sort_order?: number
@@ -5234,20 +5418,53 @@ export type Database = {
         }[]
       }
       event_abschliessen: { Args: { p_event: string }; Returns: undefined }
+      event_bereich_uebersicht: {
+        Args: { p_event: string }
+        Returns: {
+          area_id: string
+          area_name: string
+          can_edit: boolean
+          deputy_id: string
+          done_count: number
+          full_access: boolean
+          is_confidential: boolean
+          needs_help: boolean
+          on_posting: boolean
+          responsible_id: string
+          task_count: number
+        }[]
+      }
+      event_bereich_vertraulich: { Args: { p_area: string }; Returns: boolean }
       event_darf_aufgabe: { Args: { p_task: string }; Returns: boolean }
+      event_darf_aufgabe_sehen: { Args: { p_task: string }; Returns: boolean }
       event_darf_bearbeiten: { Args: { p_event: string }; Returns: boolean }
       event_darf_bereich: {
         Args: { p_area: string; p_event: string }
         Returns: boolean
       }
+      event_darf_bereich_sehen: {
+        Args: { p_area: string; p_event: string }
+        Returns: boolean
+      }
       event_darf_sehen: { Args: { p_event: string }; Returns: boolean }
       event_darf_verwalten: { Args: { p_event: string }; Returns: boolean }
+      event_fortschritt: {
+        Args: { p_event: string }
+        Returns: {
+          done_count: number
+          task_count: number
+        }[]
+      }
       event_ist_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       event_ist_admin_oder_kdt: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
       event_ist_anleger: { Args: Record<PropertyKey, never>; Returns: boolean }
+      event_ist_bereichsleitung: {
+        Args: { p_area: string; p_event: string }
+        Returns: boolean
+      }
       event_ist_freigegeben: {
         Args: { p_event: string; p_user: string }
         Returns: boolean
@@ -5263,6 +5480,7 @@ export type Database = {
       }
       event_offen: { Args: { p_event: string }; Returns: boolean }
       event_pfad_id: { Args: { p_name: string }; Returns: string }
+      event_pfad_task_id: { Args: { p_name: string }; Returns: string }
       event_wiedereroeffnen: { Args: { p_event: string }; Returns: undefined }
       generate_expense_report_number: {
         Args: Record<PropertyKey, never>

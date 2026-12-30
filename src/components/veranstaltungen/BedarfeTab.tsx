@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Badge, Bestaetigung, Btn, Card, Feld, Sheet, TextBtn, inputClass } from '@/components/veranstaltungen/ui';
 import { deleteNeed, insertNeed, updateNeed } from '@/hooks/use-veranstaltung';
+import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
 import {
   BEDARF_STATUS_LABEL, HERKUNFT_LABEL, formatDatumKurz, formatZahl, naechsterBedarfStatus, needStatusKeys,
   type AreaRow, type EventRow, type MemberRow, type NeedRow, type ProfileLite, type Rechte,
@@ -147,6 +148,7 @@ function BedarfSheet({
   });
   const [busy, setBusy] = useState(false);
   const [loeschenFrage, setLoeschenFrage] = useState(false);
+  const [personOffen, setPersonOffen] = useState(false);
   const voll = rechte.darfBereich(event, need.area_id, areas);
   const nurStatus = !voll && need.buyer_id === rechte.userId;
   const statusKeys = needStatusKeys(f.source);
@@ -238,11 +240,13 @@ function BedarfSheet({
           </div>
           <div data-ev-id="ev_41c3608067" className="grid gap-3 sm:grid-cols-2">
             <Feld label="Wer besorgt es">
-              <select data-ev-id="ev_c2e2ac083f" className={inputClass} value={f.buyer_id} disabled={nurStatus}
-                onChange={(e) => setF({ ...f, buyer_id: e.target.value })}>
-                <option data-ev-id="ev_01bd4dd050" value="">– niemand –</option>
-                {profiles.map((p) => <option data-ev-id="ev_c46b132ada" key={p.id} value={p.id}>{p.full_name}</option>)}
-              </select>
+              <button data-ev-id="ev_bt_buyer" type="button" disabled={nurStatus}
+                onClick={() => setPersonOffen(true)}
+                className={`${inputClass} flex items-center justify-between gap-2 text-left disabled:opacity-60`}>
+                <span data-ev-id="ev_bt_buyer_t" className="min-w-0 truncate">
+                  {f.buyer_id ? (profiles.find((p) => p.id === f.buyer_id)?.full_name ?? 'Unbekannte Person') : '– niemand –'}
+                </span>
+              </button>
             </Feld>
             <Feld label="Bis wann">
               <input data-ev-id="ev_3d5c7ebcc7" type="date" className={inputClass} value={f.due_date} disabled={nurStatus}
@@ -285,6 +289,17 @@ function BedarfSheet({
             .catch((e) => onFehler(e instanceof Error ? e.message : 'Löschen fehlgeschlagen.'))
             .finally(() => setBusy(false));
         }}
+      />
+
+      <PersonenAuswahl
+        open={personOffen}
+        title="Wer besorgt es?"
+        mode="single"
+        profiles={profiles}
+        value={f.buyer_id ? [f.buyer_id] : []}
+        allowNone
+        onClose={() => setPersonOffen(false)}
+        onConfirm={(ids) => { setPersonOffen(false); setF({ ...f, buyer_id: ids[0] ?? '' }); }}
       />
     </>
   );

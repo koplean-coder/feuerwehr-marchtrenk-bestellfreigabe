@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Camera, Check, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, Loader2, Plus, Trash2, X } from 'lucide-react';
 import {
   Badge, Bestaetigung, Btn, Card, Feld, TextBtn, inputClass,
 } from '@/components/veranstaltungen/ui';
+import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
 import { ladeFotoHoch, loescheFotoDatei, signierteLinks } from '@/components/veranstaltungen/fotos';
 import {
   deleteHelper, deletePhotoRow, deleteTask, insertHelper, insertPhoto, insertTask, updateTask,
@@ -31,6 +32,7 @@ export function AufgabeInhalt({
   const [fotoBusy, setFotoBusy] = useState(false);
   const [subText, setSubText] = useState('');
   const [loeschenFrage, setLoeschenFrage] = useState(false);
+  const [personOffen, setPersonOffen] = useState<'assignee' | 'helpers' | null>(null);
 
   const heute = todayVienna();
   const meineId = rechte.userId;
@@ -45,8 +47,8 @@ export function AufgabeInhalt({
     () => members.filter((m) => m.status === 'freigegeben').map((m) => m.user_id),
     [members],
   );
-  const waehlbarePersonen = useMemo(
-    () => profiles.filter((p) => freigegeben.includes(p.id) || p.id === event.responsible_id || p.id === event.deputy_id),
+  const waehlbareIds = useMemo(
+    () => profiles.filter((p) => freigegeben.includes(p.id) || p.id === event.responsible_id || p.id === event.deputy_id).map((p) => p.id),
     [profiles, freigegeben, event.responsible_id, event.deputy_id],
   );
 
@@ -112,6 +114,20 @@ export function AufgabeInhalt({
     } catch (e) {
       onFehler(e instanceof Error ? e.message : 'Foto konnte nicht gelöscht werden.');
     } finally { setFotoBusy(false); }
+  };
+
+  const helferSpeichern = (ids: string[]) => {
+    setPersonOffen(null);
+    const alt = taskHelfer.map((h) => h.user_id);
+    const neu = ids.filter((id) => !alt.includes(id));
+    const weg = taskHelfer.filter((h) => !ids.includes(h.user_id));
+    if (neu.length === 0 && weg.length === 0) return;
+    lauf(async () => {
+      for (const id of neu) {
+        await insertHelper({ event_id: event.id, task_id: task.id, user_id: id, created_by: meineId });
+      }
+      for (const h of weg) await deleteHelper(h.id);
+    });
   };
 
   return (
@@ -229,15 +245,14 @@ export function AufgabeInhalt({
             />
           </Feld>
           <Feld label="Zugewiesen an">
-            <select data-ev-id="ev_52822fd324"
-              className={inputClass}
-              disabled={!darfBereich}
-              value={task.assignee_id ?? ''}
-              onChange={(e) => lauf(() => updateTask(task.id, { assignee_id: e.target.value || null }))}
-            >
-              <option data-ev-id="ev_1ee4f42a90" value="">– niemand –</option>
-              {waehlbarePersonen.map((p) => <option data-ev-id="ev_dac4c9fefe" key={p.id} value={p.id}>{p.full_name}</option>)}
-            </select>
+            <button data-ev-id="ev_ai_assignee" type="button" disabled={!darfBereich}
+              onClick={() => setPersonOffen('assignee')}
+              className={`${inputClass} flex items-center justify-between gap-2 text-left disabled:opacity-60`}>
+              <span data-ev-id="ev_ai_assignee_t" className="min-w-0 truncate">
+                {task.assignee_id ? profileName(task.assignee_id) : '– niemand –'}
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button>
           </Feld>
         </div>
 
@@ -250,7 +265,7 @@ export function AufgabeInhalt({
                 {profileName(h.user_id)}
                 {darfAendern ? (
                   <button data-ev-id="ev_a25d9f7ef1" type="button" aria-label="Helfer entfernen" disabled={busy}
-                    onClick={() => lauf(() => deleteHelper(h.id))} className="text-muted-foreground">
+                    onClick={() => lauf(() => deleteHelper(h.id))} className="inline-flex h-7 w-7 items-center justify-center text-muted-foreground">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 ) : null}
@@ -258,16 +273,9 @@ export function AufgabeInhalt({
             ))}
           </div>
           {darfAendern ? (
-            <select data-ev-id="ev_2a7a93fb15"
-              className={inputClass}
-              value=""
-              onChange={(e) => { if (e.target.value) lauf(() => insertHelper({ event_id: event.id, task_id: task.id, user_id: e.target.value, created_by: meineId })); }}
-            >
-              <option data-ev-id="ev_64c1b3e5ec" value="">Helfer hinzufügen …</option>
-              {waehlbarePersonen.filter((p) => !taskHelfer.some((h) => h.user_id === p.id)).map((p) => (
-                <option data-ev-id="ev_84ee14a202" key={p.id} value={p.id}>{p.full_name}</option>
-              ))}
-            </select>
+            <Btn variant="outline" onClick={() => setPersonOffen('helpers')}>
+              <Plus className="h-4 w-4" /> Helfer wählen
+            </Btn>
           ) : null}
         </div>
 
@@ -310,6 +318,30 @@ export function AufgabeInhalt({
           </div>
         ) : null}
       </div>
+
+      <PersonenAuswahl
+        open={personOffen === 'assignee'}
+        title="Aufgabe zuweisen"
+        mode="single"
+        profiles={profiles}
+        nurIds={waehlbareIds}
+        value={task.assignee_id ? [task.assignee_id] : []}
+        allowNone
+        onClose={() => setPersonOffen(null)}
+        onConfirm={(ids) => { setPersonOffen(null); lauf(() => updateTask(task.id, { assignee_id: ids[0] ?? null })); }}
+      />
+
+      <PersonenAuswahl
+        open={personOffen === 'helpers'}
+        title="Helfer wählen"
+        mode="multi"
+        profiles={profiles}
+        nurIds={waehlbareIds}
+        value={taskHelfer.map((h) => h.user_id)}
+        confirmLabel={(n) => `${n} ${n === 1 ? 'Helfer' : 'Helfer'} übernehmen`}
+        onClose={() => setPersonOffen(null)}
+        onConfirm={helferSpeichern}
+      />
 
       <Bestaetigung
         open={loeschenFrage}

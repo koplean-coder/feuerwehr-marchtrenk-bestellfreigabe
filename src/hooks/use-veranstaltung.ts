@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import type {
-  AreaRow, EventRow, HelperRow, LogRow, MemberRow, NeedRow, PhotoRow, TaskRow,
+  AreaMemberRow, AreaRow, BereichUebersicht, ContactRow, EventRow, HelperRow, LogRow,
+  MemberRow, NeedRow, PhotoRow, TaskRow,
 } from '@/components/veranstaltungen/utils';
 
 type TaskUpdate = Database['public']['Tables']['event_tasks']['Update'];
@@ -14,6 +15,10 @@ type AreaInsert = Database['public']['Tables']['event_areas']['Insert'];
 type EventUpdate = Database['public']['Tables']['events']['Update'];
 type MemberInsert = Database['public']['Tables']['event_members']['Insert'];
 type MemberUpdate = Database['public']['Tables']['event_members']['Update'];
+type AreaMemberInsert = Database['public']['Tables']['event_area_members']['Insert'];
+type AreaMemberUpdate = Database['public']['Tables']['event_area_members']['Update'];
+type ContactInsert = Database['public']['Tables']['event_member_contacts']['Insert'];
+type ContactUpdate = Database['public']['Tables']['event_member_contacts']['Update'];
 
 function sb() {
   if (!supabase) throw new Error('Keine Verbindung zur Datenbank.');
@@ -55,6 +60,10 @@ export interface VeranstaltungDaten {
   needs: NeedRow[];
   photos: PhotoRow[];
   log: LogRow[];
+  overview: BereichUebersicht[];
+  fortschritt: { task_count: number; done_count: number };
+  areaMembers: AreaMemberRow[];
+  contacts: ContactRow[];
 }
 
 export function useVeranstaltung(id: string | undefined) {
@@ -68,7 +77,7 @@ export function useVeranstaltung(id: string | undefined) {
       const { data: ev, error } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
       if (error) throw new Error(error.message);
       if (!ev) { setDaten(null); setFehler('Veranstaltung nicht gefunden oder nicht sichtbar.'); setLoading(false); return; }
-      const [members, areas, tasks, helpers, needs, photos, log] = await Promise.all([
+      const [members, areas, tasks, helpers, needs, photos, log, areaMembers, contacts] = await Promise.all([
         fetchAllRows<MemberRow>((f, t) => supabase!.from('event_members').select('*').eq('event_id', id).range(f, t)),
         fetchAllRows<AreaRow>((f, t) => supabase!.from('event_areas').select('*').eq('event_id', id).order('sort_order').range(f, t)),
         fetchAllRows<TaskRow>((f, t) => supabase!.from('event_tasks').select('*').eq('event_id', id).order('sort_order').range(f, t)),
@@ -76,8 +85,18 @@ export function useVeranstaltung(id: string | undefined) {
         fetchAllRows<NeedRow>((f, t) => supabase!.from('event_need_items').select('*').eq('event_id', id).order('sort_order').range(f, t)),
         fetchAllRows<PhotoRow>((f, t) => supabase!.from('event_photos').select('*').eq('event_id', id).order('created_at').range(f, t)),
         fetchAllRows<LogRow>((f, t) => supabase!.from('event_activity_log').select('*').eq('event_id', id).order('created_at', { ascending: false }).range(f, t)),
+        fetchAllRows<AreaMemberRow>((f, t) => supabase!.from('event_area_members').select('*').eq('event_id', id).range(f, t)),
+        fetchAllRows<ContactRow>((f, t) => supabase!.from('event_member_contacts').select('*').eq('event_id', id).range(f, t)),
       ]);
-      setDaten({ event: ev, members, areas, tasks, helpers, needs, photos, log });
+      // Übersicht und Fortschritt kommen aus den Datenbankfunktionen; fehlen sie, bleibt die Liste leer.
+      const [ovRes, fsRes] = await Promise.all([
+        supabase.rpc('event_bereich_uebersicht', { p_event: id }),
+        supabase.rpc('event_fortschritt', { p_event: id }),
+      ]);
+      const overview = (ovRes.error ? [] : (ovRes.data ?? [])) as BereichUebersicht[];
+      const fsRows = (fsRes.error ? [] : (fsRes.data ?? [])) as { task_count: number; done_count: number }[];
+      const fortschritt = fsRows[0] ?? { task_count: 0, done_count: 0 };
+      setDaten({ event: ev, members, areas, tasks, helpers, needs, photos, log, overview, fortschritt, areaMembers, contacts });
       setFehler(null);
     } catch (e) {
       setFehler(e instanceof Error ? e.message : 'Daten konnten nicht geladen werden.');
@@ -143,6 +162,24 @@ export const insertPhoto = (row: Database['public']['Tables']['event_photos']['I
 
 export const deletePhotoRow = (id: string) =>
   checkRows(sb().from('event_photos').delete().eq('id', id).select('id'));
+
+export const insertAreaMember = (row: AreaMemberInsert) =>
+  checkRows(sb().from('event_area_members').insert(row).select('id'));
+
+export const updateAreaMember = (id: string, patch: AreaMemberUpdate) =>
+  checkRows(sb().from('event_area_members').update(patch).eq('id', id).select('id'));
+
+export const deleteAreaMember = (id: string) =>
+  checkRows(sb().from('event_area_members').delete().eq('id', id).select('id'));
+
+export const insertContact = (row: ContactInsert) =>
+  checkRows(sb().from('event_member_contacts').insert(row).select('id'));
+
+export const updateContact = (id: string, patch: ContactUpdate) =>
+  checkRows(sb().from('event_member_contacts').update(patch).eq('id', id).select('id'));
+
+export const deleteContact = (id: string) =>
+  checkRows(sb().from('event_member_contacts').delete().eq('id', id).select('id'));
 
 export const abschliessen = async (eventId: string) => {
   const { error } = await sb().rpc('event_abschliessen', { p_event: eventId });

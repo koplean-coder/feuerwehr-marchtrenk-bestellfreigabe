@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Btn, Card, Fehler, Feld, Sheet, inputClass } from '@/components/veranstaltungen/ui';
+import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
 import {
   addDaysStr, todayVienna, viennaToIso,
   type ProfileLite, type Rechte, type TemplateAreaRow, type TemplateNeedRow,
@@ -37,6 +38,7 @@ export function NeueVeranstaltung({
   const [uhrzeitEnde, setUhrzeitEnde] = useState("");
   const [besucher, setBesucher] = useState('');
   const [vertreter, setVertreter] = useState('');
+  const [personOffen, setPersonOffen] = useState(false);
 
   const [orte, setOrte] = useState<string[]>([]);
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
@@ -137,7 +139,7 @@ export function NeueVeranstaltung({
           if (!selAreas.includes(a.id)) continue;
           if (vorhandeneBereiche.has(a.name)) { bereichMap.set(a.id, vorhandeneBereiche.get(a.name)!); continue; }
           const rows = await ins<{ id: string }>(supabase.from('event_areas')
-            .insert({ event_id: id, name: a.name, sort_order: a.sort_order, created_by: rechte.userId }).select('id'));
+            .insert({ event_id: id, name: a.name, sort_order: a.sort_order, confidential: a.confidential, created_by: rechte.userId }).select('id'));
           bereichMap.set(a.id, rows[0].id);
         }
       }
@@ -247,12 +249,12 @@ export function NeueVeranstaltung({
                   </Feld>
                 </div>
                 <Feld label="Vertreter">
-                  <select data-ev-id="ev_d7b28a365f" className={inputClass} value={vertreter} onChange={(e) => setVertreter(e.target.value)}>
-                    <option data-ev-id="ev_1f0755b1fd" value="">– keiner –</option>
-                    {profiles.filter((p) => p.is_active !== false && p.id !== rechte.userId).map((p) => (
-                      <option data-ev-id="ev_96a8b6ea2d" key={p.id} value={p.id}>{p.full_name}</option>
-                    ))}
-                  </select>
+                  <button data-ev-id="ev_nv_dep" type="button" onClick={() => setPersonOffen(true)}
+                    className={`${inputClass} flex items-center justify-between gap-2 text-left`}>
+                    <span data-ev-id="ev_nv_dep_t" className="min-w-0 truncate">
+                      {vertreter ? profileName(vertreter) : '– keiner –'}
+                    </span>
+                  </button>
                 </Feld>
               </div>
             ) : null}
@@ -354,6 +356,18 @@ export function NeueVeranstaltung({
           </>
         )}
       </div>
+      <PersonenAuswahl
+        open={personOffen}
+        title="Vertreter"
+        mode="single"
+        profiles={profiles}
+        nurIds={profiles.filter((p) => p.id !== rechte.userId).map((p) => p.id)}
+        value={vertreter ? [vertreter] : []}
+        allowNone
+        noneLabel="– keiner –"
+        onClose={() => setPersonOffen(false)}
+        onConfirm={(ids) => { setPersonOffen(false); setVertreter(ids[0] ?? ''); }}
+      />
     </Sheet>
   );
 }

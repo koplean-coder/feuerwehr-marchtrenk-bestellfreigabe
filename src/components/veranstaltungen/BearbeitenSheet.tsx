@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { Bestaetigung, Btn, Fehler, Feld, Sheet, inputClass } from '@/components/veranstaltungen/ui';
 import { supabase } from '@/integrations/supabase/client';
 import { updateEvent, updateTask } from '@/hooks/use-veranstaltung';
+import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
 import {
   addDaysStr, diffDaysStr, formatUhrzeit, hatUhrzeit, isoToViennaDate, todayVienna, viennaToIso,
   type EventRow, type ProfileLite, type TaskRow,
@@ -34,6 +35,7 @@ export function BearbeitenSheet({
   });
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState<Frage | null>(null);
+  const [personOffen, setPersonOffen] = useState<'responsible' | 'deputy' | null>(null);
 
   const geaendert = f.name !== event.name || f.kind !== (event.kind ?? '')
     || f.description !== (event.description ?? '')
@@ -171,20 +173,20 @@ export function BearbeitenSheet({
           ) : null}
           <div data-ev-id="ev_5d856064d4" className="grid gap-3 sm:grid-cols-2">
             <Feld label="Verantwortlich">
-              <select data-ev-id="ev_470bd096d6" className={inputClass} value={f.responsible_id} onChange={(e) => setF({ ...f, responsible_id: e.target.value })}>
-                <option data-ev-id="ev_0992c43677" value="">– niemand –</option>
-                {profiles.filter((p) => p.is_active !== false).map((p) => (
-                  <option data-ev-id="ev_12ccb68ed4" key={p.id} value={p.id}>{p.full_name}</option>
-                ))}
-              </select>
+              <button data-ev-id="ev_bs_resp" type="button" onClick={() => setPersonOffen('responsible')}
+                className={`${inputClass} flex items-center justify-between gap-2 text-left`}>
+                <span data-ev-id="ev_bs_resp_t" className="min-w-0 truncate">
+                  {f.responsible_id ? profileName(f.responsible_id) : '– niemand –'}
+                </span>
+              </button>
             </Feld>
             <Feld label="Vertreter">
-              <select data-ev-id="ev_b317976a42" className={inputClass} value={f.deputy_id} onChange={(e) => setF({ ...f, deputy_id: e.target.value })}>
-                <option data-ev-id="ev_eb86d8d4c1" value="">– niemand –</option>
-                {profiles.filter((p) => p.is_active !== false && p.id !== f.responsible_id).map((p) => (
-                  <option data-ev-id="ev_8ec6649602" key={p.id} value={p.id}>{p.full_name}</option>
-                ))}
-              </select>
+              <button data-ev-id="ev_bs_dep" type="button" onClick={() => setPersonOffen('deputy')}
+                className={`${inputClass} flex items-center justify-between gap-2 text-left`}>
+                <span data-ev-id="ev_bs_dep_t" className="min-w-0 truncate">
+                  {f.deputy_id ? profileName(f.deputy_id) : '– niemand –'}
+                </span>
+              </button>
             </Feld>
           </div>
           <div data-ev-id="ev_470b52b224" className="grid gap-3 sm:grid-cols-2">
@@ -227,6 +229,28 @@ export function BearbeitenSheet({
           setFrage(null);
           verschieben(d, f.datum);
         }}
+      />
+
+      <PersonenAuswahl
+        open={personOffen === 'responsible'}
+        title="Verantwortlich"
+        mode="single"
+        profiles={profiles}
+        value={f.responsible_id ? [f.responsible_id] : []}
+        allowNone
+        onClose={() => setPersonOffen(null)}
+        onConfirm={(ids) => { setPersonOffen(null); setF({ ...f, responsible_id: ids[0] ?? '' }); }}
+      />
+      <PersonenAuswahl
+        open={personOffen === 'deputy'}
+        title="Vertreter"
+        mode="single"
+        profiles={profiles}
+        nurIds={profiles.filter((p) => p.id !== f.responsible_id).map((p) => p.id)}
+        value={f.deputy_id ? [f.deputy_id] : []}
+        allowNone
+        onClose={() => setPersonOffen(null)}
+        onConfirm={(ids) => { setPersonOffen(null); setF({ ...f, deputy_id: ids[0] ?? '' }); }}
       />
     </>
   );

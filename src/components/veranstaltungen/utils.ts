@@ -370,3 +370,79 @@ export function bereichSymbol(name: string): BereichSymbolKey {
 export function tageBis(iso: string): number {
   return diffDaysStr(isoToViennaDate(iso), todayVienna());
 }
+
+/* ---------- Teil B: Bereiche, Kontakte, Personenauswahl ---------- */
+
+export type AreaMemberRow = Database['public']['Tables']['event_area_members']['Row'];
+export type ContactRow = Database['public']['Tables']['event_member_contacts']['Row'];
+
+export interface BereichUebersicht {
+  area_id: string;
+  area_name: string;
+  is_confidential: boolean;
+  on_posting: boolean;
+  responsible_id: string | null;
+  deputy_id: string | null;
+  task_count: number | null;
+  done_count: number | null;
+  needs_help: boolean | null;
+  full_access: boolean;
+  can_edit: boolean;
+}
+
+/** Kleinschreibung, Umlaute und Akzente entfernt – für die Personensuche. */
+export function normalisiere(s: string): string {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+}
+
+const FUNKTION_LABEL: Record<string, string> = {
+  kommandomitglied: 'Kommandomitglied',
+  erweitertes_kommando: 'Erweitertes Kommando',
+  kassier: 'Kassier',
+  kassier_stv: 'Kassier-Stv.',
+  kdt_stellvertreter: 'Kdt-Stv.',
+  kommandant_stv: 'Kdt-Stv.',
+  kommandant_stellvertreter: 'Kdt-Stv.',
+  kommandant_od_kommandant_stv: 'Kdt/Kdt-Stv.',
+  schriftfuehrer: 'Schriftführer',
+  schriftfuehrer_stv: 'Schriftführer-Stv.',
+  bereichsleiter: 'Bereichsleiter',
+  gruppenkommandant: 'Gruppenkommandant',
+  zugskommandant: 'Zugskommandant',
+};
+
+export function funktionText(p: ProfileLite): string {
+  const fns = (p.functions ?? []).map((f) => {
+    const k = String(f).toLowerCase();
+    return FUNKTION_LABEL[k] ?? k.replace(/_/g, ' ');
+  });
+  const teile: string[] = [];
+  if (p.role === 'admin') teile.push('Admin');
+  else if (p.role === 'kommandant') teile.push('Kommandant');
+  teile.push(...fns);
+  return Array.from(new Set(teile)).join(', ');
+}
+
+/** Zusätze wie „(ADMIN)“ werden nicht gedruckt. */
+export function druckName(name: string): string {
+  return name.replace(/\s*\((?:ADMIN|ADMINISTRATOR|KDT|KOMMANDANT|TEST|TESTKONTO)\)\s*$/i, '').trim();
+}
+
+export function teamText(n: number): string {
+  if (n <= 0) return '–';
+  return `${n} ${n === 1 ? 'Person' : 'Personen'}`;
+}
+
+const KOMMANDO_FNS = [
+  'kommandomitglied', 'kdt_stellvertreter', 'kommandant_stv',
+  'kommandant_stellvertreter', 'kommandant_od_kommandant_stv',
+];
+
+export function istKommandoPerson(p: ProfileLite): boolean {
+  const fns = (p.functions ?? []).map((f) => String(f).toLowerCase());
+  return p.role === 'kommandant' || p.role === 'admin' || fns.some((f) => KOMMANDO_FNS.includes(f));
+}
+
+export function istErweitertesKommando(p: ProfileLite): boolean {
+  return (p.functions ?? []).some((f) => String(f).toLowerCase() === 'erweitertes_kommando');
+}

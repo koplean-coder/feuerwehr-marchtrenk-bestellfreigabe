@@ -1,29 +1,98 @@
 import { useState } from 'react';
-import { Check, Plus } from 'lucide-react';
-import { Btn, inputClass } from '@/components/veranstaltungen/ui';
+import { Check, HandHelping, Plus, X } from 'lucide-react';
+import { Badge, Btn, inputClass } from '@/components/veranstaltungen/ui';
 import { BereichSymbol } from '@/components/veranstaltungen/BereichSymbol';
-import { fortschritt, type AreaRow, type TaskRow } from '@/components/veranstaltungen/utils';
+import { deleteAreaMember, insertAreaMember } from '@/hooks/use-veranstaltung';
+import {
+  fortschritt,
+  type AreaMemberRow, type AreaRow, type BereichUebersicht, type EventRow,
+  type Rechte, type TaskRow,
+} from '@/components/veranstaltungen/utils';
 
 export function BereicheListe({
-  areas, tasks, selectedId, onSelect, onAdd, onDropTask, dragTaskId, meineIds, gruppieren, darfAnlegen,
+  areas, tasks, overview, selectedId, onSelect, onAdd, onDropTask, dragTaskId,
+  gruppieren, darfAnlegen, event, areaMembers, rechte, profileName, kannMithelfen,
+  onChanged, onFehler,
 }: {
-  areas: AreaRow[]; tasks: TaskRow[];
+  areas: AreaRow[]; tasks: TaskRow[]; overview: BereichUebersicht[];
   selectedId: string | null; onSelect: (id: string) => void;
   onAdd: (name: string) => void;
   onDropTask: (areaId: string, taskId: string) => void;
   dragTaskId: string | null;
-  meineIds: Set<string>;
   gruppieren: boolean;
   darfAnlegen: boolean;
+  event: EventRow;
+  areaMembers: AreaMemberRow[];
+  rechte: Rechte;
+  profileName: (id: string | null | undefined) => string;
+  kannMithelfen: boolean;
+  onChanged: () => void;
+  onFehler: (m: string) => void;
 }) {
   const [neu, setNeu] = useState('');
   const [ziel, setZiel] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const eintrag = (a: AreaRow) => {
+  const ovVon = (a: AreaRow) => overview.find((o) => o.area_id === a.id);
+
+  const fortschrittText = (a: AreaRow) => {
+    const ov = ovVon(a);
+    if (ov) {
+      if (ov.task_count == null || ov.done_count == null) return '';
+      return `${ov.done_count}/${ov.task_count}`;
+    }
+    if (a.confidential) return '';
     const f = fortschritt(tasks.filter((t) => t.area_id === a.id));
-    const fertig = f.gesamt > 0 && f.erledigt === f.gesamt;
+    return `${f.erledigt}/${f.gesamt}`;
+  };
+
+  const leitungText = (a: AreaRow) => {
+    const ov = ovVon(a);
+    const id = ov?.responsible_id ?? a.responsible_id;
+    return id ? profileName(id) : '–';
+  };
+
+  const hilfeGesucht = (a: AreaRow) => {
+    const ov = ovVon(a);
+    if (ov) return !!ov.needs_help;
+    if (a.confidential) return false;
+    return tasks.some((t) => t.area_id === a.id && t.status !== 'erledigt' && !t.assignee_id);
+  };
+
+  const meineAnfrage = (a: AreaRow) =>
+    areaMembers.find((m) => m.area_id === a.id && m.user_id === rechte.userId);
+
+  const lauf = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); onChanged(); }
+    catch (e) { onFehler(e instanceof Error ? e.message : 'Aktion fehlgeschlagen.'); }
+    finally { setBusy(false); }
+  };
+
+  const anfragen = (a: AreaRow) => {
+    if (!rechte.userId) return;
+    lauf(() => insertAreaMember({ event_id: event.id, area_id: a.id, user_id: rechte.userId as string }));
+  };
+
+  const zurueckziehen = (id: string) => lauf(() => deleteAreaMember(id));
+
+  const erneutAnfragen = (a: AreaRow, id: string) => {
+    if (!rechte.userId) return;
+    lauf(async () => {
+      await deleteAreaMember(id);
+      await insertAreaMember({ event_id: event.id, area_id: a.id, user_id: rechte.userId as string });
+    });
+  };
+
+  const grosserEintrag = (a: AreaRow) => {
+    const ov = ovVon(a);
+    const f = fortschritt(tasks.filter((t) => t.area_id === a.id));
+    const fertig = ov
+      ? (ov.task_count ?? 0) > 0 && ov.done_count === ov.task_count
+      : f.gesamt > 0 && f.erledigt === f.gesamt;
     const aktiv = selectedId === a.id;
     const istZiel = ziel === a.id && !!dragTaskId;
+    const text = fortschrittText(a);
     return (
       <button data-ev-id="ev_990ecddcb8"
         key={a.id}
@@ -58,20 +127,65 @@ export function BereicheListe({
         <span data-ev-id="ev_b69903050a" className={`shrink-0 text-xs ${
           aktiv ? 'text-muted-foreground md:text-primary-foreground/80' : 'text-muted-foreground'
         }`}>
-          {f.erledigt}/{f.gesamt}
+          {text}
         </span>
       </button>
     );
   };
 
-  const meine = gruppieren ? areas.filter((a) => meineIds.has(a.id)) : areas;
-  const weitere = gruppieren ? areas.filter((a) => !meineIds.has(a.id)) : [];
+  const kleinerEintrag = (a: AreaRow) => {
+    const ov = ovVon(a);
+    const vertraulich = a.confidential;
+    const zugriff = ov ? ov.full_access : false;
+    const text = fortschrittText(a);
+    const anfrage = meineAnfrage(a);
+    const aktiv = selectedId === a.id;
+    const zeigeDetails = !vertraulich || zugriff;
+    return (
+      <div data-ev-id="ev_bl_klein" key={a.id}
+        className={`flex flex-col gap-1 rounded-lg border px-2 py-1.5 ${
+          aktiv ? 'border-primary bg-primary/5' : 'border-border bg-muted/40'
+        }`}>
+        <button data-ev-id="ev_bl_klein_btn" type="button" onClick={() => onSelect(a.id)}
+          className="flex min-h-11 w-full items-center gap-2 text-left">
+          <span data-ev-id="ev_bl_klein_name" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{a.name}</span>
+          {zeigeDetails && text ? (
+            <span data-ev-id="ev_bl_klein_fort" className="shrink-0 text-xs text-muted-foreground">{text}</span>
+          ) : null}
+        </button>
+        <div data-ev-id="ev_bl_klein_meta" className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-0.5 text-xs text-muted-foreground">
+          <span data-ev-id="ev_bl_klein_leitung" className="min-w-0 truncate">Leitung: {leitungText(a)}</span>
+          {zeigeDetails && hilfeGesucht(a) ? <Badge tone="warn">Hilfe gesucht</Badge> : null}
+        </div>
+        {!vertraulich && kannMithelfen && event.status !== 'abgeschlossen' ? (
+          <div data-ev-id="ev_bl_hilfe" className="flex flex-wrap items-center gap-2">
+            {!anfrage ? (
+              <Btn size="sm" variant="outline" disabled={busy} onClick={() => anfragen(a)}>
+                <HandHelping className="h-3.5 w-3.5" /> Ich helfe mit
+              </Btn>
+            ) : anfrage.status === 'angefragt' ? (
+              <>
+                <Badge tone="info">Angefragt</Badge>
+                <Btn size="sm" variant="ghost" disabled={busy} onClick={() => zurueckziehen(anfrage.id)}>
+                  <X className="h-3.5 w-3.5" /> Zurückziehen
+                </Btn>
+              </>
+            ) : anfrage.status === 'abgelehnt' ? (
+              <>
+                <Badge tone="danger">Abgelehnt</Badge>
+                <Btn size="sm" variant="ghost" disabled={busy} onClick={() => erneutAnfragen(a, anfrage.id)}>
+                  Erneut anfragen
+                </Btn>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
 
-  const liste = (items: AreaRow[]) => (
-    <div data-ev-id="ev_95db42d938" className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-1">
-      {items.map(eintrag)}
-    </div>
-  );
+  const meine = gruppieren ? areas.filter((a) => ovVon(a)?.full_access) : areas;
+  const weitere = gruppieren ? areas.filter((a) => !ovVon(a)?.full_access) : [];
 
   return (
     <div data-ev-id="ev_9df64e04a0" className="flex flex-col gap-3">
@@ -79,18 +193,29 @@ export function BereicheListe({
         <>
           {meine.length > 0 ? (
             <div data-ev-id="ev_e24e1b7791" className="flex flex-col gap-1">
-              <p data-ev-id="ev_38b2deb0f3" className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Meine Bereiche</p>
-              {liste(meine)}
+              <p data-ev-id="ev_38b2deb0f3" className="px-1 text-sm font-semibold text-foreground">Meine Bereiche</p>
+              <div data-ev-id="ev_95db42d938" className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-1">
+                {meine.map(grosserEintrag)}
+              </div>
             </div>
           ) : null}
           {weitere.length > 0 ? (
             <div data-ev-id="ev_7194a3fd82" className="flex flex-col gap-1">
               <p data-ev-id="ev_b5e4e9847f" className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Weitere Bereiche</p>
-              {liste(weitere)}
+              <div data-ev-id="ev_bl_weitere" className="flex flex-col gap-1.5">
+                {weitere.map(kleinerEintrag)}
+              </div>
             </div>
           ) : null}
+          {meine.length === 0 && weitere.length === 0 ? (
+            <p data-ev-id="ev_bl_leer" className="px-1 py-4 text-sm text-muted-foreground">Keine Bereiche sichtbar.</p>
+          ) : null}
         </>
-      ) : liste(meine)}
+      ) : (
+        <div data-ev-id="ev_95db42d938" className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-1">
+          {meine.map(grosserEintrag)}
+        </div>
+      )}
 
       {darfAnlegen ? (
         <div data-ev-id="ev_3d566b5334" className="flex gap-2">
