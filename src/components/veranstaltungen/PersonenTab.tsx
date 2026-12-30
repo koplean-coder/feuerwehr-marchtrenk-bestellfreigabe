@@ -16,7 +16,8 @@ export function PersonenTab({
 }) {
   const [einladen, setEinladen] = useState(false);
   const [person, setPerson] = useState('');
-  const [entfernen, setEntfernen] = useState<MemberRow | null>(null);
+  const [entfernenId, setEntfernenId] = useState<string | null>(null);
+  const entfernen = entfernenId ? members.find((m) => m.id === entfernenId) ?? null : null;
 
   const lauf = async (fn: () => Promise<unknown>) => {
     try { await fn(); onChanged(); }
@@ -77,7 +78,7 @@ export function PersonenTab({
                   </>
                 ) : null}
                 {darfBearbeiten && m.user_id !== event.responsible_id ? (
-                  <button data-ev-id="ev_dfa8dac09a" type="button" aria-label="Person entfernen" onClick={() => setEntfernen(m)}
+                  <button data-ev-id="ev_dfa8dac09a" type="button" aria-label="Person entfernen" onClick={() => setEntfernenId(m.id)}
                     className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
                     <X className="h-4 w-4" />
                   </button>
@@ -111,14 +112,14 @@ export function PersonenTab({
         </div>
       </Sheet>
 
-      <Sheet open={!!entfernen} title="Person entfernen" onClose={() => setEntfernen(null)}
+      <Sheet open={!!entfernen} title="Person entfernen" onClose={() => setEntfernenId(null)}
         footer={
           <div data-ev-id="ev_9c9b3db4fc" className="flex justify-end gap-2">
-            <Btn variant="ghost" onClick={() => setEntfernen(null)}>Abbrechen</Btn>
+            <Btn variant="ghost" onClick={() => setEntfernenId(null)}>Abbrechen</Btn>
             <Btn variant="danger" onClick={() => {
               if (!entfernen) return;
               const id = entfernen.id;
-              lauf(async () => { await deleteMember(id); setEntfernen(null); });
+              lauf(async () => { await deleteMember(id); setEntfernenId(null); });
             }}>Trotzdem entfernen</Btn>
           </div>
         }>

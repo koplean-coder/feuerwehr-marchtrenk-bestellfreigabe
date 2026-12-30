@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { Btn, Card, Fehler, inputClass } from '@/components/veranstaltungen/ui';
+import { Bestaetigung, Btn, Card, Fehler, inputClass } from '@/components/veranstaltungen/ui';
 import type { ProfileLite, Rechte, TemplateRow } from '@/components/veranstaltungen/utils';
 
 export function Verwaltung({
@@ -13,6 +13,7 @@ export function Verwaltung({
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
   const [neu, setNeu] = useState('');
+  const [loeschen, setLoeschen] = useState<TemplateRow | null>(null);
 
   const laden = useCallback(async () => {
     if (!supabase) return;
@@ -100,16 +101,7 @@ export function Verwaltung({
                 }}
               />
               <button data-ev-id="ev_be9bf46152" type="button" aria-label="Vorlage löschen"
-                onClick={() => {
-                  if (!window.confirm(`Vorlage „${t.name}“ wirklich löschen?`)) return;
-                  lauf(async () => {
-                    if (!supabase) return;
-                    const { data, error } = await supabase.from('event_templates')
-                      .delete().eq('id', t.id).select('id');
-                    if (error) throw new Error(error.message);
-                    if (!data || data.length === 0) throw new Error('Nicht gelöscht – keine Berechtigung.');
-                  });
-                }}
+                onClick={() => setLoeschen(t)}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -117,6 +109,28 @@ export function Verwaltung({
           ))}
         </div>
       </Card>
+
+      <Bestaetigung
+        open={!!loeschen}
+        title="Vorlage löschen?"
+        text={loeschen ? `„${loeschen.name}“ wird gelöscht.` : ''}
+        confirmLabel="Löschen"
+        cancelLabel="Zurück"
+        variant="danger"
+        onCancel={() => setLoeschen(null)}
+        onConfirm={() => {
+          const t = loeschen;
+          setLoeschen(null);
+          if (!t) return;
+          lauf(async () => {
+            if (!supabase) return;
+            const { data, error } = await supabase.from('event_templates')
+              .delete().eq('id', t.id).select('id');
+            if (error) throw new Error(error.message);
+            if (!data || data.length === 0) throw new Error('Nicht gelöscht – keine Berechtigung.');
+          });
+        }}
+      />
     </div>
   );
 }

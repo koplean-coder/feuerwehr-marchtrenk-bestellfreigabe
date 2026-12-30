@@ -254,3 +254,42 @@ export function fortschritt(tasks: TaskRow[]): { erledigt: number; gesamt: numbe
 export function istUeberfaellig(t: TaskRow, heute: string): boolean {
   return !!t.due_date && t.status !== 'erledigt' && t.due_date < heute;
 }
+
+/* ---------- Uhrzeit & Termin-Anzeige ---------- */
+
+/** 00:00 (ohne Uhrzeit) und 23:59 (Standard-Ende) gelten als „keine Uhrzeit“. */
+export function hatUhrzeit(iso: string | null | undefined): boolean {
+  const t = formatUhrzeit(iso);
+  return !!t && t !== '00:00' && t !== '23:59';
+}
+
+export function formatTermin(iso: string | null | undefined): string {
+  const d = formatDatum(iso);
+  if (!d) return '';
+  return hatUhrzeit(iso) ? `${d}, ${formatUhrzeit(iso)}` : d;
+}
+
+export function formatTerminKurz(iso: string | null | undefined): string {
+  const d = isoToViennaDate(iso);
+  if (!d) return '';
+  const kurz = formatDatumKurz(d);
+  return hatUhrzeit(iso) ? `${kurz} ${formatUhrzeit(iso)}` : kurz;
+}
+
+export function needStatusKeys(source: string | null | undefined): string[] {
+  return source === 'leihe' || source === 'kommission'
+    ? ['offen', 'organisiert', 'vor_ort', 'zurueckgegeben']
+    : ['offen', 'organisiert', 'vor_ort'];
+}
+
+export function naechsterBedarfStatus(source: string | null | undefined, aktuell: string): string {
+  const keys = needStatusKeys(source);
+  const i = keys.indexOf(aktuell);
+  return keys[(i + 1) % keys.length];
+}
+
+export function istBeendet(ev: EventRow): boolean {
+  const end = ev.ends_at ? new Date(ev.ends_at).getTime()
+    : new Date(viennaToIso(viennaDateStr(new Date(ev.starts_at)), '23:59')).getTime();
+  return Date.now() > end;
+}

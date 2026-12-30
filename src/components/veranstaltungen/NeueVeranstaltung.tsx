@@ -30,11 +30,11 @@ export function NeueVeranstaltung({
   const [name, setName] = useState('');
   const [datum, setDatum] = useState(heute);
   const [ort, setOrt] = useState('');
-  const [verantwortlich, setVerantwortlich] = useState(rechte.userId ?? '');
   const [mehr, setMehr] = useState(false);
   const [art, setArt] = useState('');
   const [beschreibung, setBeschreibung] = useState('');
-  const [uhrzeitEnde, setUhrzeitEnde] = useState('');
+  const [uhrzeit, setUhrzeit] = useState("");
+  const [uhrzeitEnde, setUhrzeitEnde] = useState("");
   const [besucher, setBesucher] = useState('');
   const [vertreter, setVertreter] = useState('');
 
@@ -84,7 +84,7 @@ export function NeueVeranstaltung({
     set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   };
 
-  const basisOk = name.trim().length > 0 && !!datum && ort.trim().length > 0 && !!verantwortlich;
+  const basisOk = name.trim().length > 0 && !!datum && ort.trim().length > 0 && !!rechte.userId;
 
   const templateBereiche = useMemo(
     () => tAreas.filter((a) => a.template_id === vorlage),
@@ -100,13 +100,13 @@ export function NeueVeranstaltung({
       if (!id) {
         const rows = await ins<{ id: string }>(supabase.from('events').insert({
           name: name.trim(),
-          starts_at: viennaToIso(datum, '00:00'),
+          starts_at: viennaToIso(datum, uhrzeit || "00:00"),
           ends_at: viennaToIso(datum, uhrzeitEnde || '23:59'),
           location: ort.trim(),
           kind: art.trim() || null,
           description: beschreibung.trim() || null,
           expected_visitors: besucher ? Number(besucher) : null,
-          responsible_id: verantwortlich,
+          responsible_id: rechte.userId,
           deputy_id: vertreter || null,
           created_by: rechte.userId,
         }).select('id'));
@@ -178,7 +178,8 @@ export function NeueVeranstaltung({
   return (
     <Sheet
       open
-      title={schritt === 'basis' ? 'Neue Veranstaltung' : 'Vorlage wählen'}
+      title={schritt === "basis" ? "Neue Veranstaltung" : "Vorlage wählen"}
+      dirty={name.trim().length > 0 || ort.trim().length > 0 || !!uhrzeit || !!art || !!beschreibung || !!besucher || !!vertreter || !!uhrzeitEnde || leerBereiche.length > 0}
       onClose={onClose}
       footer={
         schritt === 'basis' ? (
@@ -205,9 +206,12 @@ export function NeueVeranstaltung({
             <Feld label="Name *">
               <input data-ev-id="ev_14e5ea39e4" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Neujahrspunsch" />
             </Feld>
-            <div data-ev-id="ev_99ec302dbe" className="grid gap-3 sm:grid-cols-2">
+            <div data-ev-id="ev_99ec302dbe" className="grid gap-3 sm:grid-cols-3">
               <Feld label="Datum *">
                 <input data-ev-id="ev_84466b71ff" type="date" className={inputClass} value={datum} onChange={(e) => setDatum(e.target.value)} />
+              </Feld>
+              <Feld label="Beginn (Uhrzeit)" hint="Freiwillig.">
+                <input data-ev-id="ev_a2366fcbbc" type="time" className={inputClass} value={uhrzeit} onChange={(e) => setUhrzeit(e.target.value)} />
               </Feld>
               <Feld label="Ort *">
                 <input data-ev-id="ev_6a40721a35" className={inputClass} list="event-orte" value={ort} onChange={(e) => setOrt(e.target.value)} placeholder="Feuerwehrhaus" />
@@ -216,13 +220,7 @@ export function NeueVeranstaltung({
                 </datalist>
               </Feld>
             </div>
-            <Feld label="Verantwortlich *">
-              <select data-ev-id="ev_2061aea90a" className={inputClass} value={verantwortlich} onChange={(e) => setVerantwortlich(e.target.value)}>
-                {profiles.filter((p) => p.is_active !== false).map((p) => (
-                  <option data-ev-id="ev_6e529cd66e" key={p.id} value={p.id}>{p.full_name}</option>
-                ))}
-              </select>
-            </Feld>
+            <p data-ev-id="ev_3db9a5b649" className="text-sm text-muted-foreground">Verantwortlich: du</p>
 
             <button data-ev-id="ev_51b709c150"
               type="button"
@@ -251,7 +249,7 @@ export function NeueVeranstaltung({
                 <Feld label="Vertreter">
                   <select data-ev-id="ev_d7b28a365f" className={inputClass} value={vertreter} onChange={(e) => setVertreter(e.target.value)}>
                     <option data-ev-id="ev_1f0755b1fd" value="">– keiner –</option>
-                    {profiles.filter((p) => p.is_active !== false && p.id !== verantwortlich).map((p) => (
+                    {profiles.filter((p) => p.is_active !== false && p.id !== rechte.userId).map((p) => (
                       <option data-ev-id="ev_96a8b6ea2d" key={p.id} value={p.id}>{p.full_name}</option>
                     ))}
                   </select>

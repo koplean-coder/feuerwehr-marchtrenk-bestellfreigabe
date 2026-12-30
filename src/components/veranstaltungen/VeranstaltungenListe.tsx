@@ -1,24 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { CalendarPlus, MapPin, CalendarDays, AlertTriangle } from 'lucide-react';
+import { CalendarPlus, MapPin, CalendarDays, AlertTriangle, Settings } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchAllRows } from '@/hooks/use-veranstaltung';
 import { NeueVeranstaltung } from '@/components/veranstaltungen/NeueVeranstaltung';
-import { Badge, Btn, Card, Fehler, Progress, Tabs } from '@/components/veranstaltungen/ui';
+import { Verwaltung } from '@/components/veranstaltungen/Verwaltung';
+import { Badge, Btn, Card, Fehler, Progress, Sheet, Tabs } from '@/components/veranstaltungen/ui';
 import {
-  EVENT_STATUS_LABEL, eventStatus, fortschritt, istUeberfaellig, todayVienna,
-  type EventRow, type Rechte, type TaskRow,
+  EVENT_STATUS_LABEL, eventStatus, fortschritt, formatTermin, istUeberfaellig, todayVienna,
+  type EventRow, type ProfileLite, type Rechte, type TaskRow,
 } from '@/components/veranstaltungen/utils';
-import type { ProfileLite } from '@/components/veranstaltungen/utils';
-
-function terminText(ev: EventRow): string {
-  const d = new Date(ev.starts_at);
-  const fmt = new Intl.DateTimeFormat('de-AT', {
-    weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Vienna',
-  });
-  const t = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Vienna' });
-  return `${fmt.format(d)}, ${t.format(d)}`;
-}
 
 export function VeranstaltungenListe({
   rechte, profiles, profileName, onRechteGeaendert,
@@ -33,6 +24,7 @@ export function VeranstaltungenListe({
   const [fehler, setFehler] = useState<string | null>(null);
   const [tab, setTab] = useState('aktuell');
   const [showNeu, setShowNeu] = useState(false);
+  const [verwaltungOffen, setVerwaltungOffen] = useState(false);
 
   const laden = useCallback(async () => {
     if (!supabase) { setLoading(false); return; }
@@ -60,21 +52,28 @@ export function VeranstaltungenListe({
 
   if (loading) {
     return (
-      <div data-ev-id="ev_65db89adbc" className="flex justify-center py-16">
-        <div data-ev-id="ev_b336733c92" className="h-8 w-8 animate-spin rounded-full border-4 border-primary/30 border-t-primary" />
+      <div data-ev-id="ev_65ce4245c6" className="flex justify-center py-16">
+        <div data-ev-id="ev_a4458e37e0" className="h-8 w-8 animate-spin rounded-full border-4 border-primary/30 border-t-primary" />
       </div>
     );
   }
 
   return (
-    <div data-ev-id="ev_c89104cb76" className="flex flex-col gap-4">
-      <div data-ev-id="ev_09942761c9" className="flex flex-wrap items-center justify-between gap-3">
-        <h1 data-ev-id="ev_d0d426cf73" className="text-2xl font-semibold text-balance">Veranstaltungen</h1>
-        {rechte.istAnleger ? (
-          <Btn onClick={() => setShowNeu(true)}>
-            <CalendarPlus className="h-4 w-4" /> Neue Veranstaltung
-          </Btn>
-        ) : null}
+    <div data-ev-id="ev_64bf5487f8" className="flex flex-col gap-4 pb-24">
+      <div data-ev-id="ev_65db89adbc" className="flex flex-wrap items-center justify-between gap-3">
+        <h1 data-ev-id="ev_ea36eb0675" className="text-2xl font-semibold text-balance">Veranstaltungen</h1>
+        <div data-ev-id="ev_0d829cac8b" className="flex flex-wrap gap-2">
+          {rechte.isAdminOderKdt ? (
+            <Btn variant="outline" onClick={() => setVerwaltungOffen(true)}>
+              <Settings className="h-4 w-4" /> Verwaltung
+            </Btn>
+          ) : null}
+          {rechte.istAnleger ? (
+            <Btn onClick={() => setShowNeu(true)}>
+              <CalendarPlus className="h-4 w-4" /> Neue Veranstaltung
+            </Btn>
+          ) : null}
+        </div>
       </div>
 
       <Fehler text={fehler} onClose={() => setFehler(null)} />
@@ -91,10 +90,10 @@ export function VeranstaltungenListe({
       {liste.length === 0 ? (
         <Card className="flex flex-col items-center gap-3 px-4 py-12 text-center">
           <CalendarDays className="h-10 w-10 text-muted-foreground" />
-          <p data-ev-id="ev_4176e66bc9" className="text-base font-medium">
+          <p data-ev-id="ev_c35a59b36e" className="text-base font-medium">
             {tab === 'aktuell' ? 'Noch keine Veranstaltung geplant' : 'Noch keine abgeschlossene Veranstaltung'}
           </p>
-          <p data-ev-id="ev_53f73b78cb" className="max-w-md text-sm text-muted-foreground text-pretty">
+          <p data-ev-id="ev_f66faad095" className="max-w-md text-sm text-muted-foreground text-pretty">
             {tab === 'aktuell'
               ? 'Lege eine Veranstaltung an – mit Vorlage sind Bereiche, Aufgaben und Bedarfe sofort vorbereitet.'
               : 'Abgeschlossene Veranstaltungen bleiben hier zum Nachlesen erhalten.'}
@@ -106,39 +105,39 @@ export function VeranstaltungenListe({
           ) : null}
         </Card>
       ) : (
-        <div data-ev-id="ev_4c5eea1b69" className="grid gap-3 sm:grid-cols-2">
+        <div data-ev-id="ev_b815ac0fee" className="grid gap-3 sm:grid-cols-2">
           {liste.map((ev) => {
             const evTasks = tasks.filter((t) => t.event_id === ev.id);
             const f = fortschritt(evTasks);
             const ueberfaellig = evTasks.filter((t) => istUeberfaellig(t, heute)).length;
             const st = eventStatus(ev);
             return (
-              <button data-ev-id="ev_5166e96102"
+              <button data-ev-id="ev_a599c81e46"
                 key={ev.id}
                 type="button"
                 onClick={() => navigate(`/veranstaltungen/${ev.id}`)}
                 className="rounded-xl border border-border bg-card p-4 text-left transition hover:border-primary/40 hover:shadow-sm"
               >
-                <div data-ev-id="ev_afc5de6df0" className="flex items-start justify-between gap-2">
-                  <h2 data-ev-id="ev_769422a0f9" className="text-base font-semibold text-balance">{ev.name}</h2>
+                <div data-ev-id="ev_b9b591c804" className="flex items-start justify-between gap-2">
+                  <h2 data-ev-id="ev_0c16b21b55" className="text-base font-semibold text-balance">{ev.name}</h2>
                   <Badge tone={st === 'abgeschlossen' ? 'neutral' : st === 'laeuft' ? 'ok' : 'info'}>
                     {EVENT_STATUS_LABEL[st]}
                   </Badge>
                 </div>
-                <div data-ev-id="ev_b2b7a0dcc1" className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
-                  <span data-ev-id="ev_528ea2fabd" className="flex items-center gap-1.5">
-                    <CalendarDays className="h-4 w-4" /> {terminText(ev)}
+                <div data-ev-id="ev_e8822e1e26" className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
+                  <span data-ev-id="ev_afcdd642e3" className="flex items-center gap-1.5">
+                    <CalendarDays className="h-4 w-4" /> {formatTermin(ev.starts_at)}
                   </span>
-                  <span data-ev-id="ev_fe48469148" className="flex items-center gap-1.5">
+                  <span data-ev-id="ev_30cf3f9a42" className="flex items-center gap-1.5">
                     <MapPin className="h-4 w-4" /> {ev.location}
                   </span>
                 </div>
-                <div data-ev-id="ev_e7e8513573" className="mt-3 flex flex-col gap-1.5">
+                <div data-ev-id="ev_e8aeafbeef" className="mt-3 flex flex-col gap-1.5">
                   <Progress value={f.prozent} />
-                  <div data-ev-id="ev_d08cc11c8d" className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span data-ev-id="ev_cb3620b90c">{f.erledigt} von {f.gesamt} Aufgaben erledigt</span>
+                  <div data-ev-id="ev_ad6fd61812" className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span data-ev-id="ev_d4b18e831d">{f.erledigt} von {f.gesamt} Aufgaben erledigt</span>
                     {ueberfaellig > 0 ? (
-                      <span data-ev-id="ev_99fef7616d" className="flex items-center gap-1 font-medium text-red-700">
+                      <span data-ev-id="ev_3b3cb20db3" className="flex items-center gap-1 font-medium text-red-700">
                         <AlertTriangle className="h-3.5 w-3.5" /> {ueberfaellig} überfällig
                       </span>
                     ) : null}
@@ -149,6 +148,12 @@ export function VeranstaltungenListe({
           })}
         </div>
       )}
+
+      {verwaltungOffen ? (
+        <Sheet open title="Verwaltung" onClose={() => setVerwaltungOffen(false)}>
+          <Verwaltung profiles={profiles} rechte={rechte} onFehler={setFehler} />
+        </Sheet>
+      ) : null}
 
       {showNeu ? (
         <NeueVeranstaltung
