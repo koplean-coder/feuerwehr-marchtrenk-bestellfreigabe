@@ -29,7 +29,7 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.profiles (id, email, full_name, role, functions, is_active) VALUES
   ('00000000-0000-4000-8000-000000000001', 'admin@test.local', 'Admin Test', 'admin', '{}', true),
   ('00000000-0000-4000-8000-000000000002', 'kdt@test.local', 'Kommandant Test', 'kommandant', '{}', true),
-  ('00000000-0000-4000-8000-000000000003', 'kassier@test.local', 'Kassier Test', 'kassier', '{}', true),
+  ('00000000-0000-4000-8000-000000000003', 'kassier@test.local', 'Kassier Test', 'mitglied', '{kassier}', true),
   ('00000000-0000-4000-8000-000000000004', 'verant@test.local', 'Verantwortlich Test', 'mitglied', '{}', true),
   ('00000000-0000-4000-8000-000000000005', 'vertreter@test.local', 'Vertreter Test', 'mitglied', '{}', true),
   ('00000000-0000-4000-8000-000000000006', 'bla@test.local', 'Leitung A Test', 'mitglied', '{}', true),
