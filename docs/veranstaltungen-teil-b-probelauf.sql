@@ -817,7 +817,8 @@ ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_del;
 ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_upd;
 ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_delete_guard;
 
-SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+-- Nach dem Wechsel der Veranstaltungsverantwortung darf der Admin weiter aendern
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 UPDATE public.events SET deputy_id = '00000000-0000-4000-8000-000000000002'
   WHERE id = '10000000-0000-4000-8000-000000000001';
