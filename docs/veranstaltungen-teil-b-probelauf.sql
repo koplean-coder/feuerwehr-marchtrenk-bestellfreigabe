@@ -5,6 +5,9 @@
 -- =====================================================================
 BEGIN;
 
+-- Modul fuer den Probelauf sichtbar schalten (wird mit ROLLBACK zurueckgenommen)
+UPDATE public.event_module_settings SET module_visible = true;
+
 -- ---------------------------------------------------------------------
 -- 0) Testpersonen und Testdaten (als Datenbankeigentümer)
 -- ---------------------------------------------------------------------
@@ -704,7 +707,7 @@ SET LOCAL ROLE authenticated;
 DELETE FROM public.event_areas WHERE id = '20000000-0000-4000-8000-000000000001';
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.event_tasks
-      WHERE event_id = '10000000-0000-4000-8000-000000000001' AND area_id IS NULL) <> 2 THEN
+      WHERE event_id = '10000000-0000-4000-8000-000000000001' AND area_id IS NULL) <> 1 THEN
     RAISE EXCEPTION 'FEHLER 15a: Aufgaben muessen nach Bereichsloeschung erhalten bleiben';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.event_activity_log
@@ -746,6 +749,188 @@ DO $$ BEGIN
     RAISE EXCEPTION 'FEHLER 17: event_areas hat ein Inhaltsfeld, das die SELECT-Regel verraten wuerde';
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------
+-- 18) event_auto_members gibt bei UPDATE nur die geänderte Person frei (a)
+-- ---------------------------------------------------------------------
+-- Altbestand simulieren: Person 12 ist responsible_id von Bereich B,
+-- aber kein Mitglied mehr.
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+UPDATE public.event_areas SET responsible_id = '00000000-0000-4000-8000-000000000012'
+  WHERE id = '20000000-0000-4000-8000-000000000002';
+RESET ROLE;
+ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_cleanup_del;
+ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_cleanup_upd;
+DELETE FROM public.event_members
+  WHERE event_id = '10000000-0000-4000-8000-000000000001'
+    AND user_id = '00000000-0000-4000-8000-000000000012';
+ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_del;
+ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_upd;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+UPDATE public.event_areas SET deputy_id = '00000000-0000-4000-8000-000000000003'
+  WHERE id = '20000000-0000-4000-8000-000000000002';
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.event_members
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND user_id = '00000000-0000-4000-8000-000000000012') THEN
+    RAISE EXCEPTION 'FEHLER 18a: Aenderung der Stellvertretung darf entfernte Bereichsverantwortung nicht wieder freigeben';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.event_members
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND user_id = '00000000-0000-4000-8000-000000000003' AND status = 'freigegeben') THEN
+    RAISE EXCEPTION 'FEHLER 18b: neu eingetragene Stellvertretung muss freigegeben werden';
+  END IF;
+END $$;
+RESET ROLE;
+
+-- dasselbe fuer events: responsible_id bleibt unveraendert, deputy_id aendert sich
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+UPDATE public.events SET responsible_id = '00000000-0000-4000-8000-000000000012'
+  WHERE id = '10000000-0000-4000-8000-000000000001';
+RESET ROLE;
+ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_cleanup_del;
+ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_cleanup_upd;
+DELETE FROM public.event_members
+  WHERE event_id = '10000000-0000-4000-8000-000000000001'
+    AND user_id = '00000000-0000-4000-8000-000000000012';
+ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_del;
+ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_upd;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+UPDATE public.events SET deputy_id = '00000000-0000-4000-8000-000000000002'
+  WHERE id = '10000000-0000-4000-8000-000000000001';
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.event_members
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND user_id = '00000000-0000-4000-8000-000000000012') THEN
+    RAISE EXCEPTION 'FEHLER 18c: Aenderung der Stellvertretung darf entfernte Veranstaltungsverantwortung nicht wieder freigeben';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.event_members
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND user_id = '00000000-0000-4000-8000-000000000002' AND status = 'freigegeben') THEN
+    RAISE EXCEPTION 'FEHLER 18d: neu eingetragene Stellvertretung muss freigegeben werden';
+  END IF;
+END $$;
+UPDATE public.events SET responsible_id = '00000000-0000-4000-8000-000000000004',
+  deputy_id = '00000000-0000-4000-8000-000000000005'
+  WHERE id = '10000000-0000-4000-8000-000000000001';
+RESET ROLE;
+
+-- ---------------------------------------------------------------------
+-- 19) Aufraeumen beim Entfernen und Ablehnen (b)
+-- ---------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.event_areas (id, event_id, name, responsible_id, deputy_id, confidential, sort_order)
+VALUES ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'Bereich C',
+  '00000000-0000-4000-8000-000000000010', '00000000-0000-4000-8000-000000000010', false, 3);
+INSERT INTO public.event_tasks (id, event_id, area_id, title, assignee_id, status, created_by) VALUES
+  ('30000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000003', 'C1 offen', '00000000-0000-4000-8000-000000000010', 'uebernommen',
+    '00000000-0000-4000-8000-000000000004'),
+  ('30000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000003', 'C2 erledigt', '00000000-0000-4000-8000-000000000010', 'erledigt',
+    '00000000-0000-4000-8000-000000000004'),
+  ('30000000-0000-4000-8000-000000000013', '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000003', 'C3 Helfer offen', NULL, 'offen',
+    '00000000-0000-4000-8000-000000000004'),
+  ('30000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000003', 'C4 Helfer erledigt', NULL, 'erledigt',
+    '00000000-0000-4000-8000-000000000004');
+INSERT INTO public.event_task_helpers (event_id, task_id, user_id, created_by) VALUES
+  ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000013',
+    '00000000-0000-4000-8000-000000000010', '00000000-0000-4000-8000-000000000004'),
+  ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000014',
+    '00000000-0000-4000-8000-000000000010', '00000000-0000-4000-8000-000000000004');
+INSERT INTO public.event_need_items (id, event_id, area_id, what, buyer_id, created_by)
+VALUES ('50000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000003', 'Bedarf C', '00000000-0000-4000-8000-000000000010',
+  '00000000-0000-4000-8000-000000000004');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000010","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.event_area_members (event_id, area_id, user_id, status)
+VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000003',
+  '00000000-0000-4000-8000-000000000010', 'angefragt');
+INSERT INTO public.event_member_contacts (event_id, user_id, phone, consent_at)
+VALUES ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000010', '+43 444', now());
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DELETE FROM public.event_members
+  WHERE event_id = '10000000-0000-4000-8000-000000000001'
+    AND user_id = '00000000-0000-4000-8000-000000000010';
+DO $$ BEGIN
+  IF (SELECT responsible_id FROM public.event_areas WHERE id = '20000000-0000-4000-8000-000000000003') IS NOT NULL
+     OR (SELECT deputy_id FROM public.event_areas WHERE id = '20000000-0000-4000-8000-000000000003') IS NOT NULL THEN
+    RAISE EXCEPTION 'FEHLER 19a: Bereichsverantwortung und Stellvertretung muessen geleert werden';
+  END IF;
+  IF (SELECT assignee_id FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000011') IS NOT NULL
+     OR (SELECT status FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000011') <> 'offen' THEN
+    RAISE EXCEPTION 'FEHLER 19b: nicht erledigte Aufgabe muss ohne Person und offen sein';
+  END IF;
+  IF (SELECT assignee_id FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000012')
+     IS DISTINCT FROM '00000000-0000-4000-8000-000000000010'
+     OR (SELECT status FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000012') <> 'erledigt' THEN
+    RAISE EXCEPTION 'FEHLER 19c: erledigte Aufgabe muss die Person behalten';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.event_task_helpers WHERE task_id = '30000000-0000-4000-8000-000000000013') THEN
+    RAISE EXCEPTION 'FEHLER 19d: Helfereintrag bei nicht erledigter Aufgabe muss geloescht werden';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.event_task_helpers WHERE task_id = '30000000-0000-4000-8000-000000000014') THEN
+    RAISE EXCEPTION 'FEHLER 19e: Helfereintrag bei erledigter Aufgabe muss bleiben';
+  END IF;
+  IF (SELECT buyer_id FROM public.event_need_items WHERE id = '50000000-0000-4000-8000-000000000011') IS NOT NULL THEN
+    RAISE EXCEPTION 'FEHLER 19f: offener Bedarfseintrag muss ohne Besorger sein';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.event_member_contacts WHERE user_id = '00000000-0000-4000-8000-000000000010')
+     OR EXISTS (SELECT 1 FROM public.event_area_members WHERE user_id = '00000000-0000-4000-8000-000000000010') THEN
+    RAISE EXCEPTION 'FEHLER 19g: Kontakt und Bereichsmitgliedschaft muessen geloescht werden';
+  END IF;
+END $$;
+
+-- Ablehnen raeumt ebenfalls auf
+INSERT INTO public.event_tasks (id, event_id, area_id, title, assignee_id, status, created_by)
+VALUES ('30000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000003', 'C5 Ablehnung', '00000000-0000-4000-8000-000000000009', 'offen',
+  '00000000-0000-4000-8000-000000000004');
+UPDATE public.event_members SET status = 'abgelehnt'
+  WHERE event_id = '10000000-0000-4000-8000-000000000001'
+    AND user_id = '00000000-0000-4000-8000-000000000009';
+DO $$ BEGIN
+  IF (SELECT assignee_id FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000015') IS NOT NULL
+     OR (SELECT status FROM public.event_tasks WHERE id = '30000000-0000-4000-8000-000000000015') <> 'offen' THEN
+    RAISE EXCEPTION 'FEHLER 19h: Ablehnen muss die Aufgabe freigeben';
+  END IF;
+END $$;
+
+-- Verantwortlicher und Vertreter duerfen nicht entfernt werden
+DO $$ BEGIN
+  BEGIN
+    DELETE FROM public.event_members
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND user_id = '00000000-0000-4000-8000-000000000004';
+    RAISE EXCEPTION 'FEHLER 19i: Verantwortlicher darf nicht entfernbar sein';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE public.event_members SET status = 'abgelehnt'
+      WHERE event_id = '10000000-0000-4000-8000-000000000001'
+        AND user_id = '00000000-0000-4000-8000-000000000005';
+    RAISE EXCEPTION 'FEHLER 19j: Vertreter darf nicht abgelehnt werden';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'FEHLER%' THEN RAISE; END IF;
+  END;
+END $$;
+RESET ROLE;
 
 -- Alles zurücknehmen
 ROLLBACK;

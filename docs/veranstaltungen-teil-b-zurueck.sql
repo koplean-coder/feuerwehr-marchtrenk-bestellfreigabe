@@ -5,6 +5,7 @@
 BEGIN;
 
 -- 1) Trigger entfernen / alten Trigger wiederherstellen
+DROP TRIGGER IF EXISTS trg_event_member_delete_guard ON public.event_members;
 DROP TRIGGER IF EXISTS trg_event_member_cleanup_del ON public.event_members;
 DROP TRIGGER IF EXISTS trg_event_member_cleanup_upd ON public.event_members;
 DROP TRIGGER IF EXISTS trg_event_member_contact_guard ON public.event_member_contacts;
@@ -188,6 +189,7 @@ DROP FUNCTION IF EXISTS public.event_area_member_guard();
 DROP FUNCTION IF EXISTS public.event_area_guard();
 DROP FUNCTION IF EXISTS public.event_member_contact_guard();
 DROP FUNCTION IF EXISTS public.event_member_cleanup();
+DROP FUNCTION IF EXISTS public.event_member_delete_guard();
 
 -- 5) Neue Tabellen entfernen
 DROP TABLE IF EXISTS public.event_area_members;

@@ -179,6 +179,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.event_task_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 BEGIN
+  IF current_setting('app.event_cleanup', true) = '1' THEN RETURN NEW; END IF;
   IF NEW.area_id IS NULL AND OLD.area_id IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM public.event_areas a WHERE a.id = OLD.area_id) THEN
     RETURN NEW;
@@ -200,6 +201,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.event_need_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 BEGIN
+  IF current_setting('app.event_cleanup', true) = '1' THEN RETURN NEW; END IF;
   IF NEW.area_id IS NULL AND OLD.area_id IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM public.event_areas a WHERE a.id = OLD.area_id) THEN
     RETURN NEW;
@@ -217,16 +219,29 @@ BEGIN
 END;
 $$;
 
--- Stellvertretung eines Bereichs wird automatisch freigegebenes Mitglied
+-- Verantwortung und Stellvertretung werden automatisch freigegebenes Mitglied.
+-- Bei UPDATE nur die Person, deren Feld sich in genau dieser Aenderung geaendert
+-- hat (sonst wuerde eine frueher entfernte Person wieder freigegeben).
 CREATE OR REPLACE FUNCTION public.event_auto_members() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
-DECLARE v_event uuid; v_ids uuid[];
+DECLARE v_event uuid; v_ids uuid[] := ARRAY[]::uuid[];
 BEGIN
   IF TG_TABLE_NAME = 'events' THEN
-    v_event := NEW.id; v_ids := ARRAY[NEW.responsible_id, NEW.deputy_id];
+    v_event := NEW.id;
   ELSE
-    v_event := NEW.event_id; v_ids := ARRAY[NEW.responsible_id, NEW.deputy_id];
+    v_event := NEW.event_id;
   END IF;
+  IF TG_OP = 'INSERT' THEN
+    v_ids := ARRAY[NEW.responsible_id, NEW.deputy_id];
+  ELSE
+    IF NEW.responsible_id IS DISTINCT FROM OLD.responsible_id THEN
+      v_ids := array_append(v_ids, NEW.responsible_id);
+    END IF;
+    IF NEW.deputy_id IS DISTINCT FROM OLD.deputy_id THEN
+      v_ids := array_append(v_ids, NEW.deputy_id);
+    END IF;
+  END IF;
+  IF COALESCE(array_length(v_ids, 1), 0) = 0 THEN RETURN NULL; END IF;
   INSERT INTO public.event_members (event_id, user_id, status, invited_by, decided_by, decided_at)
   SELECT DISTINCT v_event, x, 'freigegeben', (SELECT auth.uid()), (SELECT auth.uid()), now()
   FROM unnest(v_ids) AS x WHERE x IS NOT NULL
@@ -330,6 +345,7 @@ CREATE FUNCTION public.event_area_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 DECLARE v_alt_deputy uuid;
 BEGIN
+  IF current_setting('app.event_cleanup', true) = '1' THEN RETURN NEW; END IF;
   IF TG_OP = 'INSERT' THEN v_alt_deputy := NULL; ELSE v_alt_deputy := OLD.deputy_id; END IF;
 
   IF NOT public.event_darf_verwalten(NEW.event_id) THEN
@@ -375,7 +391,10 @@ END;
 $$;
 
 -- Person verlässt die Veranstaltung (entfernt oder abgelehnt):
--- Kontakt, Bereichsmitgliedschaften und Stellvertretungen aufräumen
+-- Kontakt, Bereichsmitgliedschaften, Stellvertretung und Bereichsverantwortung
+-- aufräumen; nicht erledigte Aufgaben ohne Person und offen stellen, deren
+-- Helfereinträge löschen, offene Bedarfseinträge ohne Besorger stellen.
+-- Erledigte Aufgaben behalten die Person als Namen.
 CREATE FUNCTION public.event_member_cleanup() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 DECLARE v_event uuid; v_user uuid;
@@ -387,19 +406,59 @@ BEGIN
   ELSE
     RETURN NULL;
   END IF;
-  DELETE FROM public.event_member_contacts c
-    WHERE c.event_id = v_event AND c.user_id = v_user;
-  DELETE FROM public.event_area_members m
-    WHERE m.event_id = v_event AND m.user_id = v_user;
-  UPDATE public.event_areas a SET deputy_id = NULL
-    WHERE a.event_id = v_event AND a.deputy_id = v_user;
+
+  -- Der Schalter gilt nur innerhalb dieser Funktion (nicht ueber die API
+  -- setzbar) und laesst die Schutz-Trigger das Aufraeumen durchlassen.
+  PERFORM set_config('app.event_cleanup', '1', true);
+  BEGIN
+    DELETE FROM public.event_member_contacts c
+      WHERE c.event_id = v_event AND c.user_id = v_user;
+    DELETE FROM public.event_area_members m
+      WHERE m.event_id = v_event AND m.user_id = v_user;
+    UPDATE public.event_areas a SET deputy_id = NULL
+      WHERE a.event_id = v_event AND a.deputy_id = v_user;
+    UPDATE public.event_areas a SET responsible_id = NULL
+      WHERE a.event_id = v_event AND a.responsible_id = v_user;
+    DELETE FROM public.event_task_helpers h
+      USING public.event_tasks t
+      WHERE h.task_id = t.id AND h.event_id = v_event AND h.user_id = v_user
+        AND t.status <> 'erledigt';
+    UPDATE public.event_tasks t
+      SET assignee_id = NULL, status = 'offen', completed_at = NULL, completed_by = NULL
+      WHERE t.event_id = v_event AND t.assignee_id = v_user AND t.status <> 'erledigt';
+    UPDATE public.event_need_items i
+      SET buyer_id = NULL
+      WHERE i.event_id = v_event AND i.buyer_id = v_user
+        AND i.status <> 'zurueckgegeben';
+    PERFORM set_config('app.event_cleanup', '', true);
+  EXCEPTION WHEN OTHERS THEN
+    PERFORM set_config('app.event_cleanup', '', true);
+    RAISE;
+  END;
   RETURN NULL;
+END;
+$$;
+
+-- Verantwortlicher und Vertreter der Veranstaltung bleiben, solange sie
+-- eingetragen sind
+CREATE FUNCTION public.event_member_delete_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.status <> 'abgelehnt' THEN RETURN NEW; END IF;
+  IF EXISTS (SELECT 1 FROM public.events e
+      WHERE e.id = OLD.event_id
+        AND (e.responsible_id = OLD.user_id OR e.deputy_id = OLD.user_id)) THEN
+    RAISE EXCEPTION 'Verantwortlicher und Vertreter koennen nicht entfernt werden';
+  END IF;
+  IF TG_OP = 'UPDATE' THEN RETURN NEW; END IF;
+  RETURN OLD;
 END;
 $$;
 
 REVOKE ALL ON FUNCTION
   public.event_area_member_guard(), public.event_area_guard(),
-  public.event_member_contact_guard(), public.event_member_cleanup()
+  public.event_member_contact_guard(), public.event_member_cleanup(),
+  public.event_member_delete_guard()
   FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------
@@ -418,6 +477,10 @@ CREATE TRIGGER trg_event_area_member_guard BEFORE UPDATE ON public.event_area_me
 
 CREATE TRIGGER trg_event_member_contact_guard BEFORE INSERT OR UPDATE ON public.event_member_contacts
   FOR EACH ROW EXECUTE FUNCTION public.event_member_contact_guard();
+
+CREATE TRIGGER trg_event_member_delete_guard
+  BEFORE DELETE OR UPDATE OF status ON public.event_members
+  FOR EACH ROW EXECUTE FUNCTION public.event_member_delete_guard();
 
 CREATE TRIGGER trg_event_member_cleanup_del
   AFTER DELETE ON public.event_members
