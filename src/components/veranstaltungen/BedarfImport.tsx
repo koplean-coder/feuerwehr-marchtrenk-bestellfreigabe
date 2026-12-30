@@ -52,7 +52,7 @@ export function BedarfImport({
   const [frueherWahl, setFrueherWahl] = useState<Record<string, boolean>>({});
   const [laden, setLaden] = useState(false);
   const [zeilen, setZeilen] = useState<ImportZeile[]>([]);
-  const [bereichAlle, setBereichAlle] = useState<string>(bereicheWahl[0]?.id ?? '');
+  const [bereichAlle, setBereichAlle] = useState<string>(darfAlles ? '' : (meineBereiche[0]?.id ?? ''));
   const [herkunftAlle, setHerkunftAlle] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const dateiRef = useRef<HTMLInputElement>(null);

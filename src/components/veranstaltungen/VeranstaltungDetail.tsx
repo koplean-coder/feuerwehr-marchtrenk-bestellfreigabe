@@ -562,6 +562,8 @@ export function VeranstaltungDetail({ id }: { id: string }) {
         <Sheet open title="Ansicht als Mitglied" onClose={() => setAnsichtMitglied(null)}>
           <AnsichtAlsMitglied
             event={event} areas={areas} tasks={tasks} overview={overview}
+            areaMembers={areaMembers} helpers={helpers}
+            person={profiles.find((p) => p.id === ansichtMitglied) ?? null}
             profileName={profileName} name={profileName(ansichtMitglied)}
           />
         </Sheet>
@@ -577,7 +579,11 @@ export function VeranstaltungDetail({ id }: { id: string }) {
         <DruckAnsicht
           optionen={druck} event={event} areas={areas} tasks={tasks}
           helpers={helpers} contacts={contacts} overview={overview} needs={needs}
-          profileName={profileName} onClose={() => { setDruck(null); setWerMachtWasOffen(true); }}
+          profileName={profileName} onClose={() => {
+            const warEinkauf = druck.mode === 'einkauf';
+            setDruck(null);
+            if (warEinkauf) setTab('bedarfe'); else setWerMachtWasOffen(true);
+          }}
         />
       ) : null}
 

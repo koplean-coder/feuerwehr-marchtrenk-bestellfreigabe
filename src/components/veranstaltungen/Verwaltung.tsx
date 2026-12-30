@@ -16,15 +16,21 @@ export function Verwaltung({
   const [neu, setNeu] = useState('');
   const [loeschen, setLoeschen] = useState<TemplateRow | null>(null);
   const [personOffen, setPersonOffen] = useState(false);
+  const [modulSichtbar, setModulSichtbar] = useState<boolean | null>(null);
+  const [versandAus, setVersandAus] = useState<boolean | null>(null);
+  const [schalterFrage, setSchalterFrage] = useState<boolean | null>(null);
 
   const laden = useCallback(async () => {
     if (!supabase) return;
-    const [g, t] = await Promise.all([
+    const [g, t, m] = await Promise.all([
       supabase.from('event_creator_grants').select('user_id'),
       supabase.from('event_templates').select('*').order('name'),
+      supabase.from('event_module_settings').select('module_visible, notifications_enabled').limit(1),
     ]);
     setGrants(((g.data ?? []) as { user_id: string }[]).map((x) => x.user_id));
     setTemplates((t.data ?? []) as TemplateRow[]);
+    const ms = ((m.data ?? []) as { module_visible: boolean; notifications_enabled: boolean }[])[0];
+    if (ms) { setModulSichtbar(ms.module_visible); setVersandAus(!ms.notifications_enabled); }
   }, []);
 
   useEffect(() => { laden(); }, [laden]);
@@ -50,6 +56,62 @@ export function Verwaltung({
   return (
     <div data-ev-id="ev_7c7b982e7d" className="flex flex-col gap-4">
       <Fehler text={fehler} onClose={() => setFehler(null)} />
+
+      {rechte.isAdmin ? (
+        <Card className="p-3">
+          <p data-ev-id="ev_vw_modul_t" className="mb-2 text-sm font-semibold">Modul-Einstellungen</p>
+          <div data-ev-id="ev_vw_modul_zeile" className="flex items-center justify-between gap-3">
+            <div data-ev-id="ev_vw_modul_txt" className="min-w-0">
+              <p data-ev-id="ev_vw_modul_l" className="text-sm">Modul für Eingeladene geöffnet</p>
+              <p data-ev-id="ev_vw_modul_sub" className="text-xs text-muted-foreground">
+                {modulSichtbar == null ? 'Wird geladen …' : modulSichtbar ? 'Derzeit geöffnet' : 'Derzeit geschlossen'}
+              </p>
+            </div>
+            <button data-ev-id="ev_vw_modul_btn" type="button" role="switch"
+              aria-checked={!!modulSichtbar} aria-label="Modul für Eingeladene geöffnet"
+              disabled={modulSichtbar == null}
+              onClick={() => setSchalterFrage(!modulSichtbar)}
+              className={`relative h-11 w-16 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${
+                modulSichtbar ? 'border-primary bg-primary' : 'border-border bg-muted'
+              }`}>
+              <span data-ev-id="ev_vw_modul_knopf"
+                className={`absolute top-1/2 h-8 w-8 -translate-y-1/2 rounded-full bg-card shadow transition-all ${
+                  modulSichtbar ? 'left-[calc(100%-2.25rem)]' : 'left-1'
+                }`} />
+            </button>
+          </div>
+          <div data-ev-id="ev_vw_versand" className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+            <p data-ev-id="ev_vw_versand_l" className="text-sm">Versand von Benachrichtigungen</p>
+            <span data-ev-id="ev_vw_versand_s" className="text-sm text-muted-foreground">
+              {versandAus == null ? '–' : versandAus ? 'aus' : 'ein'}
+            </span>
+          </div>
+        </Card>
+      ) : null}
+
+      <Bestaetigung
+        open={schalterFrage != null}
+        title={schalterFrage ? 'Modul öffnen?' : 'Modul schließen?'}
+        text={schalterFrage
+          ? 'Eingeladene Mitglieder sehen das Modul „Veranstaltungen“ danach und können Veranstaltungen öffnen, zu denen sie eingeladen sind.'
+          : 'Eingeladene Mitglieder sehen das Modul „Veranstaltungen“ danach nicht mehr. Bereits angelegte Daten bleiben erhalten.'}
+        confirmLabel={schalterFrage ? 'Öffnen' : 'Schließen'}
+        cancelLabel="Zurück"
+        variant={schalterFrage ? 'primary' : 'danger'}
+        onCancel={() => setSchalterFrage(null)}
+        onConfirm={() => {
+          const ziel = !!schalterFrage;
+          setSchalterFrage(null);
+          lauf(async () => {
+            if (!supabase) return;
+            const { data, error } = await supabase.from('event_module_settings')
+              .update({ module_visible: ziel }).eq('id', true).select('module_visible');
+            if (error) throw new Error(error.message);
+            if (!data || data.length === 0) throw new Error('Nicht gespeichert – keine Berechtigung.');
+            setModulSichtbar(ziel);
+          });
+        }}
+      />
 
       <Card className="p-3">
         <p data-ev-id="ev_70a3e50863" className="mb-2 text-sm font-semibold">Personen für das Anlegen freischalten</p>

@@ -160,7 +160,7 @@ export const ENTITY_LABEL: Record<string, string> = {
 
 /* ---------- Rechte (spiegelt die event_-Funktionen der Datenbank) ---------- */
 
-const FUEHRUNG_FUNCTIONS = [
+export const FUEHRUNG_FUNCTIONS = [
   'kassier', 'kassier_stv', 'kdt_stellvertreter', 'kommandant_stv',
   'kommandant_stellvertreter', 'kommandant_od_kommandant_stv',
 ];

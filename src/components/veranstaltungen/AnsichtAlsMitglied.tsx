@@ -1,22 +1,77 @@
 import { Eye, Lock } from 'lucide-react';
 import { Badge, Card } from '@/components/veranstaltungen/ui';
 import { BereichSymbol } from '@/components/veranstaltungen/BereichSymbol';
-import type { AreaRow, BereichUebersicht, EventRow, TaskRow } from '@/components/veranstaltungen/utils';
+import {
+  FUEHRUNG_FUNCTIONS,
+  type AreaMemberRow, type AreaRow, type BereichUebersicht, type EventRow, type HelperRow,
+  type ProfileLite, type TaskRow,
+} from '@/components/veranstaltungen/utils';
 
 export function AnsichtAlsMitglied({
-  event, areas, tasks, overview, profileName, name,
+  event, areas, tasks, overview, areaMembers, helpers, person, profileName, name,
 }: {
   event: EventRow;
   areas: AreaRow[];
   tasks: TaskRow[];
   overview: BereichUebersicht[];
+  areaMembers: AreaMemberRow[];
+  helpers: HelperRow[];
+  person: ProfileLite | null;
   profileName: (id: string | null | undefined) => string;
   name: string;
 }) {
   const ovVon = (a: AreaRow) => overview.find((o) => o.area_id === a.id);
-  const meine = areas.filter((a) => ovVon(a)?.full_access);
-  const weitere = areas.filter((a) => !ovVon(a)?.full_access);
+  const pid = person?.id ?? null;
+  const fns = (person?.functions ?? []).map((f) => String(f).toLowerCase());
+  const istFuehrung = !!person && (
+    person.role === 'admin' || person.role === 'kommandant' || person.role === 'kassier'
+    || fns.some((f) => FUEHRUNG_FUNCTIONS.includes(f))
+    || event.responsible_id === pid || event.deputy_id === pid
+  );
+
+  // Aufgaben samt Unteraufgaben mit ihrem Bereich (Unteraufgabe erbt den Bereich der Hauptaufgabe)
+  const bereichVonTask = (t: TaskRow): string | null => {
+    if (t.area_id) return t.area_id;
+    if (t.parent_task_id) return tasks.find((p) => p.id === t.parent_task_id)?.area_id ?? null;
+    return null;
+  };
+  const meineTaskIds = new Set<string>();
+  if (pid) {
+    for (const t of tasks) {
+      if (t.assignee_id === pid) meineTaskIds.add(t.id);
+      if (t.parent_task_id && t.assignee_id === pid) meineTaskIds.add(t.parent_task_id);
+    }
+    for (const h of helpers) {
+      if (h.user_id !== pid) continue;
+      meineTaskIds.add(h.task_id);
+      const t = tasks.find((x) => x.id === h.task_id);
+      if (t?.parent_task_id) meineTaskIds.add(t.parent_task_id);
+    }
+  }
+  const meineBereichIds = new Set<string>();
+  if (istFuehrung) {
+    for (const a of areas) meineBereichIds.add(a.id);
+  } else if (pid) {
+    for (const a of areas) {
+      if (a.responsible_id === pid || a.deputy_id === pid) meineBereichIds.add(a.id);
+    }
+    for (const m of areaMembers) {
+      if (m.user_id === pid && m.status === 'bestaetigt') meineBereichIds.add(m.area_id);
+    }
+    for (const t of tasks) {
+      if (!meineTaskIds.has(t.id)) continue;
+      const aid = bereichVonTask(t);
+      if (aid) meineBereichIds.add(aid);
+    }
+  }
+
+  const meine = areas.filter((a) => meineBereichIds.has(a.id));
+  const weitere = areas.filter((a) => !meineBereichIds.has(a.id));
   const verborgen = weitere.filter((a) => a.confidential).length;
+  const meineAufgaben = tasks.filter((t) => {
+    const aid = bereichVonTask(t);
+    return aid != null && meineBereichIds.has(aid);
+  }).length;
 
   return (
     <div data-ev-id="ev_ansicht_mitglied" className="flex flex-col gap-3">
@@ -60,8 +115,6 @@ export function AnsichtAlsMitglied({
           <p data-ev-id="ev_am_weitere_leer" className="text-sm text-muted-foreground">Keine weiteren Bereiche.</p>
         ) : weitere.map((a) => {
           const ov = ovVon(a);
-          const zugriff = !!ov?.full_access;
-          const text = zugriff && ov && ov.task_count != null ? `${ov.done_count ?? 0}/${ov.task_count}` : '';
           const leitung = ov?.responsible_id ?? a.responsible_id;
           return (
             <div data-ev-id="ev_am_weitere_row" key={a.id} className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5">
@@ -71,14 +124,18 @@ export function AnsichtAlsMitglied({
                   Leitung: {leitung ? profileName(leitung) : '–'}
                 </p>
               </div>
-              {a.confidential && !zugriff ? (
+              {a.confidential ? (
                 <span data-ev-id="ev_am_lock" className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                   <Lock className="h-3.5 w-3.5" /> Vertraulich
                 </span>
               ) : (
                 <>
                   {ov?.needs_help ? <Badge tone="warn">Hilfe gesucht</Badge> : null}
-                  {text ? <span data-ev-id="ev_am_weitere_fort" className="shrink-0 text-xs text-muted-foreground">{text}</span> : null}
+                  {ov && ov.task_count != null ? (
+                    <span data-ev-id="ev_am_weitere_fort" className="shrink-0 text-xs text-muted-foreground">
+                      {ov.done_count ?? 0}/{ov.task_count}
+                    </span>
+                  ) : null}
                 </>
               )}
             </div>
@@ -92,7 +149,7 @@ export function AnsichtAlsMitglied({
       </Card>
 
       <p data-ev-id="ev_am_aufgaben" className="px-1 text-xs text-muted-foreground">
-        Aufgaben insgesamt: {tasks.length}
+        Aufgaben insgesamt: {meineAufgaben}
       </p>
     </div>
   );
