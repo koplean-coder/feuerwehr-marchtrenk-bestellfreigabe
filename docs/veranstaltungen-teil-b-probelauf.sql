@@ -8,6 +8,10 @@ BEGIN;
 -- Modul fuer den Probelauf sichtbar schalten (wird mit ROLLBACK zurueckgenommen)
 UPDATE public.event_module_settings SET module_visible = true;
 
+-- Der Datenbankeigentuemer legt die Testdaten an; die Trigger pruefen die
+-- handelnde Person, deshalb gilt dabei der Verantwortliche der Testveranstaltung.
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+
 -- ---------------------------------------------------------------------
 -- 0) Testpersonen und Testdaten (als Datenbankeigentümer)
 -- ---------------------------------------------------------------------
@@ -762,11 +766,13 @@ UPDATE public.event_areas SET responsible_id = '00000000-0000-4000-8000-00000000
 RESET ROLE;
 ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_cleanup_del;
 ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_cleanup_upd;
+ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_delete_guard;
 DELETE FROM public.event_members
   WHERE event_id = '10000000-0000-4000-8000-000000000001'
     AND user_id = '00000000-0000-4000-8000-000000000012';
 ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_del;
 ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_upd;
+ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_delete_guard;
 
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
@@ -794,11 +800,13 @@ UPDATE public.events SET responsible_id = '00000000-0000-4000-8000-000000000012'
 RESET ROLE;
 ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_cleanup_del;
 ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_cleanup_upd;
+ALTER TABLE public.event_members DISABLE TRIGGER trg_event_member_delete_guard;
 DELETE FROM public.event_members
   WHERE event_id = '10000000-0000-4000-8000-000000000001'
     AND user_id = '00000000-0000-4000-8000-000000000012';
 ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_del;
 ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_cleanup_upd;
+ALTER TABLE public.event_members ENABLE TRIGGER trg_event_member_delete_guard;
 
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
