@@ -460,6 +460,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
           <BedarfeTab
             event={event} needs={needs} areas={areas} members={members} profiles={profiles}
             rechte={rechte} profileName={profileName} onChanged={reload} onFehler={setFehler}
+            onDruck={(o) => setDruck(o)}
           />
         </div>
       ) : null}
@@ -575,8 +576,8 @@ export function VeranstaltungDetail({ id }: { id: string }) {
       {druck ? (
         <DruckAnsicht
           optionen={druck} event={event} areas={areas} tasks={tasks}
-          helpers={helpers} contacts={contacts} overview={overview}
-          profileName={profileName} onClose={() => setDruck(null)}
+          helpers={helpers} contacts={contacts} overview={overview} needs={needs}
+          profileName={profileName} onClose={() => { setDruck(null); setWerMachtWasOffen(true); }}
         />
       ) : null}
 

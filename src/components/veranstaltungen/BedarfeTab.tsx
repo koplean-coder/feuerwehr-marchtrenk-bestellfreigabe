@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
+import writeXlsxFile from 'write-excel-file/browser';
 import { Badge, Bestaetigung, Btn, Card, Feld, Sheet, TextBtn, inputClass } from '@/components/veranstaltungen/ui';
 import { deleteNeed, insertNeed, updateNeed } from '@/hooks/use-veranstaltung';
 import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
+import { BedarfImport } from '@/components/veranstaltungen/BedarfImport';
+import { EXPORT_SPALTEN, exportZeilen, rueckgaengigMachen, type RueckgaengigInfo } from '@/components/veranstaltungen/bedarfImport';
+import type { DruckOptionen } from '@/components/veranstaltungen/WerMachtWas';
 import {
   BEDARF_STATUS_LABEL, HERKUNFT_LABEL, formatDatumKurz, formatZahl, naechsterBedarfStatus, needStatusKeys,
   type AreaRow, type EventRow, type MemberRow, type NeedRow, type ProfileLite, type Rechte,
@@ -11,12 +15,65 @@ const STATUS_KEYS = ['offen', 'organisiert', 'vor_ort', 'zurueckgegeben'];
 const HERKUNFT_KEYS = ['kaufen', 'auf_lager', 'spende', 'kommission', 'leihe'];
 
 export function BedarfeTab({
-  event, needs, areas, members, profiles, rechte, profileName, onChanged, onFehler,
+  event, needs, areas, members, profiles, rechte, profileName, onChanged, onFehler, onDruck,
 }: {
   event: EventRow; needs: NeedRow[]; areas: AreaRow[]; members: MemberRow[]; profiles: ProfileLite[];
   rechte: Rechte; profileName: (id: string | null | undefined) => string;
   onChanged: () => void; onFehler: (m: string) => void;
+  onDruck: (o: DruckOptionen) => void;
 }) {
+  const [importOffen, setImportOffen] = useState(false);
+  const [undo, setUndo] = useState<RueckgaengigInfo | null>(null);
+  const [druckWahl, setDruckWahl] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+
+  const abgeschlossen = event.status === 'abgeschlossen';
+  const darfAlles = rechte.darfBearbeiten(event);
+  const istBereichsleitung = areas.some((a) => a.responsible_id === rechte.userId || a.deputy_id === rechte.userId);
+  const darfImportieren = !abgeschlossen && (darfAlles || istBereichsleitung);
+  const darfExportieren = rechte.darfSehen(event, members) || darfAlles || istBereichsleitung;
+
+  const excelSchreiben = async (zeilen: (string | number)[][], name: string) => {
+    setExportBusy(true);
+    try {
+      await writeXlsxFile(zeilen, {
+        columns: EXPORT_SPALTEN.map((c) => ({ width: c === 'Was' ? 32 : 18 })),
+      }).toFile(name);
+    } catch (e) {
+      onFehler(e instanceof Error ? e.message : 'Excel-Datei konnte nicht erstellt werden.');
+    } finally { setExportBusy(false); }
+  };
+
+  const exportDaten = () => exportZeilen(
+    needs,
+    (id) => (id ? areas.find((a) => a.id === id)?.name ?? '' : ''),
+    (id) => (id ? profileName(id) : ''),
+    (s) => (s ? HERKUNFT_LABEL[s] ?? s : ''),
+    (s) => BEDARF_STATUS_LABEL[s] ?? s,
+  );
+
+  const alsExcel = () => {
+    const kopf = [...EXPORT_SPALTEN];
+    void excelSchreiben([kopf, ...exportDaten()], `Bedarfe_${event.name.replace(/[^A-Za-zÄÖÜäöüß0-9]+/g, '_')}.xlsx`);
+  };
+
+  const leereVorlage = () => {
+    void excelSchreiben([[...EXPORT_SPALTEN]], 'Bedarfe_Vorlage.xlsx');
+  };
+
+  const rueckgaengig = async () => {
+    if (!undo) return;
+    try {
+      const r = await rueckgaengigMachen(undo);
+      setUndo(null);
+      onChanged();
+      if (r.uebersprungen.length > 0) {
+        onFehler(`${r.entfernt} Einträge entfernt, ${r.zurueckgesetzt} Mengen zurückgesetzt. Zwischenzeitlich geändert und daher nicht angefasst: ${r.uebersprungen.join(', ')}.`);
+      }
+    } catch (e) {
+      onFehler(e instanceof Error ? e.message : 'Rückgängig fehlgeschlagen.');
+    }
+  };
   const [filterStatus, setFilterStatus] = useState('');
   const [filterHerkunft, setFilterHerkunft] = useState('');
   const [bearbeitenId, setBearbeitenId] = useState<string | null>(null);
@@ -60,6 +117,29 @@ export function BedarfeTab({
             onKeyDown={(e) => { if (e.key === 'Enter') schnellAnlegen(); }}
           />
           <Btn onClick={schnellAnlegen} disabled={!was.trim()}>Anlegen</Btn>
+          {darfImportieren ? <Btn variant="ghost" onClick={() => setImportOffen(true)}>Importieren</Btn> : null}
+        </div>
+      ) : darfImportieren ? (
+        <div data-ev-id="ev_ba4cc25945b" className="flex justify-end">
+          <Btn variant="ghost" onClick={() => setImportOffen(true)}>Importieren</Btn>
+        </div>
+      ) : null}
+
+      {undo ? (
+        <div data-ev-id="ev_bt_undo" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm">
+          <span data-ev-id="ev_bt_undo_t">
+            {undo.insertedIds.length} Einträge angelegt{undo.updates.length > 0 ? `, ${undo.updates.length} Mengen geändert` : ''}.
+          </span>
+          <TextBtn onClick={() => void rueckgaengig()}>Rückgängig</TextBtn>
+        </div>
+      ) : null}
+
+      {darfExportieren ? (
+        <div data-ev-id="ev_bt_export" className="flex flex-wrap gap-2">
+          <TextBtn onClick={alsExcel}>Als Excel</TextBtn>
+          <TextBtn onClick={() => setDruckWahl(true)}>Einkaufsliste drucken</TextBtn>
+          <TextBtn onClick={leereVorlage}>Leere Vorlage</TextBtn>
+          {exportBusy ? <span data-ev-id="ev_bt_export_busy" className="text-xs text-muted-foreground">Erstelle Datei…</span> : null}
         </div>
       ) : null}
 
@@ -122,6 +202,29 @@ export function BedarfeTab({
           })}
         </div>
       )}
+
+      {importOffen ? (
+        <BedarfImport
+          open event={event} needs={needs} areas={areas} rechte={rechte}
+          onClose={() => setImportOffen(false)}
+          onSaved={(info) => { setUndo(info); onChanged(); }}
+          onFehler={onFehler}
+        />
+      ) : null}
+
+      {druckWahl ? (
+        <Sheet open title="Einkaufsliste drucken" onClose={() => setDruckWahl(false)}>
+          <div data-ev-id="ev_bt_druckwahl" className="flex flex-col gap-2">
+            <p data-ev-id="ev_bt_druckwahl_t" className="text-sm text-muted-foreground">Gruppieren nach:</p>
+            {([['bereich', 'Bereich'], ['besorger', 'Besorger'], ['lieferant', 'Lieferant']] as const).map(([k, l]) => (
+              <Btn key={k} variant="ghost" onClick={() => {
+                setDruckWahl(false);
+                onDruck({ mode: 'einkauf', areaIds: null, eigeneSeite: false, gruppe: k });
+              }}>{l}</Btn>
+            ))}
+          </div>
+        </Sheet>
+      ) : null}
 
       {bearbeiten ? (
         <BedarfSheet

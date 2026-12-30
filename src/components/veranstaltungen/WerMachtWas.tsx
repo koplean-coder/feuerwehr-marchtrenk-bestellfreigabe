@@ -11,9 +11,10 @@ import {
 export const OEFFENTLICHE_ADRESSE = 'https://portal.feuerwehr-marchtrenk.at';
 
 export interface DruckOptionen {
-  mode: 'aushang' | 'intern' | 'abhakliste';
+  mode: 'aushang' | 'intern' | 'abhakliste' | 'einkauf';
   areaIds: string[] | null;
   eigeneSeite: boolean;
+  gruppe?: 'besorger' | 'lieferant' | 'bereich';
 }
 
 export function WerMachtWas({

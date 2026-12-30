@@ -6,6 +6,27 @@ export const KAPAZITAET_FOLGE = 24;
 export interface BereichBlock { area: AreaRow; rows: TaskRow[]; fortsetzung: boolean }
 export interface Seite { kopf: boolean; bereiche: BereichBlock[] }
 
+/** Aufgaben eines Bereichs: nach Termin (ohne Termin zuletzt), Unteraufgaben direkt unter ihrer Hauptaufgabe. */
+export function sortiereBereichTasks(liste: TaskRow[]): TaskRow[] {
+  const cmp = (x: TaskRow, y: TaskRow) => {
+    const dx = x.due_date ?? '9999-12-31';
+    const dy = y.due_date ?? '9999-12-31';
+    if (dx !== dy) return dx < dy ? -1 : 1;
+    return (x.sort_order ?? 0) - (y.sort_order ?? 0);
+  };
+  const top = liste.filter((t) => !t.parent_task_id).sort(cmp);
+  const out: TaskRow[] = [];
+  for (const t of top) {
+    out.push(t);
+    out.push(...liste.filter((s) => s.parent_task_id === t.id).sort(cmp));
+  }
+  // Unteraufgaben ohne (sichtbare) Hauptaufgabe nicht verlieren
+  for (const t of liste) {
+    if (t.parent_task_id && !top.some((p) => p.id === t.parent_task_id) && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
 /** Teilt die Abhakliste in A4-Seiten: Kopf nur am Anfang (oder je Bereich), Bereichstitel nie allein am Seitenende. */
 export function baueAbhakSeiten(
   areas: AreaRow[], tasks: TaskRow[], areaIds: string[] | null, eigeneSeite: boolean,
@@ -18,8 +39,7 @@ export function baueAbhakSeiten(
   const neu = () => { seiten.push(cur); cur = { kopf: eigeneSeite, bereiche: [] }; used = 0; };
 
   for (const a of gewaehlt) {
-    const rows = tasks.filter((t) => t.area_id === a.id)
-      .sort((x, y) => (x.sort_order ?? 0) - (y.sort_order ?? 0));
+    const rows = sortiereBereichTasks(tasks.filter((t) => t.area_id === a.id));
     if (eigeneSeite && cur.bereiche.length > 0) neu();
     if (rows.length === 0) {
       if (kap(cur) - used < 1) neu();

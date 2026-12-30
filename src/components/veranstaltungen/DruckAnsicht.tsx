@@ -7,8 +7,8 @@ import { FileDown, Printer, X } from 'lucide-react';
 import ffLogo from '@/assets/uploads/ff-marchtrenk-logo.png';
 import { RED, A4_WIDTH_PX } from '@/utils/beschlussDok';
 import {
-  druckName, formatDatumKurz, formatTermin, teamText, todayVienna,
-  type AreaRow, type BereichUebersicht, type ContactRow, type EventRow, type HelperRow, type TaskRow,
+  druckName, formatDatumKurz, formatTermin, formatZahl, teamText, todayVienna,
+  type AreaRow, type BereichUebersicht, type ContactRow, type EventRow, type HelperRow, type NeedRow, type TaskRow,
 } from '@/components/veranstaltungen/utils';
 import { OEFFENTLICHE_ADRESSE, type DruckOptionen } from '@/components/veranstaltungen/WerMachtWas';
 import { baueAbhakSeiten, type Seite } from '@/components/veranstaltungen/druckSeiten';
@@ -17,12 +17,14 @@ const ART_LABEL: Record<DruckOptionen['mode'], string> = {
   aushang: 'Aushang',
   intern: 'Interne Liste',
   abhakliste: 'Abhakliste',
+  einkauf: 'Einkaufsliste',
 };
 
 const TITEL: Record<DruckOptionen['mode'], string> = {
   aushang: 'Wer macht was?',
   intern: 'Wer macht was? – Intern',
   abhakliste: 'Abhakliste',
+  einkauf: 'Einkaufsliste',
 };
 
 
@@ -36,11 +38,11 @@ function Heading({ children }: { children: ReactNode }) {
 }
 
 export function DruckAnsicht({
-  optionen, event, areas, tasks, helpers, contacts, overview, profileName, onClose,
+  optionen, event, areas, tasks, helpers, contacts, overview, needs = [], profileName, onClose,
 }: {
   optionen: DruckOptionen;
   event: EventRow; areas: AreaRow[]; tasks: TaskRow[]; helpers: HelperRow[];
-  contacts: ContactRow[]; overview: BereichUebersicht[];
+  contacts: ContactRow[]; overview: BereichUebersicht[]; needs?: NeedRow[];
   profileName: (id: string | null | undefined) => string;
   onClose: () => void;
 }) {
@@ -116,6 +118,18 @@ export function DruckAnsicht({
       <p data-ev-id="ev_dr_termin" className="mt-[1mm] text-[10pt] text-[#3c3c3c]">
         {formatTermin(event.starts_at)}{event.location ? ` · ${event.location}` : ''}
       </p>
+      {optionen.mode !== 'abhakliste' ? (
+        <div data-ev-id="ev_dr_gesamt" className="mt-[4mm] flex flex-col gap-[1mm] text-[10pt]">
+          <p data-ev-id="ev_dr_gesamt_hv">
+            <span data-ev-id="ev_dr_gesamt_hv_l" className="font-bold">Gesamtverantwortung: </span>
+            {event.responsible_id ? name(event.responsible_id) : offen}
+          </p>
+          <p data-ev-id="ev_dr_gesamt_stv">
+            <span data-ev-id="ev_dr_gesamt_stv_l" className="font-bold">Vertretung: </span>
+            {event.deputy_id ? name(event.deputy_id) : offen}
+          </p>
+        </div>
+      ) : null}
     </>
   );
 
@@ -153,12 +167,101 @@ export function DruckAnsicht({
     );
   };
 
+  // ---------- Einkaufsliste: nach Besorger, Lieferant oder Bereich gruppiert ----------
+  const einkaufGruppen = (): { titel: string; rows: NeedRow[] }[] => {
+    const art = optionen.gruppe ?? 'bereich';
+    const key = (n: NeedRow) => {
+      if (art === 'besorger') return n.buyer_id ? name(n.buyer_id) : 'Ohne Besorger';
+      if (art === 'lieferant') return (n.supplier ?? '').trim() || 'Ohne Lieferant';
+      return n.area_id ? (areas.find((a) => a.id === n.area_id)?.name ?? 'Ohne Bereich') : 'Ohne Bereich';
+    };
+    const map = new Map<string, NeedRow[]>();
+    for (const n of needs) {
+      const k = key(n);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(n);
+    }
+    return [...map.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], 'de'))
+      .map(([titel, rows]) => ({ titel, rows: [...rows].sort((a, b) => a.what.localeCompare(b.what, 'de')) }));
+  };
+
+  const einkaufSeiten: { kopf: boolean; gruppen: { titel: string; rows: NeedRow[] }[] }[] = (() => {
+    if (optionen.mode !== 'einkauf') return [];
+    const maxProSeite = 20;
+    const out: { kopf: boolean; gruppen: { titel: string; rows: NeedRow[] }[] }[] = [];
+    let aktuell: { kopf: boolean; gruppen: { titel: string; rows: NeedRow[] }[] } = { kopf: true, gruppen: [] };
+    let anzahl = 0;
+    for (const g of einkaufGruppen()) {
+      let rest = g.rows;
+      let erster = true;
+      while (rest.length > 0) {
+        const platz = maxProSeite - anzahl;
+        if (platz <= 0) {
+          out.push(aktuell);
+          aktuell = { kopf: false, gruppen: [] };
+          anzahl = 0;
+          continue;
+        }
+        const teil = rest.slice(0, platz);
+        rest = rest.slice(platz);
+        aktuell.gruppen.push({ titel: erster ? g.titel : `${g.titel} (Fortsetzung)`, rows: teil });
+        erster = false;
+        anzahl += teil.length;
+      }
+    }
+    if (aktuell.gruppen.length > 0 || out.length === 0) out.push(aktuell);
+    return out;
+  })();
+
   // ---------- Seiten aufbauen ----------
   const seiten: Seite[] = optionen.mode === 'abhakliste'
     ? baueAbhakSeiten(sichtbar, tasks, optionen.areaIds, optionen.eigeneSeite)
-    : [{ kopf: true, bereiche: [] }];
+    : optionen.mode === 'einkauf'
+      ? einkaufSeiten.map((e) => ({ kopf: e.kopf, bereiche: [] }))
+      : [{ kopf: true, bereiche: [] }];
 
   const inhaltSeite = (s: Seite, nr: number) => {
+    if (optionen.mode === 'einkauf') {
+      const gruppen = einkaufSeiten[nr - 1]?.gruppen ?? [];
+      return (
+        <>
+          {s.kopf ? kopfBlock : null}
+          {gruppen.length === 0 ? (
+            <p data-ev-id="ev_dr_leer" className="mt-[6mm] text-[10pt] italic text-[#505050]">Keine offenen Bedarfe.</p>
+          ) : null}
+          {gruppen.map((g, gi) => (
+            <div data-ev-id="ev_dr_ek_gruppe" key={`${g.titel}-${gi}`} className={gi > 0 || s.kopf ? 'mt-[5mm]' : 'mt-[6mm]'}>
+              <Heading>{g.titel}</Heading>
+              <table data-ev-id="ev_dr_tabelle" className="w-full border-collapse text-[9pt]">
+                {tabellenKopf([
+                  { label: '✓', className: 'w-[8mm] text-center' },
+                  { label: 'Was' },
+                  { label: 'Menge', className: 'w-[18mm]' },
+                  { label: 'Einheit', className: 'w-[18mm]' },
+                  { label: 'Von wem', className: 'w-[34mm]' },
+                  { label: 'Lagerort', className: 'w-[30mm]' },
+                ])}
+                <tbody data-ev-id="ev_dr_tbody">
+                  {g.rows.map((n) => (
+                    <tr data-ev-id="ev_dr_tr" key={n.id} className="border-b border-[#dcdcdc] align-top">
+                      <td data-ev-id="ev_dr_td_check" className="px-[2mm] py-[1.5mm] text-center">
+                        <span data-ev-id="ev_dr_check" className="inline-block h-[3.2mm] w-[3.2mm] border border-black align-middle" />
+                      </td>
+                      <td data-ev-id="ev_dr_td_titel" className="px-[2mm] py-[1.5mm]">{n.what}</td>
+                      <td data-ev-id="ev_dr_td_menge" className="px-[2mm] py-[1.5mm]">{n.quantity != null ? formatZahl(n.quantity) : '–'}</td>
+                      <td data-ev-id="ev_dr_td_einheit" className="px-[2mm] py-[1.5mm]">{n.unit ?? '–'}</td>
+                      <td data-ev-id="ev_dr_td_von" className="px-[2mm] py-[1.5mm]">{n.supplier || '–'}</td>
+                      <td data-ev-id="ev_dr_td_lager" className="px-[2mm] py-[1.5mm]">{n.storage_location || '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </>
+      );
+    }
     if (optionen.mode === 'abhakliste') {
       return (
         <>

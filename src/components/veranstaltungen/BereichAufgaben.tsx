@@ -79,14 +79,19 @@ export function BereichAufgaben({
     catch (e) { onFehler(e instanceof Error ? e.message : 'Aktion fehlgeschlagen.'); }
   };
 
+  const neueZeilen = neu.split(/\r?\n/).map((z) => z.replace(/^\s*([-–—•*·]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+  const mehrzeilig = neu.includes('\n') && neueZeilen.length > 1;
+
   const aufgabeAnlegen = () => {
-    const titel = neu.trim();
-    if (!titel) return;
+    const titelListe = neueZeilen;
+    if (titelListe.length === 0) return;
     lauf(async () => {
-      await insertTask({
-        event_id: event.id, area_id: area?.id ?? null, title: titel, created_by: rechte.userId,
-        assignee_id: area?.responsible_id ?? null,
-      });
+      for (const titel of titelListe) {
+        await insertTask({
+          event_id: event.id, area_id: area?.id ?? null, title: titel, created_by: rechte.userId,
+          assignee_id: area?.responsible_id ?? null,
+        });
+      }
       setNeu('');
     });
   };
@@ -345,17 +350,31 @@ export function BereichAufgaben({
       <p data-ev-id="ev_d642e2786c" className="text-xs text-muted-foreground">{f.erledigt} von {f.gesamt} Aufgaben erledigt</p>
 
       {darfBereich ? (
-        <div data-ev-id="ev_1cbd9f1513" className="flex gap-2">
-          <input data-ev-id="ev_519bccf373"
-            className={inputClass}
-            placeholder="Neue Aufgabe"
-            value={neu}
-            onChange={(e) => setNeu(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') aufgabeAnlegen(); }}
-          />
-          <Btn variant="outline" onClick={aufgabeAnlegen} disabled={!neu.trim()} aria-label="Aufgabe anlegen">
-            <Plus className="h-4 w-4" />
-          </Btn>
+        <div data-ev-id="ev_1cbd9f1513" className="flex flex-col gap-2">
+          <div data-ev-id="ev_1cbd9f1513r" className="flex items-start gap-2">
+            <textarea data-ev-id="ev_519bccf373"
+              rows={mehrzeilig ? Math.min(neueZeilen.length, 6) : 1}
+              className={`${inputClass} min-h-11 resize-y py-2`}
+              placeholder="Neue Aufgabe"
+              value={neu}
+              onChange={(e) => setNeu(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !mehrzeilig) { e.preventDefault(); aufgabeAnlegen(); } }}
+            />
+            <Btn variant="outline" onClick={aufgabeAnlegen} disabled={neueZeilen.length === 0} aria-label="Aufgabe anlegen">
+              <Plus className="h-4 w-4" />
+            </Btn>
+          </div>
+          {mehrzeilig ? (
+            <div data-ev-id="ev_auf_vorschau" className="flex flex-col gap-1 rounded-xl border border-border bg-muted/40 p-2">
+              <p data-ev-id="ev_auf_vorschau_t" className="text-sm font-medium">{neueZeilen.length} Aufgaben anlegen</p>
+              <ol data-ev-id="ev_auf_vorschau_l" className="flex list-decimal flex-col gap-0.5 pl-5 text-sm text-muted-foreground">
+                {neueZeilen.map((z, i) => <li data-ev-id="ev_auf_vorschau_i" key={i}>{z}</li>)}
+              </ol>
+              <div data-ev-id="ev_auf_vorschau_b" className="flex justify-end">
+                <Btn onClick={aufgabeAnlegen}>{neueZeilen.length} Aufgaben anlegen</Btn>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
