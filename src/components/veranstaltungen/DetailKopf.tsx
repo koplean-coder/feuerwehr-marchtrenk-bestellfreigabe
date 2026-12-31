@@ -22,9 +22,9 @@ function Ring({ prozent }: { prozent: number }) {
 }
 
 export function DetailKopf({
-  event, prozent, onWerMachtWas, onMehr,
+  event, prozent, onWerMachtWas, onMehr, zeigeMehr,
 }: {
-  event: EventRow; prozent: number; onWerMachtWas: () => void; onMehr: () => void;
+  event: EventRow; prozent: number; onWerMachtWas: () => void; onMehr: () => void; zeigeMehr: boolean;
 }) {
   const st = eventStatus(event);
   const beendet = istBeendet(event);
@@ -54,10 +54,13 @@ export function DetailKopf({
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
               <Users className="h-4 w-4" /> Wer macht was?
             </button>
-            <button data-ev-id="ev_9fc6d3514c" type="button" onClick={onMehr} aria-label="Mehr"
+            {zeigeMehr ? (
+<button data-ev-id="ev_9fc6d3514c" type="button" onClick={onMehr} aria-label="Mehr"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
               <MoreVertical className="h-4 w-4" /> Mehr
             </button>
+
+            ) : null}
           </div>
         </div>
       </div>
@@ -66,10 +69,13 @@ export function DetailKopf({
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
           <Users className="h-4 w-4" /> Wer macht was?
         </button>
-        <button data-ev-id="ev_560e71de0c" type="button" onClick={onMehr} aria-label="Mehr"
+        {zeigeMehr ? (
+<button data-ev-id="ev_560e71de0c" type="button" onClick={onMehr} aria-label="Mehr"
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
           <MoreVertical className="h-4 w-4" /> Mehr
         </button>
+
+        ) : null}
       </div>
     </div>
   );

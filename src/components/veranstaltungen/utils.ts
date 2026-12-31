@@ -222,7 +222,7 @@ export function baueRechte(opts: {
     if (darfVerwalten(ev)) return true;
     if (!areaId) return false;
     const a = areas.find((x) => x.id === areaId);
-    return !!a && a.event_id === ev.id && a.responsible_id === opts.userId;
+    return !!a && a.event_id === ev.id && (a.responsible_id === opts.userId || a.deputy_id === opts.userId);
   };
 
   const darfAufgabe = (

@@ -1,18 +1,21 @@
 import { useMemo, useState } from 'react';
 import writeXlsxFile from 'write-excel-file/browser';
-import { Badge, Bestaetigung, Btn, Card, Feld, Sheet, TextBtn, inputClass } from '@/components/veranstaltungen/ui';
-import { deleteNeed, insertNeed, updateNeed } from '@/hooks/use-veranstaltung';
+import { Badge, Btn, Card, Sheet, TextBtn, inputClass } from '@/components/veranstaltungen/ui';
+import { insertNeed, updateNeed } from '@/hooks/use-veranstaltung';
 import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
 import { BedarfImport } from '@/components/veranstaltungen/BedarfImport';
+import { BedarfSheet } from '@/components/veranstaltungen/BedarfSheet';
 import { EXPORT_SPALTEN, exportZeilen, rueckgaengigMachen, type RueckgaengigInfo } from '@/components/veranstaltungen/bedarfImport';
 import type { DruckOptionen } from '@/components/veranstaltungen/WerMachtWas';
 import {
-  BEDARF_STATUS_LABEL, HERKUNFT_LABEL, formatDatumKurz, formatZahl, naechsterBedarfStatus, needStatusKeys,
+  BEDARF_STATUS_LABEL, HERKUNFT_LABEL, druckName, formatDatumKurz, formatZahl, initialen, naechsterBedarfStatus,
   type AreaRow, type EventRow, type MemberRow, type NeedRow, type ProfileLite, type Rechte,
 } from '@/components/veranstaltungen/utils';
 
 const STATUS_KEYS = ['offen', 'organisiert', 'vor_ort', 'zurueckgegeben'];
 const HERKUNFT_KEYS = ['kaufen', 'auf_lager', 'spende', 'kommission', 'leihe'];
+
+const istRichtwert = (n: NeedRow) => (n.notes ?? '').toLowerCase().includes('richtwert');
 
 export function BedarfeTab({
   event, needs, areas, members, profiles, rechte, profileName, onChanged, onFehler, onDruck,
@@ -26,12 +29,24 @@ export function BedarfeTab({
   const [undo, setUndo] = useState<RueckgaengigInfo | null>(null);
   const [druckWahl, setDruckWahl] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterHerkunft, setFilterHerkunft] = useState('');
+  const [filterPerson, setFilterPerson] = useState<'' | 'ohne' | 'meine'>('');
+  const [gruppierung, setGruppierung] = useState<'bereich' | 'herkunft'>('bereich');
+  const [bearbeitenId, setBearbeitenId] = useState<string | null>(null);
+  const [was, setWas] = useState('');
+  const [auswahl, setAuswahl] = useState<Set<string>>(new Set());
+  const [personZiel, setPersonZiel] = useState<string[] | null>(null);
+  const [zuweisungUndo, setZuweisungUndo] = useState<{ ids: string[]; vorher: Record<string, string | null> } | null>(null);
 
   const abgeschlossen = event.status === 'abgeschlossen';
   const darfAlles = rechte.darfBearbeiten(event);
   const istBereichsleitung = areas.some((a) => a.responsible_id === rechte.userId || a.deputy_id === rechte.userId);
   const darfImportieren = !abgeschlossen && (darfAlles || istBereichsleitung);
   const darfExportieren = rechte.darfSehen(event, members) || darfAlles || istBereichsleitung;
+
+  const darfZuweisen = (n: NeedRow) => rechte.darfBereich(event, n.area_id, areas);
+  const darfStatus = (n: NeedRow) => !abgeschlossen && (darfZuweisen(n) || n.buyer_id === rechte.userId);
 
   const excelSchreiben = async (zeilen: (string | number)[][], name: string) => {
     setExportBusy(true);
@@ -47,7 +62,7 @@ export function BedarfeTab({
   const exportDaten = () => exportZeilen(
     needs,
     (id) => (id ? areas.find((a) => a.id === id)?.name ?? '' : ''),
-    (id) => (id ? profileName(id) : ''),
+    (id) => (id ? druckName(profileName(id)) : ''),
     (s) => (s ? HERKUNFT_LABEL[s] ?? s : ''),
     (s) => BEDARF_STATUS_LABEL[s] ?? s,
   );
@@ -74,10 +89,6 @@ export function BedarfeTab({
       onFehler(e instanceof Error ? e.message : 'Rückgängig fehlgeschlagen.');
     }
   };
-  const [filterStatus, setFilterStatus] = useState('');
-  const [filterHerkunft, setFilterHerkunft] = useState('');
-  const [bearbeitenId, setBearbeitenId] = useState<string | null>(null);
-  const [was, setWas] = useState('');
 
   const bearbeiten = bearbeitenId ? needs.find((n) => n.id === bearbeitenId) ?? null : null;
 
@@ -92,11 +103,6 @@ export function BedarfeTab({
     catch (e) { onFehler(e instanceof Error ? e.message : 'Aktion fehlgeschlagen.'); }
   };
 
-  const sichtbar = needs.filter((n) =>
-    (!filterStatus || n.status === filterStatus) && (!filterHerkunft || n.source === filterHerkunft));
-
-  const organisiert = needs.filter((n) => n.status !== 'offen').length;
-
   const schnellAnlegen = () => {
     if (!was.trim()) return;
     lauf(async () => {
@@ -105,57 +111,145 @@ export function BedarfeTab({
     });
   };
 
+  const ohnePerson = needs.filter((n) => !n.buyer_id).length;
+  const meine = needs.filter((n) => n.buyer_id === rechte.userId).length;
+
+  const sichtbar = needs.filter((n) =>
+    (!filterStatus || n.status === filterStatus)
+    && (!filterHerkunft || n.source === filterHerkunft)
+    && (filterPerson === '' || (filterPerson === 'ohne' ? !n.buyer_id : n.buyer_id === rechte.userId)));
+
+  const gruppen = useMemo(() => {
+    const map = new Map<string, { key: string; titel: string; rows: NeedRow[] }>();
+    for (const n of sichtbar) {
+      const key = gruppierung === 'bereich' ? (n.area_id ?? '__ohne') : (n.source ?? '__ohne');
+      const titel = gruppierung === 'bereich'
+        ? (areas.find((a) => a.id === n.area_id)?.name ?? 'Ohne Bereich')
+        : (n.source ? HERKUNFT_LABEL[n.source] ?? n.source : 'Ohne Herkunft');
+      if (!map.has(key)) map.set(key, { key, titel, rows: [] });
+      map.get(key)!.rows.push(n);
+    }
+    return [...map.values()].sort((a, b) =>
+      (a.key === '__ohne' ? 1 : 0) - (b.key === '__ohne' ? 1 : 0) || a.titel.localeCompare(b.titel));
+  }, [sichtbar, gruppierung, areas]);
+
+  const organisiert = needs.filter((n) => n.status !== 'offen').length;
+
+  const toggle = (id: string) => setAuswahl((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const toggleGruppe = (rows: NeedRow[]) => setAuswahl((prev) => {
+    const ids = rows.filter(darfZuweisen).map((r) => r.id);
+    const alle = ids.length > 0 && ids.every((id) => prev.has(id));
+    const next = new Set(prev);
+    ids.forEach((id) => { if (alle) next.delete(id); else next.add(id); });
+    return next;
+  });
+
+  const zuweisen = async (buyerId: string | null, ids: string[]) => {
+    const vorher: Record<string, string | null> = {};
+    ids.forEach((id) => { vorher[id] = needs.find((n) => n.id === id)?.buyer_id ?? null; });
+    try {
+      for (const id of ids) await updateNeed(id, { buyer_id: buyerId });
+      setZuweisungUndo({ ids, vorher });
+      setAuswahl(new Set());
+      onChanged();
+    } catch (e) {
+      onChanged();
+      onFehler(e instanceof Error ? e.message : 'Zuweisung nicht gespeichert.');
+    }
+  };
+
+  const zuweisungRueckgaengig = async () => {
+    if (!zuweisungUndo) return;
+    try {
+      for (const id of zuweisungUndo.ids) await updateNeed(id, { buyer_id: zuweisungUndo.vorher[id] ?? null });
+      setZuweisungUndo(null);
+      onChanged();
+    } catch (e) {
+      onChanged();
+      onFehler(e instanceof Error ? e.message : 'Rückgängig nicht gespeichert.');
+    }
+  };
+
   return (
-    <div data-ev-id="ev_8edb35e6a9" className="flex flex-col gap-3">
+    <div data-ev-id="ev_23beb2a628" className="flex flex-col gap-3">
       {rechte.darfBearbeiten(event) ? (
-        <div data-ev-id="ev_ba4cc25945" className="flex gap-2">
-          <input data-ev-id="ev_90a38944ac"
+        <div data-ev-id="ev_712f7f2a75" className="flex gap-2">
+          <input data-ev-id="ev_f83f1aca23"
             className={inputClass}
             placeholder="Was wird benötigt?"
             value={was}
             onChange={(e) => setWas(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') schnellAnlegen(); }}
           />
-          <Btn onClick={schnellAnlegen} disabled={!was.trim()}>Anlegen</Btn>
-          {darfImportieren ? <Btn variant="ghost" onClick={() => setImportOffen(true)}>Importieren</Btn> : null}
+          <Btn onClick={schnellAnlegen} disabled={!was.trim()} className="whitespace-nowrap">Anlegen</Btn>
+          {darfImportieren ? <Btn variant="ghost" onClick={() => setImportOffen(true)} className="whitespace-nowrap">Importieren</Btn> : null}
         </div>
       ) : darfImportieren ? (
-        <div data-ev-id="ev_ba4cc25945b" className="flex justify-end">
+        <div data-ev-id="ev_b528d0406f" className="flex justify-end">
           <Btn variant="ghost" onClick={() => setImportOffen(true)}>Importieren</Btn>
         </div>
       ) : null}
 
       {undo ? (
-        <div data-ev-id="ev_bt_undo" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm">
-          <span data-ev-id="ev_bt_undo_t">
+        <div data-ev-id="ev_5abed71537" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm">
+          <span data-ev-id="ev_c5f7bf51d2">
             {undo.insertedIds.length} Einträge angelegt{undo.updates.length > 0 ? `, ${undo.updates.length} Mengen geändert` : ''}.
           </span>
           <TextBtn onClick={() => void rueckgaengig()}>Rückgängig</TextBtn>
         </div>
       ) : null}
 
-      {darfExportieren ? (
-        <div data-ev-id="ev_bt_export" className="flex flex-wrap gap-2">
-          <TextBtn onClick={alsExcel}>Als Excel</TextBtn>
-          <TextBtn onClick={() => setDruckWahl(true)}>Einkaufsliste drucken</TextBtn>
-          <TextBtn onClick={leereVorlage}>Leere Vorlage</TextBtn>
-          {exportBusy ? <span data-ev-id="ev_bt_export_busy" className="text-xs text-muted-foreground">Erstelle Datei…</span> : null}
+      {zuweisungUndo ? (
+        <div data-ev-id="ev_5b2fa0872a" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm">
+          <span data-ev-id="ev_b712e6e113">{zuweisungUndo.ids.length} {zuweisungUndo.ids.length === 1 ? 'Eintrag' : 'Einträge'} zugewiesen.</span>
+          <TextBtn onClick={() => void zuweisungRueckgaengig()}>Rückgängig</TextBtn>
         </div>
       ) : null}
 
-      <p data-ev-id="ev_0be8cd61e5" className="text-sm text-muted-foreground">
-        {organisiert} von {needs.length} organisiert
-      </p>
+      {darfExportieren ? (
+        <div data-ev-id="ev_afe3c569a8" className="flex flex-wrap gap-2">
+          <TextBtn onClick={alsExcel}>Als Excel</TextBtn>
+          <TextBtn onClick={() => setDruckWahl(true)}>Einkaufsliste drucken</TextBtn>
+          <TextBtn onClick={leereVorlage}>Leere Vorlage</TextBtn>
+          {exportBusy ? <span data-ev-id="ev_b0da41e757" className="text-xs text-muted-foreground">Erstelle Datei…</span> : null}
+        </div>
+      ) : null}
 
-      <div data-ev-id="ev_308212a54a" className="flex flex-wrap gap-2">
-        <select data-ev-id="ev_8b59cd5b58" className={`${inputClass} max-w-44`} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-          <option data-ev-id="ev_542e017464" value="">Alle Status</option>
-          {STATUS_KEYS.map((s) => <option data-ev-id="ev_930be282a1" key={s} value={s}>{BEDARF_STATUS_LABEL[s]}</option>)}
+      <p data-ev-id="ev_9fc3458a8b" className="text-sm text-muted-foreground">{organisiert} von {needs.length} organisiert</p>
+
+      <div data-ev-id="ev_c660c1dfb4" className="flex flex-wrap gap-2">
+        <select data-ev-id="ev_065d8c101a" className={`${inputClass} max-w-44`} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+          <option data-ev-id="ev_506840c235" value="">Alle Status</option>
+          {STATUS_KEYS.map((s) => <option data-ev-id="ev_d402b56ce5" key={s} value={s}>{BEDARF_STATUS_LABEL[s]}</option>)}
         </select>
-        <select data-ev-id="ev_8987ce6582" className={`${inputClass} max-w-44`} value={filterHerkunft} onChange={(e) => setFilterHerkunft(e.target.value)}>
-          <option data-ev-id="ev_a8007bb1ec" value="">Alle Herkünfte</option>
-          {HERKUNFT_KEYS.map((s) => <option data-ev-id="ev_36d31ced2e" key={s} value={s}>{HERKUNFT_LABEL[s]}</option>)}
+        <select data-ev-id="ev_df8d8276a3" className={`${inputClass} max-w-44`} value={filterHerkunft} onChange={(e) => setFilterHerkunft(e.target.value)}>
+          <option data-ev-id="ev_66b2413a01" value="">Alle Herkünfte</option>
+          {HERKUNFT_KEYS.map((s) => <option data-ev-id="ev_3f5ca247f4" key={s} value={s}>{HERKUNFT_LABEL[s]}</option>)}
         </select>
+        <select data-ev-id="ev_839441643b" className={`${inputClass} max-w-44`} value={gruppierung} onChange={(e) => setGruppierung(e.target.value as 'bereich' | 'herkunft')}>
+          <option data-ev-id="ev_e4cd88cef1" value="bereich">Gruppieren: Bereich</option>
+          <option data-ev-id="ev_6398ba7792" value="herkunft">Gruppieren: Herkunft</option>
+        </select>
+      </div>
+
+      <div data-ev-id="ev_6315fc2b73" className="flex flex-wrap gap-2">
+        <button data-ev-id="ev_7d4a4d1c1d" type="button" onClick={() => setFilterPerson(filterPerson === 'ohne' ? '' : 'ohne')} aria-pressed={filterPerson === 'ohne'}
+          className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-medium transition ${
+            filterPerson === 'ohne' ? 'border-primary bg-primary/10 text-foreground' : 'border-border bg-card hover:bg-muted'
+          }`}>
+          Ohne Person ({ohnePerson})
+        </button>
+        <button data-ev-id="ev_b99800e278" type="button" onClick={() => setFilterPerson(filterPerson === 'meine' ? '' : 'meine')} aria-pressed={filterPerson === 'meine'}
+          className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-medium transition ${
+            filterPerson === 'meine' ? 'border-primary bg-primary/10 text-foreground' : 'border-border bg-card hover:bg-muted'
+          }`}>
+          Meine ({meine})
+        </button>
       </div>
 
       {sichtbar.length === 0 ? (
@@ -163,45 +257,97 @@ export function BedarfeTab({
           Keine Bedarfe in dieser Auswahl.
         </Card>
       ) : (
-        <div data-ev-id="ev_af187d1b3b" className="flex flex-col gap-2">
-          {sichtbar.map((n) => {
-            const darf = rechte.darfBereich(event, n.area_id, areas) || n.buyer_id === rechte.userId;
+        <div data-ev-id="ev_1ead5d465a" className={`flex flex-col gap-4 ${auswahl.size > 0 ? 'pb-24' : ''}`}>
+          {gruppen.map((g) => {
+            const waehlbar = g.rows.filter(darfZuweisen);
+            const alleGewaehlt = waehlbar.length > 0 && waehlbar.every((r) => auswahl.has(r.id));
             return (
-              <div data-ev-id="ev_08df225e72" key={n.id} className="flex items-stretch gap-1 rounded-xl border border-border bg-card px-2 py-1">
-                <button data-ev-id="ev_e6f65f2d82" type="button" onClick={() => setBearbeitenId(n.id)}
-                  className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 rounded-lg px-1 py-1 text-left hover:bg-muted">
-                  <span data-ev-id="ev_ae140f4b0d" className="text-sm font-medium text-pretty">{n.what}</span>
-                  <span data-ev-id="ev_cd6efa4644" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {n.quantity != null ? <span data-ev-id="ev_8b05fd19ee">{formatZahl(n.quantity)} {n.unit ?? ''}</span> : null}
-                    {n.source ? <span data-ev-id="ev_225b32fb49">{HERKUNFT_LABEL[n.source]}</span> : null}
-                    {n.buyer_id ? <span data-ev-id="ev_d6035e4664">besorgt: {profileName(n.buyer_id)}</span> : null}
-                    {n.due_date ? <span data-ev-id="ev_e2c1b93288">bis {formatDatumKurz(n.due_date)}</span> : null}
-                    {n.notes && n.notes.toLowerCase().includes('richtwert') ? <Badge tone="warn">Richtwert</Badge> : null}
-                  </span>
-                </button>
-                {darf ? (
-                  <button data-ev-id="ev_4d35080353"
-                    type="button"
-                    aria-label={`Status ändern, aktuell ${BEDARF_STATUS_LABEL[n.status] ?? n.status}`}
-                    onClick={() => lauf(() => updateNeed(n.id, { status: naechsterBedarfStatus(n.source, n.status) }))}
-                    className="flex min-h-11 shrink-0 items-center justify-center rounded-lg px-2 hover:bg-muted"
-                  >
-                    <Badge tone={n.status === 'offen' ? 'neutral' : n.status === 'zurueckgegeben' ? 'ok' : 'info'}>
-                      {BEDARF_STATUS_LABEL[n.status] ?? n.status}
-                    </Badge>
-                  </button>
-                ) : (
-                  <span data-ev-id="ev_79609084fc" className="flex min-h-11 shrink-0 items-center justify-center px-2">
-                    <Badge tone={n.status === 'offen' ? 'neutral' : n.status === 'zurueckgegeben' ? 'ok' : 'info'}>
-                      {BEDARF_STATUS_LABEL[n.status] ?? n.status}
-                    </Badge>
-                  </span>
-                )}
+              <div data-ev-id="ev_f21ee140e9" key={g.key} className="flex flex-col gap-2">
+                <div data-ev-id="ev_1454e15a04" className="flex items-center justify-between gap-2">
+                  <h3 data-ev-id="ev_47bd38f2c7" className="text-sm font-semibold text-balance">{g.titel} <span data-ev-id="ev_7378d07b6f" className="font-normal text-muted-foreground">({g.rows.length})</span></h3>
+                  {waehlbar.length > 0 ? (
+                    <label data-ev-id="ev_16f19d2bb4" className="flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap text-xs text-muted-foreground">
+                      <input data-ev-id="ev_703896b3e8" type="checkbox" className="h-5 w-5 accent-primary" checked={alleGewaehlt} onChange={() => toggleGruppe(g.rows)} />
+                      Alle in dieser Gruppe
+                    </label>
+                  ) : null}
+                </div>
+                {g.rows.map((n) => {
+                  const name = n.buyer_id ? druckName(profileName(n.buyer_id)) : '';
+                  const zuweisenDarf = darfZuweisen(n);
+                  return (
+                    <div data-ev-id="ev_1ebe8287e1" key={n.id} className="flex items-stretch gap-1 rounded-xl border border-border bg-card px-2 py-1">
+                      {zuweisenDarf ? (
+                        <label data-ev-id="ev_c199583341" className="flex min-h-11 min-w-9 shrink-0 cursor-pointer items-center justify-center">
+                          <input data-ev-id="ev_c0406496b8" type="checkbox" className="h-5 w-5 accent-primary" checked={auswahl.has(n.id)}
+                            onChange={() => toggle(n.id)} aria-label={`${n.what} auswählen`} />
+                        </label>
+                      ) : null}
+                      <button data-ev-id="ev_8448973a9f" type="button" onClick={() => setBearbeitenId(n.id)}
+                        className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 rounded-lg px-1 py-1 text-left hover:bg-muted">
+                        <span data-ev-id="ev_2709d2628a" className="text-sm font-medium text-pretty">{n.what}</span>
+                        <span data-ev-id="ev_71fdbd4e5e" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          {n.quantity != null ? (
+                            <span data-ev-id="ev_5218ba60df">{istRichtwert(n) ? 'ca. ' : ''}{formatZahl(n.quantity)} {n.unit ?? ''}</span>
+                          ) : null}
+                          {n.source ? <span data-ev-id="ev_f96a201e29">{HERKUNFT_LABEL[n.source]}</span> : null}
+                          {n.due_date ? <span data-ev-id="ev_09ee860f8d">bis {formatDatumKurz(n.due_date)}</span> : null}
+                        </span>
+                      </button>
+                      {n.buyer_id ? (
+                        zuweisenDarf ? (
+                          <button data-ev-id="ev_30a9d2c37c" type="button" onClick={() => setPersonZiel([n.id])}
+                            className="flex min-h-11 max-w-36 shrink-0 items-center gap-1.5 rounded-lg px-1.5 hover:bg-muted">
+                            <span data-ev-id="ev_9208f2225f" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">{initialen(name)}</span>
+                            <span data-ev-id="ev_232b18141a" className="min-w-0 truncate text-xs">{name}</span>
+                          </button>
+                        ) : (
+                          <span data-ev-id="ev_ba84a5ac41" className="flex min-h-11 max-w-36 shrink-0 items-center gap-1.5 px-1.5">
+                            <span data-ev-id="ev_be3067cafb" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">{initialen(name)}</span>
+                            <span data-ev-id="ev_06e8079135" className="min-w-0 truncate text-xs">{name}</span>
+                          </span>
+                        )
+                      ) : zuweisenDarf ? (
+                        <button data-ev-id="ev_476860f3ea" type="button" onClick={() => setPersonZiel([n.id])}
+                          className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border border-border px-2 text-xs font-medium hover:bg-muted">
+                          Wer besorgt es?
+                        </button>
+                      ) : null}
+                      {darfStatus(n) ? (
+                        <button data-ev-id="ev_be2e0a7fc3" type="button"
+                          aria-label={`Status ändern, aktuell ${BEDARF_STATUS_LABEL[n.status] ?? n.status}`}
+                          onClick={() => lauf(() => updateNeed(n.id, { status: naechsterBedarfStatus(n.source, n.status) }))}
+                          className="flex min-h-11 shrink-0 items-center justify-center rounded-lg px-2 hover:bg-muted">
+                          <Badge tone={n.status === 'offen' ? 'neutral' : n.status === 'zurueckgegeben' ? 'ok' : 'info'}>
+                            {BEDARF_STATUS_LABEL[n.status] ?? n.status}
+                          </Badge>
+                        </button>
+                      ) : (
+                        <span data-ev-id="ev_f80475f2f0" className="flex min-h-11 shrink-0 items-center justify-center px-2">
+                          <Badge tone={n.status === 'offen' ? 'neutral' : n.status === 'zurueckgegeben' ? 'ok' : 'info'}>
+                            {BEDARF_STATUS_LABEL[n.status] ?? n.status}
+                          </Badge>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             );
           })}
         </div>
       )}
+
+      {auswahl.size > 0 ? (
+        <div data-ev-id="ev_44dde3ef1a" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg">
+          <div data-ev-id="ev_040dea0bde" className="mx-auto flex max-w-[1400px] items-center gap-2">
+            <Btn className="flex-1 whitespace-nowrap" onClick={() => setPersonZiel([...auswahl])}>
+              {auswahl.size} {auswahl.size === 1 ? 'Eintrag' : 'Einträge'} zuweisen
+            </Btn>
+            <Btn variant="ghost" className="whitespace-nowrap" onClick={() => setAuswahl(new Set())}>Abbrechen</Btn>
+          </div>
+        </div>
+      ) : null}
 
       {importOffen ? (
         <BedarfImport
@@ -214,8 +360,8 @@ export function BedarfeTab({
 
       {druckWahl ? (
         <Sheet open title="Einkaufsliste drucken" onClose={() => setDruckWahl(false)}>
-          <div data-ev-id="ev_bt_druckwahl" className="flex flex-col gap-2">
-            <p data-ev-id="ev_bt_druckwahl_t" className="text-sm text-muted-foreground">Gruppieren nach:</p>
+          <div data-ev-id="ev_d94b94e692" className="flex flex-col gap-2">
+            <p data-ev-id="ev_641b747ad0" className="text-sm text-muted-foreground">Gruppieren nach:</p>
             {([['bereich', 'Bereich'], ['besorger', 'Besorger'], ['lieferant', 'Lieferant']] as const).map(([k, l]) => (
               <Btn key={k} variant="ghost" onClick={() => {
                 setDruckWahl(false);
@@ -233,177 +379,21 @@ export function BedarfeTab({
           onClose={() => setBearbeitenId(null)} onChanged={onChanged} onFehler={onFehler}
         />
       ) : null}
-    </div>
-  );
-}
-
-function BedarfSheet({
-  need, event, areas, profiles, rechte, onClose, onChanged, onFehler,
-}: {
-  need: NeedRow; event: EventRow; areas: AreaRow[]; profiles: ProfileLite[]; rechte: Rechte;
-  onClose: () => void; onChanged: () => void; onFehler: (m: string) => void;
-}) {
-  const [f, setF] = useState({
-    what: need.what, quantity: need.quantity != null ? String(need.quantity) : '', unit: need.unit ?? '',
-    source: need.source ?? '', supplier: need.supplier ?? '', storage_location: need.storage_location ?? '',
-    buyer_id: need.buyer_id ?? '', due_date: need.due_date ?? '', notes: need.notes ?? '',
-    status: need.status, area_id: need.area_id ?? '',
-  });
-  const [busy, setBusy] = useState(false);
-  const [loeschenFrage, setLoeschenFrage] = useState(false);
-  const [personOffen, setPersonOffen] = useState(false);
-  const voll = rechte.darfBereich(event, need.area_id, areas);
-  const nurStatus = !voll && need.buyer_id === rechte.userId;
-  const statusKeys = needStatusKeys(f.source);
-
-  const dirty = f.what !== need.what
-    || f.quantity !== (need.quantity != null ? String(need.quantity) : '')
-    || f.unit !== (need.unit ?? '')
-    || f.source !== (need.source ?? '')
-    || f.supplier !== (need.supplier ?? '')
-    || f.storage_location !== (need.storage_location ?? '')
-    || f.buyer_id !== (need.buyer_id ?? '')
-    || f.due_date !== (need.due_date ?? '')
-    || f.notes !== (need.notes ?? '')
-    || f.status !== need.status
-    || f.area_id !== (need.area_id ?? '');
-
-  const speichern = async () => {
-    setBusy(true);
-    try {
-      const patch = nurStatus
-        ? { status: f.status, notes: f.notes || null }
-        : {
-          what: f.what.trim(), quantity: f.quantity ? Number(f.quantity) : null, unit: f.unit || null,
-          source: f.source || null, supplier: f.supplier || null, storage_location: f.storage_location || null,
-          buyer_id: f.buyer_id || null, due_date: f.due_date || null, notes: f.notes || null,
-          status: f.status, area_id: f.area_id || null,
-        };
-      await updateNeed(need.id, patch);
-      onChanged();
-      onClose();
-    } catch (e) {
-      onFehler(e instanceof Error ? e.message : 'Nicht gespeichert.');
-    } finally { setBusy(false); }
-  };
-
-  return (
-    <>
-      <Sheet
-        open
-        title="Bedarf"
-        dirty={dirty}
-        onClose={onClose}
-        footer={
-          <div data-ev-id="ev_3eb78248c0" className="flex justify-end gap-2">
-            <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
-            <Btn onClick={speichern} disabled={busy || !f.what.trim()}>Speichern</Btn>
-          </div>
-        }
-      >
-        <div data-ev-id="ev_5abed71537" className="flex flex-col gap-3">
-          <Feld label="Was *">
-            <input data-ev-id="ev_c78d741d4d" className={inputClass} value={f.what} disabled={nurStatus}
-              onChange={(e) => setF({ ...f, what: e.target.value })} />
-          </Feld>
-          <div data-ev-id="ev_ecfdb4302f" className="grid gap-3 sm:grid-cols-2">
-            <Feld label="Menge">
-              <input data-ev-id="ev_81227f3638" type="number" step="any" className={inputClass} value={f.quantity} disabled={nurStatus}
-                onChange={(e) => setF({ ...f, quantity: e.target.value })} />
-            </Feld>
-            <Feld label="Einheit">
-              <input data-ev-id="ev_4586ed50d5" className={inputClass} value={f.unit} disabled={nurStatus}
-                onChange={(e) => setF({ ...f, unit: e.target.value })} />
-            </Feld>
-          </div>
-          <div data-ev-id="ev_6904d9acf5" className="grid gap-3 sm:grid-cols-2">
-            <Feld label="Herkunft">
-              <select data-ev-id="ev_456e8406b7" className={inputClass} value={f.source} disabled={nurStatus}
-                onChange={(e) => setF({ ...f, source: e.target.value })}>
-                <option data-ev-id="ev_af540b43a2" value="">– offen –</option>
-                {HERKUNFT_KEYS.map((s) => <option data-ev-id="ev_5cd8e51a2e" key={s} value={s}>{HERKUNFT_LABEL[s]}</option>)}
-              </select>
-            </Feld>
-            <Feld label="Status">
-              <select data-ev-id="ev_3e6904977b" className={inputClass} value={f.status}
-                onChange={(e) => setF({ ...f, status: e.target.value })}>
-                {statusKeys.map((s) => <option data-ev-id="ev_fff9cfd28e" key={s} value={s}>{BEDARF_STATUS_LABEL[s]}</option>)}
-              </select>
-            </Feld>
-          </div>
-          <div data-ev-id="ev_2db345570b" className="grid gap-3 sm:grid-cols-2">
-            <Feld label="Von wem">
-              <input data-ev-id="ev_8646e1cb92" className={inputClass} value={f.supplier} disabled={nurStatus}
-                onChange={(e) => setF({ ...f, supplier: e.target.value })} />
-            </Feld>
-            <Feld label="Lagerort">
-              <input data-ev-id="ev_a26091a774" className={inputClass} value={f.storage_location} disabled={nurStatus}
-                onChange={(e) => setF({ ...f, storage_location: e.target.value })} />
-            </Feld>
-          </div>
-          <div data-ev-id="ev_41c3608067" className="grid gap-3 sm:grid-cols-2">
-            <Feld label="Wer besorgt es">
-              <button data-ev-id="ev_bt_buyer" type="button" disabled={nurStatus}
-                onClick={() => setPersonOffen(true)}
-                className={`${inputClass} flex items-center justify-between gap-2 text-left disabled:opacity-60`}>
-                <span data-ev-id="ev_bt_buyer_t" className="min-w-0 truncate">
-                  {f.buyer_id ? (profiles.find((p) => p.id === f.buyer_id)?.full_name ?? 'Unbekannte Person') : '– niemand –'}
-                </span>
-              </button>
-            </Feld>
-            <Feld label="Bis wann">
-              <input data-ev-id="ev_3d5c7ebcc7" type="date" className={inputClass} value={f.due_date} disabled={nurStatus}
-                onChange={(e) => setF({ ...f, due_date: e.target.value })} />
-            </Feld>
-          </div>
-          {voll ? (
-            <Feld label="Bereich">
-              <select data-ev-id="ev_ef0a27dedb" className={inputClass} value={f.area_id}
-                onChange={(e) => setF({ ...f, area_id: e.target.value })}>
-                <option data-ev-id="ev_5b368e9285" value="">– kein Bereich –</option>
-                {areas.map((a) => <option data-ev-id="ev_b112cc4038" key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            </Feld>
-          ) : null}
-          <Feld label="Bemerkung">
-            <textarea data-ev-id="ev_9af1d1ae41" className={`${inputClass} min-h-20 py-2`} value={f.notes}
-              onChange={(e) => setF({ ...f, notes: e.target.value })} />
-          </Feld>
-          {voll ? (
-            <div data-ev-id="ev_7342764bb7" className="flex justify-start">
-              <TextBtn tone="danger" onClick={() => setLoeschenFrage(true)}>Bedarf löschen</TextBtn>
-            </div>
-          ) : null}
-        </div>
-      </Sheet>
-
-      <Bestaetigung
-        open={loeschenFrage}
-        title="Bedarf löschen?"
-        text={`„${need.what}“ wird gelöscht.`}
-        confirmLabel="Löschen"
-        cancelLabel="Zurück"
-        variant="danger"
-        onCancel={() => setLoeschenFrage(false)}
-        onConfirm={() => {
-          setLoeschenFrage(false);
-          setBusy(true);
-          deleteNeed(need.id).then(() => { onChanged(); onClose(); })
-            .catch((e) => onFehler(e instanceof Error ? e.message : 'Löschen fehlgeschlagen.'))
-            .finally(() => setBusy(false));
-        }}
-      />
 
       <PersonenAuswahl
-        open={personOffen}
+        open={personZiel !== null}
         title="Wer besorgt es?"
         mode="single"
-        profiles={profiles}
-        value={f.buyer_id ? [f.buyer_id] : []}
+        profiles={freigegeben}
+        value={personZiel && personZiel.length === 1 ? [needs.find((n) => n.id === personZiel[0])?.buyer_id ?? ''] : []}
         allowNone
-        onClose={() => setPersonOffen(false)}
-        onConfirm={(ids) => { setPersonOffen(false); setF({ ...f, buyer_id: ids[0] ?? '' }); }}
+        onClose={() => setPersonZiel(null)}
+        onConfirm={(ids) => {
+          const ziel = personZiel ?? [];
+          setPersonZiel(null);
+          if (ziel.length > 0) void zuweisen(ids[0] ?? null, ziel);
+        }}
       />
-    </>
+    </div>
   );
 }

@@ -253,7 +253,7 @@ export function DruckAnsicht({
                         <span data-ev-id="ev_dr_check" className="inline-block h-[3.2mm] w-[3.2mm] border border-black align-middle" />
                       </td>
                       <td data-ev-id="ev_dr_td_titel" className="px-[2mm] py-[1.5mm]">{n.what}</td>
-                      <td data-ev-id="ev_dr_td_menge" className="px-[2mm] py-[1.5mm]">{n.quantity != null ? formatZahl(n.quantity) : '–'}</td>
+                      <td data-ev-id="ev_dr_td_menge" className="px-[2mm] py-[1.5mm]">{n.quantity != null ? `${(n.notes ?? '').toLowerCase().includes('richtwert') ? 'ca. ' : ''}${formatZahl(n.quantity)}` : '–'}</td>
                       <td data-ev-id="ev_dr_td_einheit" className="px-[2mm] py-[1.5mm]">{n.unit ?? '–'}</td>
                       <td data-ev-id="ev_dr_td_von" className="px-[2mm] py-[1.5mm]">{n.supplier || '–'}</td>
                       <td data-ev-id="ev_dr_td_lager" className="px-[2mm] py-[1.5mm]">{n.storage_location || '–'}</td>

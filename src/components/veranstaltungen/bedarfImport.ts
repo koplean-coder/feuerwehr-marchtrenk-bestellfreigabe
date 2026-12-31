@@ -309,7 +309,7 @@ export function exportZeilen(
 ): (string | number)[][] {
   return needs.map((n) => [
     sichererText(n.what),
-    n.quantity ?? '',
+    n.quantity != null ? `${(n.notes ?? '').toLowerCase().includes('richtwert') ? 'ca. ' : ''}${n.quantity}` : '',
     sichererText(n.unit),
     sichererText(herkunftLabel(n.source)),
     sichererText(n.supplier),

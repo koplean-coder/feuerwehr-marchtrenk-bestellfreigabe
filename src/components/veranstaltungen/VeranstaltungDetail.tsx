@@ -129,6 +129,8 @@ export function VeranstaltungDetail({ id }: { id: string }) {
   const darfVerwalten = rechte.darfVerwalten(event);
   const darfBearbeiten = rechte.darfBearbeiten(event);
   const abgeschlossen = event.status === 'abgeschlossen';
+  const mehrAnzahl = (darfBearbeiten ? 1 : 0) + (darfVerwalten ? 2 : 0) + (rechte.isAdmin ? 1 : 0)
+    + (rechte.isAdminOderKdt ? 1 : 0) + (rechte.istAnleger ? 1 : 0);
   const aufgabe = aufgabeId ? tasks.find((t) => t.id === aufgabeId) ?? null : null;
   const bereich = bereichId ? areas.find((a) => a.id === bereichId) ?? null : null;
 
@@ -335,7 +337,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
 
   return (
     <div data-ev-id="ev_14f373c0cb" className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 overflow-x-hidden pb-24">
-      <DetailKopf event={event} prozent={prozent} onWerMachtWas={() => setWerMachtWasOffen(true)} onMehr={() => setMehrOffen(true)} />
+      <DetailKopf event={event} prozent={prozent} onWerMachtWas={() => setWerMachtWasOffen(true)} onMehr={() => setMehrOffen(true)} zeigeMehr={mehrAnzahl > 0} />
 
       <div data-ev-id="ev_92fb55a48c" className="grid grid-cols-3 gap-2">
         {kpi.map((k) => (
