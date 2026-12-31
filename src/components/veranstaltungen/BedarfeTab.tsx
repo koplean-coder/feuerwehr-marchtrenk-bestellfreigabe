@@ -33,6 +33,7 @@ export function BedarfeTab({
   const [filterHerkunft, setFilterHerkunft] = useState('');
   const [filterPerson, setFilterPerson] = useState<'' | 'ohne' | 'meine'>('');
   const [gruppierung, setGruppierung] = useState<'bereich' | 'herkunft'>('bereich');
+  const [filterOffen, setFilterOffen] = useState(false);
   const [bearbeitenId, setBearbeitenId] = useState<string | null>(null);
   const [was, setWas] = useState('');
   const [auswahl, setAuswahl] = useState<Set<string>>(new Set());
@@ -136,6 +137,7 @@ export function BedarfeTab({
   }, [sichtbar, gruppierung, areas]);
 
   const organisiert = needs.filter((n) => n.status !== 'offen').length;
+  const filterAktiv = (filterStatus ? 1 : 0) + (filterHerkunft ? 1 : 0) + (gruppierung !== 'bereich' ? 1 : 0);
 
   const toggle = (id: string) => setAuswahl((prev) => {
     const next = new Set(prev);
@@ -246,7 +248,12 @@ export function BedarfeTab({
 
       <p data-ev-id="ev_9fc3458a8b" className="text-sm text-muted-foreground">{organisiert} von {needs.length} organisiert</p>
 
-      <div data-ev-id="ev_c660c1dfb4" className="flex flex-wrap gap-2">
+      <div data-ev-id="ev_c660c1dfb4" className="flex flex-wrap items-center gap-2">
+        <button data-ev-id="ev_filter_knopf" type="button" onClick={() => setFilterOffen((v) => !v)} aria-expanded={filterOffen}
+          className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-3 text-sm font-medium md:hidden">
+          Filter{filterAktiv > 0 ? ` (${filterAktiv})` : ''}
+        </button>
+        <div data-ev-id="ev_filter_felder" className={`${filterOffen ? 'flex' : 'hidden'} w-full flex-wrap gap-2 md:flex md:w-auto`}>
         <select data-ev-id="ev_065d8c101a" className={`${inputClass} max-w-44`} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
           <option data-ev-id="ev_506840c235" value="">Alle Status</option>
           {STATUS_KEYS.map((s) => <option data-ev-id="ev_d402b56ce5" key={s} value={s}>{BEDARF_STATUS_LABEL[s]}</option>)}
@@ -259,6 +266,7 @@ export function BedarfeTab({
           <option data-ev-id="ev_e4cd88cef1" value="bereich">Gruppieren: Bereich</option>
           <option data-ev-id="ev_6398ba7792" value="herkunft">Gruppieren: Herkunft</option>
         </select>
+        </div>
       </div>
 
       <div data-ev-id="ev_6315fc2b73" className="flex flex-wrap gap-2">
@@ -338,7 +346,7 @@ export function BedarfeTab({
                         </button>
                       ) : darfSelbstUebernehmen(n) ? (
                         <button data-ev-id="ev_besorge_ich" type="button" onClick={() => void selbstUebernehmen(n)}
-                          className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
+                          className="flex min-h-11 shrink-0 items-center self-center whitespace-nowrap rounded-lg border border-destructive bg-card px-3 text-xs font-medium text-destructive hover:bg-destructive/5">
                           Besorge ich
                         </button>
                       ) : null}

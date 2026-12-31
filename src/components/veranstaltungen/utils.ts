@@ -246,8 +246,9 @@ export function baueRechte(opts: {
 /* ---------- Fortschritt ---------- */
 
 export function fortschritt(tasks: TaskRow[]): { erledigt: number; gesamt: number; prozent: number } {
-  const gesamt = tasks.length;
-  const erledigt = tasks.filter((t) => t.status === 'erledigt').length;
+  const haupt = tasks.filter((t) => !t.parent_task_id);
+  const gesamt = haupt.length;
+  const erledigt = haupt.filter((t) => t.status === 'erledigt').length;
   return { erledigt, gesamt, prozent: gesamt === 0 ? 0 : Math.round((erledigt / gesamt) * 100) };
 }
 

@@ -3,19 +3,20 @@ import { AlertTriangle, Check, ChevronDown, ChevronRight, GripVertical, MoreVert
 import { Badge, Bestaetigung, Btn, Card, EingabeDialog, Progress, Sheet, inputClass } from '@/components/veranstaltungen/ui';
 import { BereichSymbol } from '@/components/veranstaltungen/BereichSymbol';
 import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
-import { deleteArea, deleteAreaMember, insertTask, updateArea, updateAreaMember } from '@/hooks/use-veranstaltung';
+import { deleteArea, deleteAreaMember, insertAreaMember, insertTask, updateArea, updateAreaMember } from '@/hooks/use-veranstaltung';
 import {
   fortschritt, formatDatumKurz, gruppiereAufgaben, initialen, istUeberfaellig,
-  type AreaMemberRow, type AreaRow, type EventRow, type HelperRow, type MemberRow, type ProfileLite, type Rechte, type TaskRow,
+  type AreaMemberRow, type AreaRow, type BereichUebersicht, type EventRow, type HelperRow, type MemberRow, type ProfileLite, type Rechte, type TaskRow,
 } from '@/components/veranstaltungen/utils';
 
 type PickerArt = { art: 'responsible' | 'deputy' | 'assignee'; task?: TaskRow };
 
 export function BereichAufgaben({
   event, area, areas, tasks, helpers, members, profiles, rechte, profileName, heute, filter,
-  areaMembers, onOpenTask, onStatus, onChanged, onFehler, onDragStart, onDragEnd, dragTaskId, onAssign, onMove,
+  areaMembers, overview, onOpenTask, onStatus, onChanged, onFehler, onDragStart, onDragEnd, dragTaskId, onAssign, onMove,
 }: {
   event: EventRow; area: AreaRow | null; areas: AreaRow[]; tasks: TaskRow[]; helpers: HelperRow[];
+  overview: BereichUebersicht[];
   members: MemberRow[]; profiles: ProfileLite[]; rechte: Rechte;
   profileName: (id: string | null | undefined) => string;
   heute: string; filter: 'heute' | 'ohne' | null;
@@ -65,8 +66,17 @@ export function BereichAufgaben({
   });
 
   const gruppen = gruppiereAufgaben(gefiltert, heute);
-  const f = fortschritt(bereichTasks);
   const darfBereich = area ? rechte.darfBereich(event, area.id, areas) : rechte.darfBearbeiten(event);
+  const ov = area ? overview.find((o) => o.area_id === area.id) : undefined;
+  const vollerEinblick = !area || (ov ? ov.full_access : darfBereich);
+  const vertraulich = !!area?.confidential && !vollerEinblick;
+  const f = ov && ov.task_count != null && ov.done_count != null
+    ? { erledigt: ov.done_count, gesamt: ov.task_count, prozent: ov.task_count > 0 ? Math.round((ov.done_count / ov.task_count) * 100) : 0 }
+    : fortschritt(topLevel);
+  const meinMember = members.find((m) => m.user_id === rechte.userId);
+  const kannMithelfen = event.status !== 'abgeschlossen'
+    && (meinMember?.status === 'freigegeben' || event.responsible_id === rechte.userId || event.deputy_id === rechte.userId);
+  const meineAnfrage = area ? areaMembers.find((m) => m.area_id === area.id && m.user_id === rechte.userId) : undefined;
   const darfVerwalten = rechte.darfBearbeiten(event);
   const istLeitung = !!area && (area.responsible_id === rechte.userId || area.deputy_id === rechte.userId);
   const darfLeitung = darfVerwalten || istLeitung;
@@ -353,10 +363,44 @@ export function BereichAufgaben({
         </div>
       ) : null}
 
-      <Progress value={f.prozent} />
-      <p data-ev-id="ev_d642e2786c" className="text-xs text-muted-foreground">{f.erledigt} von {f.gesamt} Aufgaben erledigt</p>
+      {!vertraulich ? (
+        <>
+          <Progress value={f.prozent} />
+          <p data-ev-id="ev_d642e2786c" className="text-xs text-muted-foreground">{f.erledigt} von {f.gesamt} Aufgaben erledigt</p>
+        </>
+      ) : null}
 
-      {darfBereich ? (
+      {!vollerEinblick && !vertraulich ? (
+        <div data-ev-id="ev_fremd_hinweis" className="flex flex-col gap-2">
+          <p data-ev-id="ev_fremd_hinweis_t" className="text-sm text-muted-foreground text-pretty">
+            Die Aufgaben sieht nur das Team dieses Bereichs.
+          </p>
+          {kannMithelfen ? (
+            <div data-ev-id="ev_fremd_hilfe" className="flex flex-wrap items-center gap-2">
+              {!meineAnfrage ? (
+                <Btn size="sm" variant="outline" onClick={() => area && lauf(() => insertAreaMember({ event_id: event.id, area_id: area.id, user_id: rechte.userId as string }))}>
+                  Ich helfe mit
+                </Btn>
+              ) : meineAnfrage.status === 'angefragt' ? (
+                <>
+                  <Badge tone="info">Angefragt</Badge>
+                  <Btn size="sm" variant="ghost" onClick={() => lauf(() => deleteAreaMember(meineAnfrage.id))}>Zurückziehen</Btn>
+                </>
+              ) : meineAnfrage.status === 'abgelehnt' ? (
+                <>
+                  <Badge tone="danger">Abgelehnt</Badge>
+                  <Btn size="sm" variant="ghost" onClick={() => area && lauf(async () => {
+                    await deleteAreaMember(meineAnfrage.id);
+                    await insertAreaMember({ event_id: event.id, area_id: area.id, user_id: rechte.userId as string });
+                  })}>Erneut anfragen</Btn>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {darfBereich && vollerEinblick ? (
         <div data-ev-id="ev_1cbd9f1513" className="flex flex-col gap-2">
           <div data-ev-id="ev_1cbd9f1513r" className="flex items-start gap-2">
             <textarea data-ev-id="ev_519bccf373"
@@ -385,7 +429,7 @@ export function BereichAufgaben({
         </div>
       ) : null}
 
-      {gruppen.length === 0 ? (
+      {!vollerEinblick ? null : gruppen.length === 0 ? (
         <p data-ev-id="ev_6826c4d9be" className="py-6 text-center text-sm text-muted-foreground">
           {filter ? 'Keine Aufgaben für diesen Filter.' : 'Noch keine Aufgaben.'}
         </p>
@@ -405,7 +449,7 @@ export function BereichAufgaben({
         </div>
       )}
 
-      {erledigte.length > 0 ? (
+      {vollerEinblick && erledigte.length > 0 ? (
         <div data-ev-id="ev_ad452756aa" className="flex flex-col gap-1">
           <button data-ev-id="ev_f46ca70b82" type="button" onClick={() => setErledigtOffen((v) => !v)}
             className="flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground">

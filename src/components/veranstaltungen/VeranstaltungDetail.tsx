@@ -62,6 +62,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
   const [mobilBereich, setMobilBereich] = useState(false);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const startGesetzt = useRef(false);
+  const bereichStart = useRef(false);
 
   const meineId = rechte.userId;
   const heute = todayVienna();
@@ -84,9 +85,20 @@ export function VeranstaltungDetail({ id }: { id: string }) {
 
   useEffect(() => {
     if (!daten) return;
+    const ovVon = (aid: string) => daten.overview.find((o) => o.area_id === aid);
+    const eigene = daten.areas.filter((a) => ovVon(a.id)?.full_access
+      ?? (a.responsible_id === meineId || a.deputy_id === meineId));
+    if (!bereichStart.current) {
+      if (tab !== 'bereiche') return;
+      bereichStart.current = true;
+      const gemerkt = bereichId ? daten.areas.find((a) => a.id === bereichId) : null;
+      if (gemerkt && eigene.some((a) => a.id === gemerkt.id)) return;
+      setBereichId((eigene[0] ?? daten.areas[0])?.id ?? null);
+      return;
+    }
     if (bereichId && daten.areas.some((a) => a.id === bereichId)) return;
-    setBereichId(daten.areas[0]?.id ?? null);
-  }, [daten, bereichId]);
+    setBereichId((eigene[0] ?? daten.areas[0])?.id ?? null);
+  }, [daten, bereichId, tab, meineId]);
 
   useEffect(() => {
     if (!bereichId) return;
@@ -426,7 +438,7 @@ export function VeranstaltungDetail({ id }: { id: string }) {
                   </button>
                 ) : null}
                 <BereichAufgaben
-                  event={event} area={bereich} areas={areas} tasks={tasks} helpers={helpers}
+                  event={event} area={bereich} areas={areas} tasks={tasks} helpers={helpers} overview={overview}
                   members={members} profiles={profiles} rechte={rechte} profileName={profileName}
                   heute={heute} filter={filter} areaMembers={areaMembers}
                   onOpenTask={(tid) => setAufgabeId(tid)} onStatus={statusSetzen}
