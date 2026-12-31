@@ -5526,6 +5526,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      ist_erweitertes_kommando: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       ist_freigaben_viewer: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -5536,6 +5540,10 @@ export type Database = {
       }
       ist_kdt_stv_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       ist_kommandant_oder_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      ist_kommando_stimmberechtigt: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
