@@ -20,6 +20,7 @@ import { WerMachtWas, type DruckOptionen } from '@/components/veranstaltungen/We
 import { DruckAnsicht } from '@/components/veranstaltungen/DruckAnsicht';
 import { MeineAufgabenTab } from '@/components/veranstaltungen/MeineAufgabenTab';
 import { BedarfeTab } from '@/components/veranstaltungen/BedarfeTab';
+import { bereichFuerBedarf } from '@/components/veranstaltungen/bedarfBereich';
 import { PersonenTab } from '@/components/veranstaltungen/PersonenTab';
 import { VerlaufTab } from '@/components/veranstaltungen/VerlaufTab';
 import { ErinnerungenTest } from '@/components/veranstaltungen/ErinnerungenTest';
@@ -297,9 +298,12 @@ export function VeranstaltungDetail({ id }: { id: string }) {
         });
         if (e3) throw new Error(e3.message);
       }
+      const neueBereiche = areas.map((a) => ({ id: map.get(a.id)!, name: a.name }));
       for (const n of needs) {
+        const kopierterBereich = n.area_id ? map.get(n.area_id) ?? null : null;
         const { error: e4 } = await supabase.from('event_need_items').insert({
-          event_id: neu.id, what: n.what, quantity: n.quantity, unit: n.unit, source: n.source,
+          event_id: neu.id, area_id: kopierterBereich ?? bereichFuerBedarf(n.what, neueBereiche),
+          what: n.what, quantity: n.quantity, unit: n.unit, source: n.source,
           notes: n.notes, sort_order: n.sort_order, created_by: meineId,
         });
         if (e4) throw new Error(e4.message);

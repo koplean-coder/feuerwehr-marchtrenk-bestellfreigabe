@@ -37,7 +37,7 @@ export function BedarfeTab({
   const [was, setWas] = useState('');
   const [auswahl, setAuswahl] = useState<Set<string>>(new Set());
   const [personZiel, setPersonZiel] = useState<string[] | null>(null);
-  const [zuweisungUndo, setZuweisungUndo] = useState<{ ids: string[]; vorher: Record<string, string | null> } | null>(null);
+  const [zuweisungUndo, setZuweisungUndo] = useState<{ ids: string[]; vorher: Record<string, string | null>; text: string } | null>(null);
 
   const abgeschlossen = event.status === 'abgeschlossen';
   const darfAlles = rechte.darfBearbeiten(event);
@@ -47,6 +47,8 @@ export function BedarfeTab({
 
   const darfZuweisen = (n: NeedRow) => rechte.darfBereich(event, n.area_id, areas);
   const darfStatus = (n: NeedRow) => !abgeschlossen && (darfZuweisen(n) || n.buyer_id === rechte.userId);
+  const darfSelbstUebernehmen = (n: NeedRow) => !abgeschlossen && !n.buyer_id && !darfZuweisen(n)
+    && rechte.darfSehen(event, members);
 
   const excelSchreiben = async (zeilen: (string | number)[][], name: string) => {
     setExportBusy(true);
@@ -154,12 +156,34 @@ export function BedarfeTab({
     ids.forEach((id) => { vorher[id] = needs.find((n) => n.id === id)?.buyer_id ?? null; });
     try {
       for (const id of ids) await updateNeed(id, { buyer_id: buyerId });
-      setZuweisungUndo({ ids, vorher });
+      setZuweisungUndo({ ids, vorher, text: `${ids.length} ${ids.length === 1 ? 'Eintrag' : 'Einträge'} zugewiesen.` });
       setAuswahl(new Set());
       onChanged();
     } catch (e) {
       onChanged();
       onFehler(e instanceof Error ? e.message : 'Zuweisung nicht gespeichert.');
+    }
+  };
+
+  const selbstUebernehmen = async (n: NeedRow) => {
+    try {
+      await updateNeed(n.id, { buyer_id: rechte.userId });
+      setZuweisungUndo({ ids: [n.id], vorher: { [n.id]: null }, text: `„${n.what}“ übernommen.` });
+      onChanged();
+    } catch {
+      onChanged();
+      onFehler('Der Eintrag wurde inzwischen von jemand anderem übernommen oder ist nicht mehr verfügbar. Die Liste wurde neu geladen.');
+    }
+  };
+
+  const selbstFreigeben = async (n: NeedRow) => {
+    try {
+      await updateNeed(n.id, { buyer_id: null });
+      setZuweisungUndo({ ids: [n.id], vorher: { [n.id]: rechte.userId }, text: `„${n.what}“ freigegeben.` });
+      onChanged();
+    } catch {
+      onChanged();
+      onFehler('Der Eintrag konnte nicht freigegeben werden. Die Liste wurde neu geladen.');
     }
   };
 
@@ -206,7 +230,7 @@ export function BedarfeTab({
 
       {zuweisungUndo ? (
         <div data-ev-id="ev_5b2fa0872a" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm">
-          <span data-ev-id="ev_b712e6e113">{zuweisungUndo.ids.length} {zuweisungUndo.ids.length === 1 ? 'Eintrag' : 'Einträge'} zugewiesen.</span>
+          <span data-ev-id="ev_b712e6e113">{zuweisungUndo.text}</span>
           <TextBtn onClick={() => void zuweisungRueckgaengig()}>Rückgängig</TextBtn>
         </div>
       ) : null}
@@ -312,6 +336,17 @@ export function BedarfeTab({
                           className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border border-border px-2 text-xs font-medium hover:bg-muted">
                           Wer besorgt es?
                         </button>
+                      ) : darfSelbstUebernehmen(n) ? (
+                        <button data-ev-id="ev_besorge_ich" type="button" onClick={() => void selbstUebernehmen(n)}
+                          className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
+                          Besorge ich
+                        </button>
+                      ) : null}
+                      {!zuweisenDarf && n.buyer_id === rechte.userId && !abgeschlossen ? (
+                        <button data-ev-id="ev_doch_nicht" type="button" onClick={() => void selbstFreigeben(n)}
+                          className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border border-border px-2 text-xs font-medium hover:bg-muted">
+                          Doch nicht
+                        </button>
                       ) : null}
                       {darfStatus(n) ? (
                         <button data-ev-id="ev_be2e0a7fc3" type="button"
@@ -340,7 +375,7 @@ export function BedarfeTab({
 
       {auswahl.size > 0 ? (
         <div data-ev-id="ev_44dde3ef1a" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg">
-          <div data-ev-id="ev_040dea0bde" className="mx-auto flex max-w-[1400px] items-center gap-2">
+          <div data-ev-id="ev_040dea0bde" className="mx-auto flex w-full max-w-3xl items-center gap-2 px-14 sm:px-0">
             <Btn className="flex-1 whitespace-nowrap" onClick={() => setPersonZiel([...auswahl])}>
               {auswahl.size} {auswahl.size === 1 ? 'Eintrag' : 'Einträge'} zuweisen
             </Btn>

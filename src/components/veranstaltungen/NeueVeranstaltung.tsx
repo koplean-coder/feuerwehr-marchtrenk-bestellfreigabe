@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Btn, Card, Fehler, Feld, Sheet, inputClass } from '@/components/veranstaltungen/ui';
 import { PersonenAuswahl } from '@/components/veranstaltungen/PersonenAuswahl';
+import { bereichFuerBedarf } from '@/components/veranstaltungen/bedarfBereich';
 import {
   addDaysStr, todayVienna, viennaToIso,
   type ProfileLite, type Rechte, type TemplateAreaRow, type TemplateNeedRow,
@@ -160,10 +161,14 @@ export function NeueVeranstaltung({
       }
 
       const bedarfe = vorlage === 'leer' ? [] : tNeeds.filter((n) => n.template_id === vorlage && selNeeds.includes(n.id));
+      const neueBereiche = templateBereiche
+        .filter((a) => bereichMap.has(a.id))
+        .map((a) => ({ id: bereichMap.get(a.id)!, name: a.name }));
       for (const n of bedarfe) {
         if (vorhandeneBedarfe.has(n.what)) continue;
         await ins(supabase.from('event_need_items').insert({
-          event_id: id, what: n.what, quantity: n.quantity, unit: n.unit, source: n.source,
+          event_id: id, area_id: bereichFuerBedarf(n.what, neueBereiche),
+          what: n.what, quantity: n.quantity, unit: n.unit, source: n.source,
           notes: n.notes, sort_order: n.sort_order, created_by: rechte.userId,
         }).select('id'));
       }
