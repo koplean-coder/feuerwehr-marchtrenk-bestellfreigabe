@@ -122,7 +122,7 @@ export function MegaMenu({
       {/* Mega Menu Panel - Mobile: Fullscreen, Desktop: Centered */}
       <div
         data-ev-id="ev_megamenu_panel"
-        className="fixed inset-0 md:inset-auto md:left-1/2 md:-translate-x-1/2 md:top-16 z-50 md:w-full md:max-w-4xl md:px-4"
+        className="fixed inset-0 md:inset-auto md:left-1/2 md:-translate-x-1/2 md:top-16 z-50 md:w-full md:max-w-6xl md:px-4"
         style={{ touchAction: 'manipulation' }}>
 
         <div data-ev-id="ev_236840fdf5" className="bg-white md:rounded-2xl shadow-2xl border-0 md:border border-gray-200 h-full md:h-auto md:max-h-[calc(100vh-6rem)] flex flex-col">
@@ -161,7 +161,7 @@ export function MegaMenu({
 
           {/* Scrollable Content Container */}
           <div data-ev-id="ev_b41582fe1e" className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-6" style={{ WebkitOverflowScrolling: 'touch' }}>
-            <div data-ev-id="ev_6ac6579888" className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6">
+            <div data-ev-id="ev_6ac6579888" className="grid grid-cols-1 md:grid-cols-[minmax(250px,290px)_minmax(0,1fr)] gap-4 md:gap-6">
               
               {/* Left Column: Favorites with Reorder */}
               <div data-ev-id="ev_favorites_column" className="md:border-r md:border-gray-200 md:pr-6">
@@ -220,13 +220,13 @@ export function MegaMenu({
                           <Link data-ev-id="ev_99ce66afcf"
                         to={item.path}
                         onClick={handleLinkClick}
-                        className="flex-1 flex items-center gap-2 px-3 py-3 md:px-2 md:py-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 text-gray-700 transition-colors touch-manipulation"
+                        className="flex-1 min-w-0 flex items-center gap-2 px-3 py-3 md:px-2 md:py-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 text-gray-700 transition-colors touch-manipulation"
                         style={{ touchAction: 'manipulation' }}>
 
                             <div data-ev-id="ev_fav_icon" className="w-7 h-7 rounded-md bg-primary/10 flex items-center justify-center">
                               <Icon className="w-3.5 h-3.5 text-primary" />
                             </div>
-                            <span data-ev-id="ev_fav_label" className="text-sm font-medium truncate">{item.label}</span>
+                            <span data-ev-id="ev_fav_label" className="min-w-0 text-sm font-medium break-words">{item.label}</span>
                             <MenuBadge count={item.badge} />
                           </Link>
                           
@@ -249,7 +249,7 @@ export function MegaMenu({
               </div>
               
               {/* Right Side: Categories Grid (3 columns) */}
-              <div data-ev-id="ev_categories_grid" className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+              <div data-ev-id="ev_categories_grid" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6">
               {categorizedItems.map((category) =>
                 <div data-ev-id="ev_2d8c8152d6" key={category.id}>
                   <h3 data-ev-id="ev_3ffb3a5513" className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 md:mb-3 sticky top-0 bg-white py-1">
@@ -290,9 +290,9 @@ export function MegaMenu({
 
                             </div>
                             <span data-ev-id="ev_4a1ccf71d5" className="flex-1 min-w-0 flex flex-col">
-                              <span data-ev-id="ev_ccad76e0f8" className="font-medium truncate">{item.label}</span>
+                              <span data-ev-id="ev_ccad76e0f8" className="font-medium break-words">{item.label}</span>
                               {item.subtitle ? (
-                                <span data-ev-id="ev_5453994d41" className={`text-xs truncate ${isActive ? 'text-white/70' : 'text-gray-500'}`}>{item.subtitle}</span>
+                                <span data-ev-id="ev_5453994d41" className={`text-xs break-words ${isActive ? 'text-white/70' : 'text-gray-500'}`}>{item.subtitle}</span>
                               ) : null}
                             </span>
                             <MenuBadge count={item.badge} />
