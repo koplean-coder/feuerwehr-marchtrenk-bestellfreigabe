@@ -296,7 +296,7 @@ export function Layout({ children }: LayoutProps) {
   }
 
   if (veranstaltungenSichtbar) {
-    navItems.push({ path: '/veranstaltungen', label: 'Veranstaltungen', icon: CalendarDays, category: 'arbeit' });
+    navItems.push({ path: '/veranstaltungen', label: 'Veranstaltungen', subtitle: 'Planung & Checklisten', icon: CalendarDays, category: 'arbeit' });
   }
 
   // Mitglieder: Standardrechte + Rechte ihrer Funktionen (individuell vergebene Rechte bleiben erhalten)

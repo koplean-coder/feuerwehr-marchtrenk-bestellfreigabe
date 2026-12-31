@@ -253,16 +253,16 @@ export function BedarfeTab({
           className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-3 text-sm font-medium md:hidden">
           Filter{filterAktiv > 0 ? ` (${filterAktiv})` : ''}
         </button>
-        <div data-ev-id="ev_filter_felder" className={`${filterOffen ? 'flex' : 'hidden'} w-full flex-wrap gap-2 md:flex md:w-auto`}>
-        <select data-ev-id="ev_065d8c101a" className={`${inputClass} max-w-44`} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+        <div data-ev-id="ev_filter_felder" className={`${filterOffen ? 'flex' : 'hidden'} w-full flex-wrap gap-2 md:flex md:w-auto md:flex-nowrap`}>
+        <select data-ev-id="ev_065d8c101a" className={`${inputClass} max-w-44 md:w-auto`} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
           <option data-ev-id="ev_506840c235" value="">Alle Status</option>
           {STATUS_KEYS.map((s) => <option data-ev-id="ev_d402b56ce5" key={s} value={s}>{BEDARF_STATUS_LABEL[s]}</option>)}
         </select>
-        <select data-ev-id="ev_df8d8276a3" className={`${inputClass} max-w-44`} value={filterHerkunft} onChange={(e) => setFilterHerkunft(e.target.value)}>
+        <select data-ev-id="ev_df8d8276a3" className={`${inputClass} max-w-44 md:w-auto`} value={filterHerkunft} onChange={(e) => setFilterHerkunft(e.target.value)}>
           <option data-ev-id="ev_66b2413a01" value="">Alle Herkünfte</option>
           {HERKUNFT_KEYS.map((s) => <option data-ev-id="ev_3f5ca247f4" key={s} value={s}>{HERKUNFT_LABEL[s]}</option>)}
         </select>
-        <select data-ev-id="ev_839441643b" className={`${inputClass} max-w-44`} value={gruppierung} onChange={(e) => setGruppierung(e.target.value as 'bereich' | 'herkunft')}>
+        <select data-ev-id="ev_839441643b" className={`${inputClass} max-w-44 md:w-auto`} value={gruppierung} onChange={(e) => setGruppierung(e.target.value as 'bereich' | 'herkunft')}>
           <option data-ev-id="ev_e4cd88cef1" value="bereich">Gruppieren: Bereich</option>
           <option data-ev-id="ev_6398ba7792" value="herkunft">Gruppieren: Herkunft</option>
         </select>

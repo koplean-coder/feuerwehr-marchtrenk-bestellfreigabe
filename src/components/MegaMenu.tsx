@@ -6,6 +6,8 @@ import type { LucideIcon } from 'lucide-react';
 export interface MenuItem {
   path: string;
   label: string;
+  /** Kleine graue Zweitzeile (nur in „Alle Module“) */
+  subtitle?: string;
   icon: LucideIcon;
   category?: string;
   /** Zähler, z. B. offene Abstimmungen */
@@ -287,7 +289,12 @@ export function MegaMenu({
                                 } />
 
                             </div>
-                            <span data-ev-id="ev_4a1ccf71d5" className="font-medium flex-1">{item.label}</span>
+                            <span data-ev-id="ev_4a1ccf71d5" className="flex-1 min-w-0 flex flex-col">
+                              <span data-ev-id="ev_ccad76e0f8" className="font-medium truncate">{item.label}</span>
+                              {item.subtitle ? (
+                                <span data-ev-id="ev_5453994d41" className={`text-xs truncate ${isActive ? 'text-white/70' : 'text-gray-500'}`}>{item.subtitle}</span>
+                              ) : null}
+                            </span>
                             <MenuBadge count={item.badge} />
 
                             {/* Favorite Star - Always visible on mobile */}
